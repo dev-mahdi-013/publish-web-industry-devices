@@ -1,0 +1,158 @@
+import type { ReactNode } from "react";
+
+export type NavItem = {
+  to: string;
+  label: string;
+  icon: ReactNode;
+};
+
+const iconProps = {
+  width: 20,
+  height: 20,
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.6,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+  "aria-hidden": true,
+} as const;
+
+function HomeIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M3.5 10.4 12 3.2l8.5 7.2V20a1 1 0 0 1-1 1h-4.7v-6.1H9.2V21H4.5a1 1 0 0 1-1-1z" />
+    </svg>
+  );
+}
+
+function UsersIcon() {
+  return (
+    <svg {...iconProps}>
+      <circle cx="9.6" cy="8.2" r="3.4" />
+      <path d="M3.6 19.6c.6-3 3.1-4.8 6-4.8s5.4 1.8 6 4.8" />
+      <path d="M16.4 5.2a3.1 3.1 0 0 1 0 6" />
+      <path d="M17.6 14.9c2 .6 3.3 2.2 3.7 4.4" />
+    </svg>
+  );
+}
+
+function WalletIcon() {
+  return (
+    <svg {...iconProps}>
+      <rect x="3.2" y="5.6" width="17.6" height="13.2" rx="3" />
+      <path d="M3.2 10h17.6" />
+      <path d="M16.4 14.4h1.6" />
+    </svg>
+  );
+}
+
+function SettingsIcon() {
+  return (
+    <svg {...iconProps}>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.3 14.2a1.6 1.6 0 0 0 .3 1.8l.1.1a1.9 1.9 0 1 1-2.7 2.7l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5v.2a1.9 1.9 0 1 1-3.7 0v-.1a1.6 1.6 0 0 0-1.1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a1.9 1.9 0 1 1-2.7-2.7l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3.5a1.9 1.9 0 1 1 0-3.7h.1a1.6 1.6 0 0 0 1.5-1.1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a1.9 1.9 0 1 1 2.7-2.7l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3.5a1.9 1.9 0 1 1 3.7 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a1.9 1.9 0 1 1 2.7 2.7l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1h.2a1.9 1.9 0 1 1 0 3.7h-.1a1.6 1.6 0 0 0-1.5 1z" />
+    </svg>
+  );
+}
+
+function ReceiptIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M5.6 3.4h12.8a1 1 0 0 1 1 1v16.2l-2.6-1.6-2.5 1.6-2.4-1.6-2.5 1.6-2.5-1.6-2.3 1.6V4.4a1 1 0 0 1 1-1z" />
+      <path d="M8.6 8h6.8M8.6 12h6.8" />
+    </svg>
+  );
+}
+
+function FactoryIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M3.4 20.6V9.8l5.2 3.1V9.8l5.2 3.1V9.8l5.2 3.1v7.7" />
+      <path d="M3.4 20.6h17.2" />
+      <path d="M17.4 9.8V4.2h2.6v5.6" />
+    </svg>
+  );
+}
+
+function AutomationIcon() {
+  return (
+    <svg {...iconProps}>
+      <rect x="3.4" y="4.2" width="12.4" height="9.4" rx="2" />
+      <path d="M9.6 17.4h9.4a1.6 1.6 0 0 0 1.6-1.6v-4.4" />
+      <path d="M15.8 13.6h4.6v4.2" />
+      <path d="M7.2 8v2.2M12 8v2.2" />
+    </svg>
+  );
+}
+
+function InfoIcon() {
+  return (
+    <svg {...iconProps}>
+      <circle cx="12" cy="12" r="8.8" />
+      <path d="M12 10.8v5.4" />
+      <path d="M12 7.7h.01" />
+    </svg>
+  );
+}
+
+function ShieldIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M12 3.2 4.6 6v5.4c0 4.5 3.1 8.2 7.4 9.4 4.3-1.2 7.4-4.9 7.4-9.4V6z" />
+      <path d="m9 12.1 2.1 2.1 3.9-3.9" />
+    </svg>
+  );
+}
+
+function OperationContractsIcon() {
+  return (
+    <svg {...iconProps}>
+      <circle cx="9" cy="8" r="3.2" />
+      <path d="M3.4 19c.5-3 2.8-4.8 5.6-4.8 1.3 0 2.5.4 3.4 1.1" />
+      <circle cx="17" cy="16.5" r="2.6" />
+      <path d="M17 13.9v-.4M17 19.5v.4M14.4 16.5h.4M19.2 16.5h.4" />
+    </svg>
+  );
+}
+
+function ElectionsIcon() {
+  return (
+    <svg {...iconProps}>
+      <circle cx="9.2" cy="8.4" r="3" />
+      <path d="M3.6 19.4c.5-2.9 2.7-4.6 5.6-4.6s5.1 1.7 5.6 4.6" />
+      <circle cx="17.2" cy="7.6" r="2.2" />
+      <path d="M16.6 12.2c2.4.2 3.9 1.8 4.3 4.3" />
+    </svg>
+  );
+}
+
+function OfficeCorrespondenceIcon() {
+  return (
+    <svg {...iconProps}>
+      <circle cx="12" cy="5.6" r="2.1" />
+      <circle cx="5.6" cy="18.4" r="2.1" />
+      <circle cx="18.4" cy="18.4" r="2.1" />
+      <path d="M10.6 7.4 6.9 16.4M13.4 7.4l3.7 9" />
+    </svg>
+  );
+}
+
+export const navItems: NavItem[] = [
+  { to: "/", label: "پیشخوان", icon: <HomeIcon /> },
+  { to: "/hr", label: "مدیریت منابع انسانی", icon: <UsersIcon /> },
+  { to: "/financial", label: "لیست قراردادها", icon: <WalletIcon /> },
+  { to: "/fee", label: "فنی", icon: <SettingsIcon /> },
+  { to: "/exit-bill", label: "قبض خروج", icon: <ReceiptIcon /> },
+  { to: "/safety-status", label: "وضعیت ایمنی", icon: <ShieldIcon /> },
+  { to: "/industrial-units", label: "واحدهای صنعتی (کاربران)", icon: <FactoryIcon /> },
+  { to: "/office-automation", label: "مکاتبات اداری", icon: <AutomationIcon /> },
+  { to: "/town-info", label: "اطلاعات شهرک صنعتی", icon: <InfoIcon /> },
+];
+
+/** The sidebar menu: only the three sections of the design. */
+export const sidebarNavItems: NavItem[] = [
+  { to: "/financial", label: "قراردادهای بهره برداری", icon: <OperationContractsIcon /> },
+  { to: "/elections", label: "برگزاری انتخابات", icon: <ElectionsIcon /> },
+  { to: "/office-automation", label: "مکاتبات اداری", icon: <OfficeCorrespondenceIcon /> },
+];

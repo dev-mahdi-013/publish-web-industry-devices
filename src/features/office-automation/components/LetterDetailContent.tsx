@@ -1,0 +1,588 @@
+import { PaperclipIcon } from "@solar-icons/react/linear/paperclip";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  useState,
+  type ComponentType,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from "react";
+import { getErrorMessage } from "@/lib/http";
+import { toast } from "@heroui/react";
+import { cn } from "@/lib/cn";
+import { DateTimeBadges, splitDateTime } from "@/shared/components/DateTimeBadges";
+import {
+  operationTargetOf,
+  runLetterOperation,
+  type LetterOperation,
+} from "../api/letters.api";
+import { useActiveRole } from "../hooks/useOfficeLetters";
+import type { LetterTimelineItem, LetterTimelineTone, OfficeLetter } from "../data";
+import { FileChip, toFileExt, type FileItem } from "./FileChip";
+import { ClassificationChip, LetterStatusChip, PriorityChip } from "./LetterChip";
+import { LetterFileDropzone } from "./LetterFileDropzone";
+import { SendToDialog } from "./SendToDialog";
+
+/* ---------------------------------- Types ---------------------------------- */
+
+type IconType = ComponentType<{ className?: string }>;
+
+export type LetterData = OfficeLetter & { pages?: string[]; company?: string };
+
+export type OperationPayload = {
+  action: string;
+  note: string;
+  files: File[];
+};
+
+/* ------------------------------- SVG Icons ------------------------------- */
+
+function SvgIcon({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <svg
+      aria-hidden
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.6"
+      viewBox="0 0 24 24"
+    >
+      {children}
+    </svg>
+  );
+}
+
+const ArrowRightIcon: IconType = ({ className }) => (
+  <SvgIcon className={className}><path d="m9 6 6 6-6 6" /></SvgIcon>
+);
+const ArrowLeftIcon: IconType = ({ className }) => (
+  <SvgIcon className={className}><path d="m15 6-6 6 6 6" /></SvgIcon>
+);
+const DownloadIcon: IconType = ({ className }) => (
+  <SvgIcon className={className}><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14" /></SvgIcon>
+);
+const PaperPlaneIcon: IconType = ({ className }) => (
+  <SvgIcon className={className}><path d="M21 3 3 10.5l7 2.5 2.5 7L21 3Z" /><path d="m10 13 4.5-4.5" /></SvgIcon>
+);
+const ArchiveIcon: IconType = ({ className }) => (
+  <SvgIcon className={className}><rect height="16" rx="4" width="18" x="3" y="4" /><path d="M3 11h4.5a1.5 1.5 0 0 0 1.5 1.5h6a1.5 1.5 0 0 0 1.5-1.5H21" /></SvgIcon>
+);
+const UndoBoxIcon: IconType = ({ className }) => (
+  <SvgIcon className={className}><rect height="18" rx="4.5" width="18" x="3" y="3" /><path d="m8.5 10.5-2 2 2 2" /><path d="M6.5 12.5h7a2.5 2.5 0 0 1 0 5H11" /></SvgIcon>
+);
+const CloseBoxIcon: IconType = ({ className }) => (
+  <SvgIcon className={className}><rect height="18" rx="4.5" width="18" x="3" y="3" /><path d="m9.5 9.5 5 5m0-5-5 5" /></SvgIcon>
+);
+const DocumentCancelIcon: IconType = ({ className }) => (
+  <SvgIcon className={className}><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-6-6Z" /><path d="M14 3v6h6" /><path d="m9.5 14 5 5m0-5-5 5" /></SvgIcon>
+);
+const RefreshIcon: IconType = ({ className }) => (
+  <SvgIcon className={className}><path d="M20 12a8 8 0 1 1-2.5-5.8" /><path d="M20 4v4.5h-4.5" /></SvgIcon>
+);
+const ChatCheckIcon: IconType = ({ className }) => (
+  <SvgIcon className={className}><path d="M12 21a9 9 0 1 0-8-4.9L3 21l4.2-1A9 9 0 0 0 12 21Z" /><path d="m8.5 12 2.5 2.5 4.5-5" /></SvgIcon>
+);
+const SwapIcon: IconType = ({ className }) => (
+  <SvgIcon className={className}><path d="M4 8h15m0 0-3.5-3.5M19 8l-3.5 3.5" /><path d="M20 16H5m0 0 3.5-3.5M5 16l3.5 3.5" /></SvgIcon>
+);
+
+/* -------------------------------- Constants -------------------------------- */
+
+const ACTIONS: { id: string; label: string; className: string; Icon: IconType }[] = [
+  { id: "refer", label: "ارجاع به", className: "bg-[#0A84FF]", Icon: PaperPlaneIcon },
+  { id: "archive", label: "آرشیو", className: "bg-[#2FA45E]", Icon: ArchiveIcon },
+  { id: "restore", label: "بازگردانی", className: "bg-[#FF8A34]", Icon: UndoBoxIcon },
+  { id: "cancel", label: "لغو", className: "bg-[#FA5252]", Icon: CloseBoxIcon },
+  { id: "request-cancel", label: "درخواست لغو", className: "bg-[#FA5252]", Icon: DocumentCancelIcon },
+];
+
+// بوردر از INNER_BOX حذف شد
+const INNER_BOX =
+  "rounded-xl bg-white shadow-[0_0_1px_0_rgba(0,0,0,0.06),0_1px_2px_0_rgba(0,0,0,0.06),0_2px_4px_0_rgba(0,0,0,0.04)]";
+
+const toFa = (n: number) => n.toLocaleString("fa-IR");
+
+type ChipTone = "orange" | "green" | "pink" | "gray" | "yellow";
+
+const CHIP_STYLES: Record<ChipTone, string> = {
+  orange: "border border-[#F6A04D] bg-[#FFF8F0] text-[#F08A1C]",
+  green: "border border-[#5CCB8A] bg-[#F0FBF4] text-[#2FA45E]",
+  pink: "border border-[#E3A0F0] bg-[#FCF3FE] text-[#B84FD1]",
+  yellow: "border border-[#F2C14E] bg-[#FFF9E3] text-[#D9A21B]",
+  gray: "bg-[#EDEDED] text-[#8A8A8A]",
+};
+
+function Chip({ tone, children }: { tone: ChipTone; children: ReactNode }) {
+  return (
+    <span className={cn("inline-flex h-6 items-center justify-center rounded-full px-2.5 text-[11px] font-medium whitespace-nowrap", CHIP_STYLES[tone])}>
+      {children}
+    </span>
+  );
+}
+
+/* ------------------------------- Layout pieces ------------------------------- */
+
+function Divider({ strong = false }: { strong?: boolean }) {
+  return <div className={cn("h-px", strong ? "bg-[#D4D4D4]" : "bg-[#E3E3E3]")} />;
+}
+
+function SectionTitle({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="size-2 shrink-0 rounded-full bg-[#BDBDBD]" />
+      <span className="text-sm font-medium text-[#222222]">{children}</span>
+    </div>
+  );
+}
+
+const DETAIL_CHIP_CLASS = "h-5 self-start px-2 py-0 text-[10px] leading-none";
+
+function DetailField({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-xs text-[#8A8A8A]">{label}</span>
+      {children}
+    </div>
+  );
+}
+
+/* ---------------------------------- Files ---------------------------------- */
+
+function AttachmentsTitle({ variant }: { variant: "summary" | "card" }) {
+  return (
+    <span className="flex items-center gap-2 text-base font-medium text-[#222222]">
+      {variant === "card" ? (
+        <span className="flex size-4 items-center justify-center rounded-full bg-[#222222] text-white">
+          <PaperclipIcon className="size-2.5" />
+        </span>
+      ) : (
+        <span className="flex size-6 items-center justify-center rounded-full border border-black/15">
+          <PaperclipIcon className="size-3.5" />
+        </span>
+      )}
+      پیوست‌ها
+    </span>
+  );
+}
+
+/* --------------------------------- Timeline --------------------------------- */
+
+function TimelineItem({ color, icon: Icon, last = false, children }: { color: string; icon: IconType; last?: boolean; children: ReactNode }) {
+  return (
+    <li className="flex gap-3">
+      <div className="flex w-7 shrink-0 flex-col items-center">
+        <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-full text-white", color)}>
+          <Icon className="size-4" />
+        </span>
+        {!last && <span className="my-2 w-[3px] flex-1 rounded-full bg-[#E2E2E2]" />}
+      </div>
+      <div className={cn("flex flex-1 flex-col gap-3", !last && "pb-6 md:pb-10")}>{children}</div>
+    </li>
+  );
+}
+
+function NoteBox({ children, className }: { children: ReactNode; className?: string }) {
+  return <p className={cn("px-3.5 py-2.5 text-sm leading-5 text-[#666666]", INNER_BOX, className)}>{children}</p>;
+}
+
+function StatusLine({ status, by, date = "1405/08/17", time = "13:51" }: { status: ReactNode; by: string; date?: string; time?: string }) {
+  return (
+    <div className="flex min-h-10 flex-wrap items-start">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-2 py-1 text-sm text-[#8F8F8F]">
+        <span>تغییر وضعیت به</span>
+        {status}
+        <span>توسط</span>
+        <span className="font-medium text-[#222222]">{by}</span>
+        <DateTimeBadges date={date} time={time} />
+      </div>
+    </div>
+  );
+}
+
+function Party({ title, name, dot = false }: { title: string; name?: string; dot?: boolean }) {
+  return (
+    <span className="flex items-center gap-2">
+      {dot && <span className="size-2 shrink-0 rounded-full bg-[#BDBDBD]" />}
+      <span className="text-sm font-medium text-[#222222]">{title}</span>
+      {name && name !== "---" && <span className="text-sm text-[#9A9A9A]">{name}</span>}
+    </span>
+  );
+}
+
+function ReferralCard({ header, note, files, priority, date = "1405/08/17", time = "13:51" }: { header: ReactNode; note?: string; files: FileItem[]; priority?: ReactNode; date?: string; time?: string }) {
+  return (
+    <div className="flex flex-col gap-4 rounded-[20px] border border-black/[0.04] bg-white p-3.5 md:p-4">
+      <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-2">
+        {header}
+        <span className="ms-auto flex flex-wrap items-center gap-2">
+          {priority ?? <Chip tone="yellow">اولویت عادی</Chip>}
+          <DateTimeBadges date={date} time={time} />
+        </span>
+      </div>
+      <Divider />
+      <div className="flex flex-col gap-4 md:flex-row md:items-stretch">
+        <NoteBox className="md:w-[45%] md:flex-none">{note || <span className="ms-4">---</span>}</NoteBox>
+        <span aria-hidden className="hidden w-px shrink-0 bg-[#E3E3E3] md:block" />
+        <div className="flex flex-col gap-3 md:flex-1">
+          <AttachmentsTitle variant="card" />
+          <div className="flex flex-wrap gap-2" dir="ltr">
+            {files.length > 0 ? (
+              files.map((file) => <FileChip key={file.name} file={file} />)
+            ) : (
+              <span className="text-xs text-[#8A8A8A] ms-4">---</span>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------- Timeline from the server ------------------------- */
+
+const TIMELINE_STYLE: Record<LetterTimelineTone, { color: string; icon: IconType }> = {
+  neutral: { color: "bg-[#BDBDBD]", icon: RefreshIcon },
+  info: { color: "bg-[#4BA3F7]", icon: PaperPlaneIcon },
+  success: { color: "bg-[#22B573]", icon: ChatCheckIcon },
+  warning: { color: "bg-[#F5821F]", icon: RefreshIcon },
+  accent: { color: "bg-[#F2B173]", icon: SwapIcon },
+};
+
+const toFileItem = (file: { name: string; size: string }): FileItem => ({
+  name: file.name,
+  size: file.size,
+  ext: toFileExt(file.name),
+});
+
+// دیکشنری برای تبدیل کدهای نوع (Type) به متن فارسی
+const TYPE_LABELS: Record<string, string> = {
+  town: "شهرک",
+  townSelf: "شهرک",
+  townBoss: "مدیرعامل شهرک صنعتی",
+  townDepartment: "مدیر ایمنی", 
+  user: "کاربر",
+};
+
+function LetterTimeline({ letter }: { letter: LetterData }) {
+  const steps: LetterTimelineItem[] = letter.timeline;
+
+  if (steps.length === 0) {
+    return <p className="mt-5 px-1 text-xs text-[#8A8A8A]">سابقه‌ای برای این نامه ثبت نشده است.</p>;
+  }
+
+  return (
+    <ol aria-label="سابقه مکاتبات" className="mt-5 flex flex-col px-1">
+      {steps.map((step, index) => {
+        const { color, icon } = TIMELINE_STYLE[step.tone];
+        const last = index === steps.length - 1;
+
+        const fromTypeLabel = step.from ? (TYPE_LABELS[step.from] || step.from) : null;
+        const toTypeLabel = step.to ? (TYPE_LABELS[step.to] || step.to) : null;
+
+        return (
+          <TimelineItem key={step.id} color={color} icon={icon} last={last}>
+            {step.status && !step.to ? (
+              <>
+                <StatusLine by={step.actor || "---"} date={step.date} status={<LetterStatusChip status={step.status} />} time={step.time} />
+                {step.note && <NoteBox>{step.note}</NoteBox>}
+              </>
+            ) : (
+              <ReferralCard
+                date={step.date}
+                files={(step.attachments ?? []).map(toFileItem)}
+                header={
+                  <>
+                    <Party dot title={fromTypeLabel ? `از ${fromTypeLabel}` : "از ---"} name={step.fromName} />
+                    {step.to && (
+                      <>
+                        <span aria-hidden className="h-px w-8 bg-black/10" />
+                        <Party title={`به ${toTypeLabel || "---"}`} name={step.toName} />
+                      </>
+                    )}
+                  </>
+                }
+                note={step.note}
+                priority={<PriorityChip priority={letter.priority} />}
+                time={step.time}
+              />
+            )}
+          </TimelineItem>
+        );
+      })}
+    </ol>
+  );
+}
+
+/* ------------------------------- Letter body ------------------------------- */
+
+function LetterBodyViewer({ pages }: { pages: string[] }) {
+  const [page, setPage] = useState(0);
+  const navButton = "flex cursor-pointer items-center gap-1 font-medium text-[#222222] disabled:cursor-default disabled:font-normal disabled:text-[#B5B5B5]";
+
+  return (
+    <>
+      <p className="rounded-[20px] bg-white p-5 text-justify text-base whitespace-pre-line text-[#222222]">
+        {pages[page]}
+      </p>
+      <div className="flex items-center justify-between px-1 text-xs text-[#8A8A8A]">
+        <span>صفحه {toFa(page + 1)} از {toFa(pages.length)}</span>
+        {pages.length > 1 && (
+          <div className="flex items-center gap-3">
+            <button className={navButton} disabled={page === pages.length - 1} type="button" onClick={() => setPage((p) => p + 1)}>
+              <ArrowRightIcon className="size-3.5" /> بعدی
+            </button>
+            <span aria-hidden className="flex items-center gap-1">
+              {pages.map((_, i) => <span key={i} className={cn("size-1.5 rounded-full", i === page ? "bg-[#222222]" : "bg-[#C8C8C8]")} />)}
+            </span>
+            <button className={navButton} disabled={page === 0} type="button" onClick={() => setPage((p) => p - 1)}>
+              قبلی <ArrowLeftIcon className="size-3.5" />
+            </button>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+/* ----------------------------- Send to company ----------------------------- */
+
+function SendToCompanyButton({ company, onClick }: { company: string; onClick?: () => void }) {
+  return (
+    <div className="mt-5 mb-12 flex w-full justify-end">
+      <button className="flex h-[40px] w-fit max-w-full cursor-pointer items-center gap-2 rounded-full bg-[#0A84FF] ps-1 pe-4 text-white transition-opacity hover:opacity-90 active:opacity-80 sm:gap-3" type="button" onClick={onClick}>
+        <span className="mr-1 flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-full bg-white text-[#0A84FF]">
+          <PaperPlaneIcon className="size-4" />
+        </span>
+        <span className="text-xs font-semibold whitespace-nowrap">ارسال به شرکت پیوست شده</span>
+        <span aria-hidden className="hidden h-3 w-px shrink-0 bg-white/50 sm:block" />
+        <span className="flex items-center gap-1.5 whitespace-nowrap">
+          <span className="hidden text-xs font-normal text-white/70 sm:inline">نام شرکت</span>
+          <span className="truncate text-xs font-bold" dir="ltr">{company}</span>
+        </span>
+      </button>
+    </div>
+  );
+}
+
+/* --------------------------------- Operations --------------------------------- */
+
+function ActionButtons({ onRun }: { onRun: (action: string) => void }) {
+  return (
+    <div className="mt-3 flex flex-wrap items-center justify-start gap-2 px-1" dir="ltr">
+      {ACTIONS.map(({ id, label, className, Icon }) => (
+        <button key={id} className={cn("inline-flex h-[30px] cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-white shadow-sm transition-all hover:opacity-90 active:scale-95", className)} type="button" onClick={() => onRun(id)}>
+          <span className="whitespace-nowrap">{label}</span>
+          <Icon className="size-3.5 shrink-0" />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const OPERATION_BY_ACTION: Record<string, LetterOperation> = {
+  refer: "referral",
+  archive: "archive",
+  restore: "revive",
+  cancel: "cancel",
+  "request-cancel": "cancellationRequest",
+};
+
+const keepTypingLocal = (event: ReactKeyboardEvent<HTMLElement>) => {
+  if (event.key !== "Escape") event.stopPropagation();
+};
+
+function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: (payload: OperationPayload) => void; }) {
+  const [note, setNote] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
+  const [pending, setPending] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const { role } = useActiveRole();
+  const queryClient = useQueryClient();
+
+  const reset = () => {
+    setNote("");
+    setFiles([]);
+    setPending(null);
+    setError("");
+  };
+
+  const run = async (action: string, recipient?: string) => {
+    const operation = OPERATION_BY_ACTION[action];
+    if (!letter.apiId || !operation) return;
+
+    setError("");
+    try {
+      await runLetterOperation(
+        letter.apiId,
+        operation,
+        {
+          comment: note,
+          files,
+          priority: letter.priority,
+          to: recipient ? operationTargetOf(recipient) : undefined,
+        },
+        role,
+      );
+      await queryClient.invalidateQueries({ queryKey: ["industry", "letter"] });
+      await queryClient.invalidateQueries({ queryKey: ["industry", "letters"] });
+      toast.success("عملیات با موفقیت انجام شد");
+      reset();
+    } catch (operationError) {
+      const message = getErrorMessage(operationError, "انجام عملیات ممکن نشد");
+      setError(message);
+    }
+  };
+
+  const handleAction = (action: string) => {
+    if (!letter.apiId) {
+      onAction?.({ action, note: note.trim(), files });
+      setNote("");
+      setFiles([]);
+      return;
+    }
+    if (action === "refer" || action === "restore") {
+      setError("");
+      setPending(action);
+      return;
+    }
+    void run(action);
+  };
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-3 rounded-[20px] bg-[#EDEDED] p-4">
+        <SectionTitle>عملیات</SectionTitle>
+        <Divider strong />
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+          {/* کلاس focus:ring حذف شد تا هیچ بوردری نداشته باشد */}
+          <textarea
+            aria-label="یادداشت عملیات"
+            dir="rtl"
+            className={cn("h-[102px] resize-none px-3.5 py-2.5 text-right text-sm leading-6 text-[#222222] outline-none select-text placeholder:text-[#8A8A8A]", INNER_BOX)}
+            placeholder="یادداشت عملیات را وارد کنید..."
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            onKeyDown={keepTypingLocal}
+            onKeyUp={keepTypingLocal}
+          />
+          <LetterFileDropzone files={files} onChange={setFiles} />
+        </div>
+      </div>
+      <ActionButtons onRun={handleAction} />
+      {pending && (
+        <SendToDialog
+          isOpen
+          hideSave
+          error={error}
+          sendLabel={pending === "refer" ? "ارجاع نامه" : "بازگردانی نامه"}
+          onBack={() => setPending(null)}
+          onOpenChange={(open) => !open && setPending(null)}
+          onSave={() => undefined}
+          onSend={async (recipients) => {
+            if (recipients.length !== 1) {
+              setError("فقط یک گیرنده باید انتخاب شود");
+              return;
+            }
+            await run(pending, recipients[0]);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------- Dialog content ------------------------------- */
+
+export function LetterDetailContent({
+  letter,
+  onDownload,
+  onSendToCompany,
+  onAction,
+}: {
+  letter: LetterData;
+  onDownload?: (letter: LetterData) => void;
+  onSendToCompany?: (letter: LetterData) => void;
+  onAction?: (letter: LetterData, payload: OperationPayload) => void;
+}) {
+  const pages = letter.pages?.length
+    ? letter.pages
+    : letter.apiId
+      ? [letter.body ?? ""]
+      : [letter.body ?? ""];
+  const attachments: FileItem[] = letter.attachments.map(toFileItem);
+
+  return (
+    <>
+      <div className="flex flex-col gap-5 rounded-[24px] bg-[#EEEEEE] p-5">
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-6 gap-y-4 rounded-[20px] bg-white p-5 md:grid-cols-5">
+          <div className="col-span-2 flex items-start md:col-span-3">
+            <div className="flex items-center gap-2">
+              <span className="size-2 shrink-0 rounded-full bg-[#BDBDBD]" />
+              <h3 className="text-lg font-medium text-[#222222] md:text-2xl">
+                {letter.title || "بدون عنوان"}
+              </h3>
+            </div>
+          </div>
+
+          <DetailField label="وضعیت">
+            <LetterStatusChip status={letter.status} className={DETAIL_CHIP_CLASS} />
+          </DetailField>
+          <DetailField label="ارسال از">
+            <span className="text-sm text-[#222222] md:text-base">{letter.sender || "---"}</span>
+          </DetailField>
+
+          <DetailField label="شماره نامه">
+            <span className="text-right text-sm text-[#222222] md:text-base" dir="ltr">{letter.number || "---"}</span>
+          </DetailField>
+          <DetailField label="تاریخ">
+            <span className="text-right text-sm text-[#222222] md:text-base" dir="ltr">{splitDateTime(letter.date || "").date}</span>
+          </DetailField>
+          <DetailField label="اولویت">
+            <PriorityChip priority={letter.priority} className={DETAIL_CHIP_CLASS} />
+          </DetailField>
+          <DetailField label="طبقه بندی">
+            <ClassificationChip classification={letter.classification} className={DETAIL_CHIP_CLASS} />
+          </DetailField>
+          <DetailField label="ارسال به">
+            <span className="text-sm text-[#222222] md:text-base">{letter.receiver || "---"}</span>
+          </DetailField>
+        </div>
+
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <SectionTitle>محتوای نامه</SectionTitle>
+            <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-full bg-[#1D7BF2] px-3 text-[11px] text-white transition-opacity hover:opacity-90" type="button" onClick={() => onDownload?.(letter)}>
+              <DownloadIcon className="size-3" /> دانلود فایل
+            </button>
+          </div>
+          <LetterBodyViewer pages={pages} />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+          <AttachmentsTitle variant="summary" />
+          <div className="flex flex-wrap gap-2" dir="ltr">
+            {attachments.length > 0 ? (
+              attachments.map((file) => <FileChip key={`${file.name}-${file.size}`} file={file} variant="summary" />)
+            ) : (
+              <span className="text-xs text-[#8A8A8A] ms-4">---</span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {letter.apiId ? (
+        <LetterTimeline letter={letter} />
+      ) : (
+        <p className="mt-5 px-1 text-xs text-[#8A8A8A]">سابقه‌ای برای این نامه ثبت نشده است.</p>
+      )}
+
+      <SendToCompanyButton
+        company={letter.company || "شرکت پیوست شده"}
+        onClick={() => onSendToCompany?.(letter)}
+      />
+
+      <OperationsPanel letter={letter} onAction={(payload) => onAction?.(letter, payload)} />
+    </>
+  );
+}

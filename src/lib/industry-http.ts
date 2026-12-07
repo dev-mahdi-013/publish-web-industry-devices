@@ -1,0 +1,102 @@
+import { env } from "@/config/env";
+import type { Paginated } from "@/shared/types/api";
+import { createHttpClient } from "./http";
+
+const messages: Record<string, string> = {
+  "authentication error !": "نشست شما منقضی شده است، دوباره وارد شوید",
+  "access denied !": "شما به این بخش دسترسی ندارید",
+  "no access to this routes": "این نقش به این بخش دسترسی ندارد",
+  "town not found": "شهرک صنعتی پیدا نشد",
+  "company not found": "شرکت پیدا نشد",
+  "land not found": "زمین صنعتی پیدا نشد",
+  "invoice not found": "فاکتور پیدا نشد",
+  "no exit bill found with this id": "قبض خروجی با این شناسه پیدا نشد",
+  "no safety data found for this company in land":
+    "برای این شرکت در این زمین اطلاعات وضعیت ایمنی ثبت نشده است",
+  "letter not found": "نامه پیدا نشد",
+  "filter state not allowed here": "فیلتر وضعیت برای این بخش مجاز نیست",
+  "send letters not allowed here": "نامه‌های ارسالی در این بخش مجاز نیستند",
+  "draft letters not allowed here": "پیش‌نویس‌ها در این بخش مجاز نیستند",
+  "sent letters not allowed here": "نامه‌های ارسالی در این بخش مجاز نیستند",
+  "internal letters not allowed here": "نامه‌های داخلی در این بخش مجاز نیستند",
+  "letter not found or you not access to open it": "نامه پیدا نشد یا دسترسی به آن ندارید",
+  "letter not found or you not access to modify it": "نامه پیدا نشد یا اجازهٔ ویرایش آن را ندارید",
+  "operation not allowed in this time": "انجام این عملیات در این زمان مجاز نیست",
+  "this user already have the role": "این شخص در حال حاضر همین سمت را دارد",
+};
+
+/** Authorization is the session token joined to the role the user is acting as, like the commerce service. */
+function translateIndustryMessage(message: string) {
+  const key = message.trim().toLowerCase();
+  if (messages[key]) return messages[key];
+  if (key.includes("service is currently unavailable") || key.includes("tcp connect error"))
+    return "سرویس در حال حاضر در دسترس نیست، چند لحظه بعد دوباره تلاش کنید";
+  if (key.includes("not allowed in this time")) return "انجام این عملیات در این زمان مجاز نیست";
+  if (key.includes("not access to modify")) return "نامه پیدا نشد یا اجازهٔ ویرایش آن را ندارید";
+  return message;
+}
+
+export const industryHttp = createHttpClient({
+  baseUrl: env.industryApiUrl,
+  authorization: (token, activeRoleId) => `${token}.${activeRoleId ?? ""}`,
+  unwrapEnvelope: true,
+  translateMessage: translateIndustryMessage,
+});
+
+/** Fetches a file response (e.g. the rendered invoice document). */
+export function industryBlob(path: string) {
+  return industryHttp<Blob>(path, { responseType: "blob" });
+}
+
+type ListEnvelope<T> = {
+  data: T[];
+  meta?: { total_items: number; total_pages: number; current_page: number; per_page: number };
+};
+
+export type IndustryListParams = {
+  page?: number;
+  searchKeyword?: string;
+  /** Status filter some town lists require, e.g. the water bills (`state=1|2|3`). */
+  state?: number;
+  /** Automation letter filters, as listed in the town docs. */
+  readType?: number;
+  priority?: number;
+  sortBy?: number;
+};
+
+/** Fetches one page of a list endpoint and maps its rows, keeping the server pager in `meta`. */
+export async function industryPage<T, R>(
+  path: string,
+  { page = 1, searchKeyword, state, readType, priority, sortBy }: IndustryListParams,
+  map: (item: T) => R,
+): Promise<Paginated<R>> {
+  const body = await industryHttp<ListEnvelope<T> | T[]>(path, {
+    params: {
+      page,
+      searchKeyword: searchKeyword?.trim() || undefined,
+      state,
+      readType,
+      priority,
+      sortBy,
+    },
+    envelope: true,
+  });
+
+  // A few routes answer with a bare array instead of `{ success, data, meta }`.
+  const data = Array.isArray(body) ? body : body?.data;
+  const meta = Array.isArray(body) ? undefined : body?.meta;
+  const rows = Array.isArray(data) ? data : [];
+
+  return {
+    items: rows.map((item) => map(item)),
+    page: meta?.current_page ?? page,
+    pageSize: meta?.per_page ?? rows.length,
+    total: meta?.total_items ?? rows.length,
+    totalPages: Math.max(1, meta?.total_pages ?? 1),
+  };
+}
+
+/** The service sends dates as epoch milliseconds, with 0 meaning "not set". */
+export function fromEpoch(value: number | null | undefined) {
+  return value ? new Date(value).toISOString() : null;
+}

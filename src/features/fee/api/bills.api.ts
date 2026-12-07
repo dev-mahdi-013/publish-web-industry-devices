@@ -1,0 +1,235 @@
+import type {
+  WasteStatus,
+  WastewaterAlertStatus,
+} from "@/features/contracts/data";
+import { formatJalali } from "@/lib/date";
+import {
+  fromEpoch,
+  industryHttp,
+  industryPage,
+  type IndustryListParams,
+} from "@/lib/industry-http";
+import type { AlertBillRow, BillRow, BillStatusFilter, WasteBillRow } from "../data";
+
+/** The company and the contract number of the land a bill belongs to. */
+type ApiLandMeta = {
+  landId?: string;
+  ownerName?: string;
+  companyName?: string;
+  codeId?: string;
+  subCodeId?: string;
+};
+
+type ApiWaterBill = {
+  _id: string;
+  landMeta?: ApiLandMeta;
+  meter?: {
+    currentMeterNumber?: number;
+    previousMeterNumber?: number;
+    isFirst?: boolean;
+  };
+  calculation?: { waterUsage?: number; excessWaterUsage?: number };
+  workflow?: { kind?: string; data?: { userName?: string } }[];
+  state?: number;
+  createdDate?: number;
+};
+
+type ApiWasteBill = {
+  _id: string;
+  landMeta?: ApiLandMeta;
+  garbageCount?: number;
+  wasteCount?: number;
+  garbageCost?: number;
+  wasteCost?: number;
+  state?: number;
+  createdDate?: number;
+};
+
+type ApiWarnBill = {
+  _id: string;
+  landId?: string;
+  landCodeId?: string;
+  companyName?: string;
+  agentName?: string;
+  description?: string;
+  state?: number;
+  createdDate?: number;
+};
+
+const WASTE_STATES: Record<number, WasteStatus> = {
+  1: "registered",
+  2: "approved",
+  3: "notApplied",
+};
+
+const ALERT_STATES: Record<number, WastewaterAlertStatus> = {
+  1: "registered",
+  2: "approved",
+  3: "notApplied",
+};
+
+const MAX_PAGES = 20;
+const EMPTY = "——";
+
+const clockOf = (value: number | undefined) => {
+  const iso = fromEpoch(value);
+  if (!iso) return EMPTY;
+  return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+};
+
+const dateOf = (value: number | undefined) => formatJalali(fromEpoch(value));
+
+const landMetaOf = (item: { landMeta?: ApiLandMeta }) => item.landMeta ?? {};
+
+/** Reads every page of a town list, so the search and the pager of the tables stay client-side. */
+async function readAllPages<T>(path: string, params: IndustryListParams = {}) {
+  const rows: T[] = [];
+
+  for (let page = 1; page <= MAX_PAGES; page += 1) {
+    const result = await industryPage<T, T>(path, { ...params, page }, (item) => item);
+    rows.push(...result.items);
+    if (page >= result.totalPages) break;
+  }
+
+  return rows;
+}
+
+/** The `state` values the water list understands: 1 = registered, 2 = approved, 3 = not applied. */
+const WATER_STATE_BY_STATUS = {
+  approved: 2,
+  notApproved: 1,
+} as const;
+
+/** Every water bill of one state. The endpoint rejects a request without `state`. */
+export async function readWaterBillsByState(state: number, searchKeyword?: string) {
+  return readAllPages<ApiWaterBill>("/tb/waterSewage/read", { state, searchKeyword });
+}
+
+/** The states the town lists are split into: 1 = registered, 2 = approved, 3 = not applied. */
+const ALL_STATES = [1, 2, 3] as const;
+
+/**
+ * The states each status filter needs, so a view reads only what it shows, in one request:
+ * approved is state 2; not approved is registered (1). The list endpoints take a single
+ * `state`, so "not applied" (3) is not read here.
+ */
+const STATES_BY_STATUS: Record<BillStatusFilter, readonly number[]> = {
+  approved: [2],
+  notApproved: [1],
+};
+
+/** Reads a town list for the given states, merged and de-duplicated by id. The endpoints reject a request without `state`. */
+async function readAllStates<T extends { _id: string }>(
+  path: string,
+  states: readonly number[] = ALL_STATES,
+  searchKeyword?: string,
+): Promise<T[]> {
+  const lists = await Promise.all(
+    states.map((state) => readAllPages<T>(path, { state, searchKeyword })),
+  );
+  const byId = new Map<string, T>();
+  for (const list of lists) for (const item of list) byId.set(item._id, item);
+  return [...byId.values()];
+}
+
+/** Water bills of every state (used by the dashboard totals). */
+export async function readAllWaterBills() {
+  return readAllStates<ApiWaterBill>("/tb/waterSewage/read");
+}
+
+/** Waste bills of every state, or only the ones a status filter shows. */
+export async function readAllWasteBills(states?: readonly number[], searchKeyword?: string) {
+  return readAllStates<ApiWasteBill>("/tb/garbageWaste/read", states, searchKeyword);
+}
+
+/** The number of waste bills, from the totals of one page per state (no rows are read). */
+export async function countWasteBills() {
+  const totals = await Promise.all(
+    ALL_STATES.map(async (state) => {
+      const result = await industryPage<unknown, number>(
+        "/tb/garbageWaste/read",
+        { page: 1, state },
+        () => 0,
+      );
+      return result.total;
+    }),
+  );
+  return totals.reduce((sum, total) => sum + total, 0);
+}
+
+/** Warns of every state, or only the ones a status filter shows. */
+export async function readAllWarns(states?: readonly number[], searchKeyword?: string) {
+  return readAllStates<ApiWarnBill>("/tb/warns/read", states, searchKeyword);
+}
+
+/** «آب و فاضلاب»: the latest reading of every land with its consumption and excess. */
+export async function fetchWaterBills(
+  status: BillStatusFilter = "approved",
+  searchKeyword = "",
+): Promise<BillRow[]> {
+  const rows = await readWaterBillsByState(WATER_STATE_BY_STATUS[status], searchKeyword);
+
+  return rows.map((item, index) => ({
+    id: index,
+    company: landMetaOf(item).ownerName ?? landMetaOf(item).companyName ?? EMPTY,
+    code: landMetaOf(item).subCodeId ?? landMetaOf(item).codeId ?? EMPTY,
+    previous: item.meter?.previousMeterNumber ?? 0,
+    current: item.meter?.currentMeterNumber ?? 0,
+    consumption: item.calculation?.waterUsage ?? 0,
+    excess: item.calculation?.excessWaterUsage ?? 0,
+    agent: item.workflow?.find((step) => step.data?.userName)?.data?.userName ?? EMPTY,
+    alerts: 0,
+    date: dateOf(item.createdDate),
+    time: clockOf(item.createdDate),
+  }));
+}
+
+/** «زباله و نخاله»: the counts and costs of every land. */
+export async function fetchWasteBills(
+  status: BillStatusFilter = "approved",
+  searchKeyword = "",
+): Promise<WasteBillRow[]> {
+  const rows = await readAllWasteBills(STATES_BY_STATUS[status], searchKeyword);
+
+  return rows.map((item, index) => ({
+    id: index,
+    company: landMetaOf(item).ownerName ?? landMetaOf(item).companyName ?? EMPTY,
+    code: landMetaOf(item).subCodeId ?? landMetaOf(item).codeId ?? EMPTY,
+    wasteCount: item.garbageCount ?? 0,
+    debrisCount: item.wasteCount ?? 0,
+    wasteCost: item.garbageCost ?? 0,
+    debrisCost: item.wasteCost ?? 0,
+    status: WASTE_STATES[item.state ?? 1] ?? "registered",
+    date: dateOf(item.createdDate),
+  }));
+}
+
+/** «اخطارهای فاضلاب»: the warns the inspectors registered for the lands. */
+export async function fetchAlertBills(
+  status: BillStatusFilter = "approved",
+  searchKeyword = "",
+): Promise<AlertBillRow[]> {
+  const rows = await readAllWarns(STATES_BY_STATUS[status], searchKeyword);
+
+  return rows.map((item, index) => ({
+    id: index,
+    apiId: item._id,
+    company: item.companyName ?? EMPTY,
+    code: item.landCodeId ?? EMPTY,
+    agent: item.agentName ?? EMPTY,
+    description: item.description ?? EMPTY,
+    status: ALERT_STATES[item.state ?? 1] ?? "registered",
+    date: dateOf(item.createdDate),
+  }));
+}
+
+/**
+ * `POST /tb/warns/updateState` moves warns to a new state. Accepted is 2 in the warns list
+ * (1 waiting, 2 accepted, 3 attached), so approving sends `toState: 2`.
+ */
+export async function approveWarns(ids: string[]) {
+  return industryHttp<unknown>("/tb/warns/updateState", {
+    method: "POST",
+    body: { toState: 2, itemIds: ids },
+  });
+}

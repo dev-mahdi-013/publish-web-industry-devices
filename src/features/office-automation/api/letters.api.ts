@@ -1,0 +1,613 @@
+import { formatJalali } from "@/lib/date";
+import { fromEpoch, industryHttp, industryPage } from "@/lib/industry-http";
+import { appRoleOf, type AppRole } from "@/shared/profile/roles";
+import type { UserRole } from "@/shared/profile/types";
+import type {
+  LetterAttachment,
+  LetterPriority,
+  LetterTimelineItem,
+  LetterStatus,
+  LetterTabId,
+  OfficeLetter,
+} from "../data";
+
+/** The role-specific prefix of every automation route in the town docs. */
+const PREFIX_BY_ROLE: Partial<Record<AppRole, string>> = {
+  "province-boss": "pb",
+  "town-boss": "tb",
+  "safety-agent": "safety",
+  "technical-manager": "technical",
+  "companies-registerer": "cr",
+  "financial-agent": "financial",
+  "guard": "guard",
+  "guard-agent": "guard",
+  "town-deputy": "td",
+  "town-secretariat": "ts",
+  "province-secretariat": "ps",
+  ceo: "ceo",
+  secretary: "ceo",
+};
+
+export function automationPrefix(role?: UserRole) {
+  return (role ? PREFIX_BY_ROLE[appRoleOf(role)] : undefined) ?? "tb";
+}
+
+/** `readType` values of `GET /{role}/automation/readLetters`. */
+const READ_TYPE: Record<LetterTabId, number> = {
+  draft: 1,
+  sent: 2,
+  inbox: 3,
+  internal: 4,
+};
+
+const STATUS_BY_STATE: Record<number, LetterStatus> = {
+  0x09: "waiting",
+  0x10: "draft",
+  0x11: "submitted",
+  0x12: "underReview",
+  0x13: "cancellationRequested",
+  0x14: "cancelled",
+  0x15: "archived",
+};
+
+/**
+ * `readLetters` only accepts these state filters (the API rejects 0x10 = Draft);
+ * drafts are selected by `readType=1`, not by a state filter.
+ */
+const STATE_BY_STATUS: Partial<Record<LetterStatus, number>> = {
+  waiting: 0x09,
+  submitted: 0x11,
+  underReview: 0x12,
+  cancellationRequested: 0x13,
+  cancelled: 0x14,
+  archived: 0x15,
+};
+
+const PRIORITY_BY_CODE: Record<number, LetterPriority> = {
+  0x10: "low",
+  0x12: "normal",
+  0x13: "high",
+  0x14: "critical",
+};
+
+const PRIORITY_CODE: Record<LetterPriority, number> = {
+  low: 0x10,
+  normal: 0x12,
+  high: 0x13,
+  critical: 0x14,
+};
+
+const SORT_BY: Record<string, number> = {
+  newest: 1,
+  oldest: 3,
+};
+
+type ApiParty =
+  | string
+  | {
+      name?: string;
+      title?: string;
+      fullName?: string;
+      companyName?: string;
+      townName?: string;
+      data?: ApiParty;
+    }
+  | null;
+
+type ApiFile = {
+  fileId?: string;
+  _id?: string;
+  name?: string;
+  size?: number | string;
+};
+
+type ApiVersion = {
+  versionNo?: number;
+  subject?: string;
+  content?: string;
+  createdDate?: number;
+  attachedFiles?: ApiFile[];
+};
+
+/** One step of `letterFlow`: a state change (`flowType` 0x10) or a referral (0x11). */
+type ApiFlowParty = {
+  type?: string;
+  data?: { userName?: string; userRoleId?: string; department?: number; townName?: string };
+};
+
+type ApiFlow = {
+  _id?: string;
+  flowType?: number;
+  from?: ApiFlowParty;
+  to?: ApiFlowParty;
+  toState?: number;
+  note?: string;
+  description?: string;
+  content?: string;
+  attachedFiles?: ApiFile[];
+  createdDate?: number;
+};
+
+type ApiLetter = {
+  versions?: ApiVersion[];
+  letterFlow?: ApiFlow[];
+  issuedDate?: number | string;
+  _id?: string;
+  id?: string;
+  title?: string;
+  subject?: string;
+  content?: string;
+  body?: string;
+  styledContent?: string;
+  senderName?: string;
+  receiverName?: string;
+  sender?: ApiParty;
+  receiver?: ApiParty;
+  from?: ApiParty;
+  to?: ApiParty;
+  letterNum?: string;
+  number?: string;
+  state?: number | string;
+  currentState?: number | string;
+  status?: number | string;
+  priority?: number | string;
+  isConfidential?: boolean;
+  confidential?: boolean;
+  issueDate?: number | string;
+  createdDate?: number | string;
+  createdAt?: number | string;
+  date?: number | string;
+  files?: ApiFile[];
+  attachments?: ApiFile[];
+  letter?: ApiLetter;
+};
+
+const textOf = (...values: unknown[]) => {
+  for (const value of values) {
+    if (typeof value === "string" && value.trim()) return value.trim();
+    if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  }
+  return "";
+};
+
+const numberish = (value: unknown) => {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value !== "string" || !value.trim()) return undefined;
+  const raw = value.trim();
+  const parsed = /^0x/i.test(raw) ? Number.parseInt(raw.slice(2), 16) : Number(raw);
+  return Number.isFinite(parsed) ? parsed : undefined;
+};
+
+/** The letters list names the town/company inside `from.data.townName` and `to.data.townName`. */
+function townNameOf(value: ApiParty | undefined): string {
+  if (!value || typeof value === "string") return "";
+  const data = value.data;
+  return data && typeof data === "object" ? textOf(data.townName) : "";
+}
+
+const stripHtml = (value: string) =>
+  value
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/p>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
+function letterDate(item: ApiLetter) {
+  const raw = item.issuedDate ?? item.issueDate ?? item.createdDate ?? item.createdAt ?? item.date;
+  const numeric = numberish(raw);
+  // `issueDate` may be the create-date enum (1/2), not a timestamp.
+  if (numeric !== undefined && numeric > 1e11) return formatJalali(fromEpoch(numeric));
+  if (typeof raw === "string" && raw.includes("/")) return raw;
+  return "---";
+}
+
+function filesOf(item: ApiLetter): LetterAttachment[] {
+  const files = item.files ?? item.attachments ?? latestVersion(item)?.attachedFiles ?? [];
+  return fileList(files);
+}
+
+function fileList(files: ApiFile[]): LetterAttachment[] {
+  return files.flatMap((file, index) => {
+    const name = textOf(file.name, file.fileId, file._id);
+    if (!name) return [];
+    return [{ id: index, name, size: textOf(file.size) }];
+  });
+}
+
+const STATUS_BY_NAME: Record<string, LetterStatus> = {
+  waiting: "waiting",
+  draft: "draft",
+  submitted: "submitted",
+  inreview: "underReview",
+  cancellationrequested: "cancellationRequested",
+  cancelled: "cancelled",
+  archived: "archived",
+};
+
+function statusOf(item: ApiLetter, tab: LetterTabId): LetterStatus {
+  // `currentState` is the letter's live state in the list responses. Older responses use
+  // `state` or `status`; those are read after it, with the tab's own field first.
+  const numeric =
+    item.currentState ?? (tab === "draft" ? item.state ?? item.status : item.status ?? item.state);
+  const state = numberish(numeric);
+  if (state !== undefined && STATUS_BY_STATE[state]) return STATUS_BY_STATE[state];
+
+  if (typeof item.status === "string") {
+    const name = item.status.toLowerCase().replace(/[\s_-]+/g, "");
+    if (STATUS_BY_NAME[name]) return STATUS_BY_NAME[name];
+  }
+
+  return tab === "draft" ? "draft" : "underReview";
+}
+
+function priorityOf(item: ApiLetter): LetterPriority {
+  const code = numberish(item.priority);
+  return (code !== undefined ? PRIORITY_BY_CODE[code] : undefined) ?? "normal";
+}
+
+/** The newest version of a letter holds its subject, content and files. */
+function latestVersion(item: ApiLetter): ApiVersion | undefined {
+  return [...(item.versions ?? [])].sort((a, b) => (b.versionNo ?? 0) - (a.versionNo ?? 0))[0];
+}
+
+/** Role of a flow party (`from.type`), shown as «از …». */
+const FLOW_PARTY_TITLES: Record<string, string> = {
+  provinceBoss: "مدیر عامل شرکت شهرک‌ها",
+  townBoss: "مدیر عامل شهرک صنعتی",
+  safetyAgent: "مامور ایمنی",
+  technicalManager: "مدیر فنی",
+  companiesRegisterer: "مامور تایید شرکت",
+  financialAgent: "مدیر مالی",
+  guard: "سرپرست نگهبانی",
+  townDeputy: "معاون شهرک صنعتی",
+  townSecretariat: "دبیرخانه شهرک صنعتی",
+  provinceSecretariat: "دبیرخانه شرکت شهرک‌های صنعتی",
+};
+
+const tehranTime = new Intl.DateTimeFormat("en-GB", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+  timeZone: "Asia/Tehran",
+});
+
+function timelineOf(flows: ApiFlow[]): LetterTimelineItem[] {
+  const items = flows.map((flow, index): LetterTimelineItem => {
+    const when = flow.createdDate && flow.createdDate > 1e11 ? new Date(flow.createdDate) : undefined;
+    const date = when ? formatJalali(when.toISOString()) : "---";
+    const time = when ? tehranTime.format(when) : "";
+    const actorName = textOf(flow.from?.data?.userName);
+    const note = textOf(flow.note, flow.description, flow.content);
+    const attachments = fileList(flow.attachedFiles ?? []);
+    const base = { id: index, date, time, note: note || undefined, attachments };
+
+    // Referral: «از» the sender role «به» the target department.
+    if (flow.flowType === 0x11 || flow.to) {
+      const department = flow.to?.data?.department;
+      return {
+        ...base,
+        action: "ارجاع",
+        actor: actorName,
+        tone: "info",
+        from: FLOW_PARTY_TITLES[flow.from?.type ?? ""] ?? "",
+        fromName: actorName,
+        to: (department !== undefined ? DEPARTMENT_NAMES[department] : undefined) ?? "",
+        toName: textOf(flow.to?.data?.userName),
+      };
+    }
+
+    const status = flow.toState !== undefined ? STATUS_BY_STATE[flow.toState] : undefined;
+    return {
+      ...base,
+      action: "تغییر وضعیت",
+      actor: actorName,
+      tone: status === "archived" || status === "submitted" ? "success" : "warning",
+      status,
+    };
+  });
+
+  // Newest step first; the server lists them oldest first.
+  return items.reverse();
+}
+
+function toOfficeLetter(raw: ApiLetter, tab: LetterTabId, index: number): OfficeLetter {
+  // A few list tabs wrap the row in a `letter` object.
+  const item = raw.letter ?? raw;
+  const version = latestVersion(item);
+  const body = textOf(item.content, item.body, stripHtml(textOf(item.styledContent, version?.content)));
+
+  return {
+    id: index,
+    apiId: textOf(item._id, item.id),
+    tab,
+    // Only the town name belongs in these two columns; company names and titles are not senders here.
+    sender: townNameOf(item.from) || "---",
+    receiver: townNameOf(item.to) || "---",
+    title: textOf(item.title, item.subject, version?.subject) || "---",
+    number: textOf(item.letterNum, item.number) || "---",
+    status: statusOf(item, tab),
+    priority: priorityOf(item),
+    classification: item.isConfidential ?? item.confidential ? "secret" : "public",
+    date: letterDate(item),
+    body: body || "---",
+    pages: body ? [body] : undefined,
+    attachments: filesOf(item),
+    timeline: timelineOf(item.letterFlow ?? []),
+  };
+}
+
+export type LetterQuery = {
+  role?: UserRole;
+  tab: LetterTabId;
+  search?: string;
+  status?: LetterStatus | "all";
+  priority?: LetterPriority | "all";
+  sort?: string;
+};
+
+/** Every page of the role's letters for one tab and filter set. */
+export async function fetchLetters({
+  role,
+  tab,
+  search = "",
+  status = "all",
+  priority = "all",
+  sort = "newest",
+}: LetterQuery): Promise<OfficeLetter[]> {
+  const rows: OfficeLetter[] = [];
+  const prefix = automationPrefix(role);
+  let index = 0;
+
+  for (let page = 1; ; page += 1) {
+    const result = await industryPage<ApiLetter, OfficeLetter>(
+      `/${prefix}/automation/readLetters`,
+      {
+        page,
+        readType: READ_TYPE[tab],
+        searchKeyword: search.trim() || undefined,
+        state: status === "all" ? undefined : STATE_BY_STATUS[status],
+        priority: priority === "all" ? undefined : PRIORITY_CODE[priority],
+        sortBy: SORT_BY[sort],
+      },
+      (item) => toOfficeLetter(item, tab, index++),
+    );
+    rows.push(...result.items);
+    if (page >= result.totalPages) break;
+  }
+
+  return rows;
+}
+
+/** The full record of one letter for the details page. */
+export async function fetchLetterInfo(id: string, role?: UserRole): Promise<OfficeLetter> {
+  const prefix = automationPrefix(role);
+  const item = await industryHttp<ApiLetter>(
+    `/${prefix}/automation/letter/${encodeURIComponent(id)}/info`,
+  );
+  return toOfficeLetter(item.letter ?? item, "inbox", 0);
+}
+
+/** A file already stored on the server, as the draft's `files` expects it. */
+export type LetterUpload = { fileId: string; name: string };
+
+/** The compose form values the draft endpoints need. */
+export type LetterDraftValues = {
+  title: string;
+  body: string;
+  date: string;
+  priority: LetterPriority;
+  isConfidential: boolean;
+  files: LetterUpload[];
+};
+
+/** Send targets documented in the town docs (`letter/{id}/send`). */
+export type LetterTarget =
+  | { to: "Company"; data: { companyId: string } }
+  | { to: "Department"; data: { department: number; userRoleId?: string } };
+
+const idOf = (value: unknown) => {
+  const record = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+  return textOf(record._id, record.id);
+};
+
+const escapeHtml = (value: string) =>
+  value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/**
+ * `issueDate` is the create-date enum of the docs: 1 = today, 2 = yesterday.
+ * Any other date is sent as today.
+ */
+function issueDateOf(date: string) {
+  const day = 86_400_000;
+  const yesterday = formatJalali(new Date(Date.now() - day).toISOString());
+  return date === yesterday ? 2 : 1;
+}
+
+/** Uploads one file to the letter attachments and returns the id the draft refers to. */
+export async function uploadLetterFile(file: File, role?: UserRole): Promise<LetterUpload> {
+  const form = new FormData();
+  form.append("file", file);
+
+  const data = await industryHttp<unknown>(`/${automationPrefix(role)}/automation/uploadFile`, {
+    method: "POST",
+    body: form,
+  });
+  const item = Array.isArray(data) ? data[0] : data;
+  const fileId =
+    typeof item === "string"
+      ? item
+      : idOf(item) || textOf((item as ApiFile | undefined)?.fileId);
+  if (!fileId) throw new Error("شناسه فایل از سرور دریافت نشد");
+
+  return { fileId, name: file.name };
+}
+
+/** Creates the draft, or updates it when it already exists; returns the draft id. */
+export async function saveLetterDraft(
+  values: LetterDraftValues,
+  role?: UserRole,
+  draftId?: string,
+  idempotencyKey?: string,
+): Promise<string> {
+  const prefix = automationPrefix(role);
+  const body = {
+    title: values.title,
+    content: values.body,
+    styledContent: `<p>${escapeHtml(values.body)}</p>`,
+    issueDate: issueDateOf(values.date),
+    priority: PRIORITY_CODE[values.priority],
+    isConfidential: values.isConfidential,
+    files: values.files,
+  };
+
+  if (draftId) {
+    await industryHttp<unknown>(`/${prefix}/automation/draft/${encodeURIComponent(draftId)}/update`, {
+      method: "POST",
+      body,
+    });
+    return draftId;
+  }
+
+  const data = await industryHttp<unknown>(`/${prefix}/automation/draft/new`, {
+    method: "POST",
+    body,
+    headers: { "Idempotency-Key": idempotencyKey ?? crypto.randomUUID() },
+  });
+  const id = idOf(data);
+  if (!id) throw new Error("شناسه پیش‌نویس از سرور دریافت نشد");
+  return id;
+}
+
+/** Removes a saved draft. */
+export async function deleteLetterDraft(draftId: string, role?: UserRole) {
+  await industryHttp<unknown>(`/${automationPrefix(role)}/automation/draft/${encodeURIComponent(draftId)}/delete`, {
+    method: "POST",
+  });
+}
+
+/** Sends a saved letter to one target. */
+export async function sendLetter(letterId: string, target: LetterTarget, role?: UserRole) {
+  await industryHttp<unknown>(`/${automationPrefix(role)}/automation/letter/${encodeURIComponent(letterId)}/send`, {
+    method: "POST",
+    body: target,
+  });
+}
+
+/** The `operation/{name}` routes of a letter in the town docs. */
+export type LetterOperation = "cancel" | "archive" | "cancellationRequest" | "revive" | "referral";
+
+export type LetterOperationValues = {
+  comment: string;
+  files: File[];
+  priority?: LetterPriority;
+  /** Required by `revive` and `referral`. */
+  to?: { department: number; userRoleId?: string };
+};
+
+/** Turns a picker key (`dept:<code>` or `user:<code>:<userRoleId>`) into the operation target. */
+export function operationTargetOf(key: string): NonNullable<LetterOperationValues["to"]> {
+  if (key.startsWith("dept:")) return { department: Number(key.slice("dept:".length)) };
+  if (key.startsWith("user:")) {
+    const [, code, ...roleId] = key.split(":");
+    return { department: Number(code), userRoleId: roleId.join(":") };
+  }
+  throw new Error("این عملیات فقط به واحدهای داخلی شهرک ممکن است");
+}
+
+/** Runs cancel / archive / cancellation request / revive / referral on one letter. */
+export async function runLetterOperation(
+  letterId: string,
+  operation: LetterOperation,
+  { comment, files, priority, to }: LetterOperationValues,
+  role?: UserRole,
+) {
+  const uploaded: LetterUpload[] = [];
+  for (const file of files) uploaded.push(await uploadLetterFile(file, role));
+
+  const needsTarget = operation === "referral" || operation === "revive";
+  if (needsTarget && !to) throw new Error("گیرنده انتخاب نشده است");
+
+  await industryHttp<unknown>(
+    `/${automationPrefix(role)}/automation/letter/${encodeURIComponent(letterId)}/operation/${operation}`,
+    {
+      method: "POST",
+      body: {
+        comment: comment.trim() || undefined,
+        ...(needsTarget
+          ? { priority: priority ? PRIORITY_CODE[priority] : undefined, files: uploaded, to }
+          : {}),
+      },
+    },
+  );
+}
+
+const recordOf = (value: unknown) =>
+  value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+
+export type LetterPerson = { userRoleId: string; name: string };
+export type LetterDepartment = { code: number; name: string; people: LetterPerson[] };
+export type LetterCompany = { id: string; name: string };
+
+/** Names of the letter-flow departments, from the town docs (`Automation letter flow departments`). */
+const DEPARTMENT_NAMES: Record<number, string> = {
+  0x16: "مامور ایمنی",
+  0x17: "مدیر فنی",
+  0x18: "مامور تایید شرکت",
+  0x19: "مدیر مالی",
+  0x20: "سرپرست نگهبانی",
+  0x23: "معاون شهرک صنعتی",
+  0x25: "دبیرخانه شهرک صنعتی",
+  0x26: "دبیرخانه شرکت شهرک‌های صنعتی",
+};
+
+/** The town departments and their users (`listDepartments`), each user with its role id. */
+export async function listLetterDepartments(role?: UserRole): Promise<LetterDepartment[]> {
+  const data = await industryHttp<unknown>(`/${automationPrefix(role)}/automation/listDepartments`);
+  const rows = Array.isArray(data) ? data : [];
+
+  return rows.flatMap((row) => {
+    const record = recordOf(row);
+    const code = numberish(record.dep ?? record.department ?? record.code);
+    if (code === undefined) return [];
+
+    const items = Array.isArray(record.items) ? record.items : [];
+    const people = items.flatMap((item) => {
+      const person = recordOf(item);
+      const userRoleId = textOf(person.userRoleId);
+      const name = textOf(person.userName, person.name);
+      return userRoleId && name ? [{ userRoleId, name }] : [];
+    });
+
+    const name = DEPARTMENT_NAMES[code] ?? (textOf(record.name, record.title) || `واحد ${code}`);
+    return [{ code, name, people }];
+  });
+}
+
+/** Companies of the town whose name matches the keyword (`findCompanies`). */
+export async function searchCompanies(keyword: string, role?: UserRole): Promise<LetterCompany[]> {
+  const term = keyword.trim();
+  if (!term) return [];
+
+  const data = await industryHttp<unknown>(`/${automationPrefix(role)}/automation/findCompanies`, {
+    params: { searchKeyword: term },
+  });
+  const rows = Array.isArray(data) ? data : [];
+
+  return rows.flatMap((row) => {
+    const record = recordOf(row);
+    const id = idOf(row);
+    const name = textOf(record.name, record.companyName, record.title, record.fullName);
+    return id && name ? [{ id, name }] : [];
+  });
+}
+
+/** Finds the id of a company by its exact name. */
+export async function findCompanyId(name: string, role?: UserRole): Promise<string> {
+  const wanted = name.trim();
+  const match = (await searchCompanies(wanted, role)).find((company) => company.name === wanted);
+  if (!match) throw new Error(`شرکتی با نام «${wanted}» پیدا نشد`);
+  return match.id;
+}

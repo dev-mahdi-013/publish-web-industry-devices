@@ -1,0 +1,102 @@
+import { Spinner, Table } from "@heroui/react";
+import type { Key, ReactNode } from "react";
+import { cn } from "@/lib/cn";
+
+type DataTableProps = {
+  /** Plain labels, or nodes such as a header checkbox. */
+  columns: ReactNode[];
+  rows: ReactNode[][];
+  onRowClick?: (index: number) => void;
+  minWidthClassName?: string;
+  /** Keep the short vertical separators between the header cells. */
+  headerDividers?: boolean;
+  /** Horizontal padding of the header and body cells, e.g. "px-4". */
+  cellPaddingClassName?: string;
+  /** Background of the table card; white unless the design of the page asks otherwise. */
+  containerBackgroundClassName?: string;
+  /** Background of the header cells; the grey table head unless a page overrides it. */
+  headerCellBackgroundClassName?: string;
+  /** Shows a loading overlay inside the card while the rows are being fetched. */
+  isLoading?: boolean;
+  /** Shown inside the table body when there are no rows. */
+  emptyMessage?: ReactNode;
+};
+
+const headerCellClassName = "text-start text-label font-medium text-(--dash-muted) whitespace-nowrap";
+const cellClassName = "bg-white py-4 text-note whitespace-nowrap";
+
+/** Officers-style table card (white, rounded, sticky header) used by the contract report tabs. */
+export function DataTable({
+  columns,
+  rows,
+  onRowClick,
+  minWidthClassName = "min-w-[760px]",
+  headerDividers = false,
+  cellPaddingClassName = "",
+  containerBackgroundClassName = "bg-white",
+  headerCellBackgroundClassName = "bg-(--dash-table-head)",
+  isLoading = false,
+  emptyMessage,
+}: DataTableProps) {
+  const items = rows.map((cells, index) => ({ cells, rowKey: index }));
+
+  return (
+    <div
+      className={cn(
+        "relative flex w-full max-w-full flex-1 flex-col overflow-hidden rounded-[20px]",
+        containerBackgroundClassName,
+      )}
+    >
+      {!isLoading && (
+      <Table className="relative flex w-full flex-1 flex-col overflow-hidden bg-transparent p-0">
+        <Table.ScrollContainer className="h-[600px] overflow-auto">
+          <Table.Content
+            aria-label="جدول"
+            className={cn("bg-transparent", minWidthClassName)}
+            onRowAction={onRowClick ? (key: Key) => onRowClick(Number(key)) : undefined}
+          >
+            <Table.Header className="sticky top-0 z-10">
+              {columns.map((column, index) => (
+                <Table.Column
+                  key={index}
+                  className={cn(
+                    headerCellClassName,
+                    headerCellBackgroundClassName,
+                    cellPaddingClassName,
+                    !headerDividers && "after:hidden",
+                  )}
+                  isRowHeader={index === 0}
+                >
+                  {column}
+                </Table.Column>
+              ))}
+            </Table.Header>
+            <Table.Body items={items}>
+              {(item) => (
+                <Table.Row id={item.rowKey} className={cn(onRowClick && "cursor-pointer")}>
+                  {item.cells.map((cell, cellIndex) => (
+                    <Table.Cell key={cellIndex} className={cn(cellClassName, cellPaddingClassName)}>
+                      {cell}
+                    </Table.Cell>
+                  ))}
+                </Table.Row>
+              )}
+            </Table.Body>
+          </Table.Content>
+        </Table.ScrollContainer>
+      </Table>
+      )}
+      {!isLoading && rows.length === 0 && emptyMessage && (
+        <div className="pointer-events-none absolute inset-x-0 top-14 z-20 flex justify-center bg-white px-4 py-6 text-note text-(--dash-muted)">
+          {emptyMessage}
+        </div>
+      )}
+      {isLoading && (
+        <div className="flex items-center justify-center gap-2 rounded-2xl bg-(--dash-track) px-4 py-6 text-label text-(--dash-muted)">
+          <Spinner size="sm" />
+          در حال دریافت اطلاعات...
+        </div>
+      )}
+    </div>
+  );
+}

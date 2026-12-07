@@ -1,0 +1,89 @@
+import { CloseIcon } from "@solar-icons/react/linear/close";
+import { DocumentIcon } from "@solar-icons/react/linear/document";
+import { DocumentTextIcon } from "@solar-icons/react/linear/document-text";
+import { FileChartIcon } from "@solar-icons/react/linear/file-chart";
+import { FileImageIcon } from "@solar-icons/react/linear/file-image";
+import type { ComponentType } from "react";
+import { cn } from "@/lib/cn";
+
+export type FileExt = "xlsx" | "docx" | "pdf" | "png" | "jpg";
+
+export type FileItem = { name: string; size: string; ext: FileExt };
+
+type IconType = ComponentType<{ className?: string }>;
+
+export const FILE_META: Record<FileExt, { label: string; Icon: IconType }> = {
+  xlsx: { label: "EXCEL", Icon: FileChartIcon },
+  docx: { label: "WORD", Icon: DocumentTextIcon },
+  pdf: { label: "PDF", Icon: DocumentIcon },
+  png: { label: "PNG", Icon: FileImageIcon },
+  jpg: { label: "JPG", Icon: FileImageIcon },
+};
+
+export function getExt(name: string) {
+  const dot = name.lastIndexOf(".");
+  return dot === -1 ? "" : name.slice(dot + 1).toLowerCase();
+}
+
+export function formatSize(bytes: number) {
+  return bytes < 1024 * 1024
+    ? `${Math.max(1, Math.round(bytes / 1024))}Kb`
+    : `${(bytes / (1024 * 1024)).toFixed(1)}Mb`;
+}
+
+export function toFileExt(name: string): FileExt {
+  const ext = getExt(name);
+  if (ext === "xls" || ext === "xlsx") return "xlsx";
+  if (ext === "doc" || ext === "docx") return "docx";
+  if (ext === "pdf") return "pdf";
+  if (ext === "png") return "png";
+  return "jpg";
+}
+
+/** A single attachment card: type icon, file name, size and an optional remove button. */
+export function FileChip({
+  file,
+  variant = "card",
+  onRemove,
+}: {
+  file: FileItem;
+  variant?: "card" | "summary";
+  onRemove?: () => void;
+}) {
+  const { label, Icon } = FILE_META[file.ext];
+
+  return (
+    <div
+      className={cn(
+        "relative flex max-w-[min(100%,260px)] min-w-0 items-center gap-2.5 rounded-[14px] p-1.5",
+        variant === "card" ? "bg-[#F8F8F8]" : "bg-[#E5E5E5]",
+      )}
+      dir="ltr"
+      title={file.name}
+    >
+      <span className="flex h-10 w-8 shrink-0 flex-col items-center justify-center gap-0.5 rounded-[9px] bg-[#EFEFF0]">
+        <Icon className="size-4 text-[#222222]" />
+        <span className="mt-1 text-[9px] leading-none font-medium text-black">{label}</span>
+      </span>
+
+      {/* min-w-0 لازم است تا truncate داخل flex کار کند */}
+      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <span className="truncate text-sm leading-[1.2] font-medium text-[#222222]">
+          {file.name}
+        </span>
+        <span className="text-[10px] leading-none font-medium text-black">{file.size}</span>
+      </span>
+
+      {onRemove && (
+        <button
+          aria-label={`حذف ${file.name}`}
+          className="absolute -top-1.5 -left-1.5 flex size-4 cursor-pointer items-center justify-center rounded-full bg-[#222222] text-white transition-colors hover:bg-[#E5484D]"
+          type="button"
+          onClick={onRemove}
+        >
+          <CloseIcon className="size-2.5" />
+        </button>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,105 @@
+import { createBrowserRouter, Navigate } from "react-router";
+import { ComingSoonPage } from "@/pages/ComingSoonPage";
+import { FullScreenLoader } from "@/shared/components/FullScreenLoader";
+import { GuestOnly, RequireAuth } from "./guards";
+import { DashboardLayout } from "./layouts/dashboard/DashboardLayout";
+import { navItems } from "./layouts/dashboard/nav-items";
+import { RootLayout } from "./layouts/RootLayout";
+import { pages } from "./pages";
+
+/** Every menu entry whose section is not built yet shows the placeholder page. */
+const sectionRoutes = navItems
+  .filter(
+    (item) =>
+      item.to !== "/" &&
+      item.to !== "/financial" &&
+      item.to !== "/hr" &&
+      item.to !== "/fee" &&
+      item.to !== "/exit-bill" &&
+      item.to !== "/safety-status" &&
+      item.to !== "/industrial-units" &&
+      item.to !== "/office-automation" &&
+      item.to !== "/town-info",
+  )
+  .map((item) => ({ path: item.to, Component: ComingSoonPage }));
+
+export const router = createBrowserRouter([
+  {
+    Component: RootLayout,
+    // Shown while the router loads the first (lazy) page, so the boot splash never drops to a blank screen.
+    HydrateFallback: FullScreenLoader,
+    children: [
+      {
+        Component: GuestOnly,
+        children: [
+          {
+            path: "/login",
+            lazy: async () => ({ Component: (await pages.LoginPage()).LoginPage }),
+          },
+        ],
+      },
+      {
+        // Without this guard the dashboard mounts signed-out and every list answers 401,
+        // which clears the cache and makes the same requests fire again.
+        Component: RequireAuth,
+        children: [
+          {
+            Component: DashboardLayout,
+            children: [
+              {
+                index: true,
+                lazy: async () => ({ Component: (await pages.DashboardPage()).DashboardPage }),
+              },
+              {
+                path: "/hr",
+                lazy: async () => ({ Component: (await pages.HrPage()).HrPage }),
+              },
+              {
+                path: "/financial",
+                lazy: async () => ({ Component: (await pages.ContractsPage()).ContractsPage }),
+              },
+              {
+                path: "/fee",
+                lazy: async () => ({ Component: (await pages.FeePage()).FeePage }),
+              },
+              {
+                path: "/exit-bill",
+                lazy: async () => ({ Component: (await pages.ExitBillPage()).ExitBillPage }),
+              },
+              {
+                path: "/safety-status",
+                lazy: async () => ({ Component: (await pages.SafetyStatusPage()).SafetyStatusPage }),
+              },
+              {
+                path: "/industrial-units",
+                lazy: async () => ({ Component: (await pages.IndustrialUnitsPage()).IndustrialUnitsPage }),
+              },
+              {
+                path: "/office-automation",
+                lazy: async () => ({
+                  Component: (await pages.OfficeAutomationPage()).OfficeAutomationPage,
+                }),
+              },
+              // Only in the letters-detail menu, so it is not part of `sectionRoutes`.
+              { path: "/elections", Component: ComingSoonPage },
+              {
+                path: "/town-info",
+                lazy: async () => ({ Component: (await pages.TownInfoPage()).TownInfoPage }),
+              },
+              {
+                path: "/office-automation/:id",
+                lazy: async () => ({ Component: (await pages.LetterDetailPage()).LetterDetailPage }),
+              },
+              {
+                path: "/financial/:code",
+                lazy: async () => ({ Component: (await pages.ContractDetailPage()).ContractDetailPage }),
+              },
+              ...sectionRoutes,
+              { path: "*", element: <Navigate replace to="/" /> },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+]);

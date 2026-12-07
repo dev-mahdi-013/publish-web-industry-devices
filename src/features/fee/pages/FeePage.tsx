@@ -1,0 +1,192 @@
+import { useEffect, useState } from "react";
+import { Button, Spinner } from "@heroui/react";
+import { getErrorMessage } from "@/lib/http";
+import { FeedLoader } from "@/shared/components/MobileFeed";
+import { SearchField } from "@/shared/components/SearchField";
+import { SegmentedTabs } from "@/shared/components/SegmentedTabs";
+import { SimplePagination } from "@/shared/components/SimplePagination";
+import { StatusFilterMenu } from "@/shared/components/StatusFilterMenu";
+import { useMobileFeed } from "@/shared/hooks/useMobileFeed";
+import { AlertBillsTable } from "../components/AlertBillsTable";
+import { BillCard, BillsTable } from "../components/BillsTable";
+import { WasteBillsTable } from "../components/WasteBillsTable";
+import {
+  BILL_PAGE_SIZE,
+  billStatusOptions,
+  feeTabs,
+  type BillStatusFilter,
+  type FeeTabId,
+  billTabLabels,
+  emptyBillsMessage,
+} from "../data";
+import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
+import { useAlertBills, useApproveWarns, useWaterBills } from "../hooks/useFeeBills";
+
+/** «شهرداری صنعتی - فنی (مشاهده قبض)»: the bills recorded for every company. */
+export function FeePage() {
+  const [tab, setTab] = useState<FeeTabId>(feeTabs[0].id);
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState<BillStatusFilter>("approved");
+  const [page, setPage] = useState(1);
+  /** Selected alert rows, by their row id. */
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  // The search goes to the server after a short pause, so typing does not send a request per key.
+  const trimmedQuery = query.trim();
+  const delayedQuery = useDebouncedValue(trimmedQuery);
+  // An emptied search (also the reset on a tab change) applies at once. Waiting for the pause would
+  // let the new tab read the old text first and then read again without it: two requests.
+  const debouncedQuery = trimmedQuery === "" ? "" : delayedQuery;
+  const { rows, isLoading, isError, error } = useWaterBills(
+    status,
+    debouncedQuery,
+    tab === "water",
+  );
+
+  // The water rows already match the search, which runs on the server.
+  const filtered = rows;
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / BILL_PAGE_SIZE));
+  const pageRows = filtered.slice((page - 1) * BILL_PAGE_SIZE, page * BILL_PAGE_SIZE);
+
+  // Mobile scrolls through cards instead of paging, like the HR list.
+  const { count, hasMore, isLoadingMore, sentinelRef } = useMobileFeed(
+    filtered.length,
+    BILL_PAGE_SIZE,
+    debouncedQuery,
+  );
+  const mobileRows = filtered.slice(0, count);
+
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
+
+  // The alert rows are the same cached query the alerts table reads, so this costs no extra request.
+  const alertsQuery = useAlertBills(status, debouncedQuery, tab === "wastewater-alerts");
+  const approveMutation = useApproveWarns();
+
+  const approve = () => {
+    const ids = alertsQuery.rows
+      .filter((row) => selected.has(row.id) && row.apiId)
+      .map((row) => row.apiId as string);
+    if (ids.length === 0) return;
+
+    approveMutation.mutate(ids, { onSuccess: () => setSelected(new Set()) });
+  };
+
+  return (
+    <div className="flex flex-col gap-5 pb-6">
+      <section className="rounded-[26px] bg-(--dash-panel-surface) p-4 lg:p-6">
+        <div className="flex flex-col gap-4">
+          {/* The tabs take their own line until 2xl; only there do the filters join them, so
+              the status pill and the search field are never squeezed into a wrapped label. */}
+          <div className="flex flex-col gap-3 2xl:flex-row 2xl:items-center 2xl:justify-between 2xl:gap-5">
+            <SegmentedTabs
+              className="2xl:min-w-0 2xl:flex-1"
+              items={feeTabs}
+              value={tab}
+              onChange={(next) => {
+                setTab(next);
+                setPage(1);
+                // Each tab has its own search, so the text does not carry over to another tab.
+                setQuery("");
+              }}
+            />
+
+            {/* On mobile the status pill drops below the search field; from sm they share a line. */}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-3 2xl:shrink-0">
+              <div className="order-last w-full sm:order-none sm:w-auto sm:shrink-0">
+                <StatusFilterMenu
+                  className="w-full justify-start gap-2 sm:w-auto"
+                  options={[...billStatusOptions]}
+                  value={status}
+                  onChange={(id) => {
+                    setStatus(id as BillStatusFilter);
+                    setPage(1);
+                  }}
+                />
+              </div>
+
+              {/* The alerts tab has no search box: the approve button sits where the search
+                  field is in the other tabs, disabled until a row is checked. */}
+              {tab !== "wastewater-alerts" && (
+                <div className="order-first w-full sm:order-none sm:w-auto sm:shrink-0">
+                  <SearchField
+                    className="w-full sm:w-[240px] 2xl:w-[260px]"
+                    isCompactText
+                    isSoft
+                    placeholder="جست و جو"
+                    value={query}
+                    onChange={(value) => {
+                      setQuery(value);
+                      setPage(1);
+                    }}
+                  />
+                </div>
+              )}
+
+              {tab === "wastewater-alerts" && (
+                <div className="order-first w-full sm:order-none sm:shrink-0">
+                  <Button
+                    className="h-10 w-full rounded-full bg-(--dash-action) px-10 text-base font-medium whitespace-nowrap text-white disabled:cursor-not-allowed disabled:opacity-50 sm:w-[240px] 2xl:w-[260px]"
+                    isDisabled={selected.size === 0}
+                    onPress={approve}
+                  >
+                    تایید کردن
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {tab === "water" ? (
+            isLoading ? (
+              <div className="flex items-center justify-center gap-2 rounded-2xl bg-(--dash-track) px-4 py-10 text-label text-(--dash-muted)">
+                <Spinner size="sm" />
+                در حال دریافت قبوض...
+              </div>
+            ) : isError ? (
+              <p className="rounded-2xl bg-(--dash-track) px-4 py-10 text-center text-label text-(--dash-muted)">
+                {getErrorMessage(error, "دریافت قبوض آب و فاضلاب انجام نشد")}
+              </p>
+            ) : pageRows.length === 0 ? (
+              <p className="rounded-2xl bg-(--dash-track) px-4 py-10 text-center text-label text-(--dash-muted)">
+                {emptyBillsMessage(billTabLabels.water, debouncedQuery)}
+              </p>
+            ) : (
+                <>
+                  <div className="hidden lg:block">
+                    <BillsTable rows={pageRows} />
+                  </div>
+
+                  <div className="flex flex-col gap-3 lg:hidden">
+                    {mobileRows.map((row) => (
+                      <BillCard key={row.id} row={row} />
+                    ))}
+
+                    {hasMore && (
+                      <FeedLoader sentinelRef={sentinelRef} isLoading={isLoadingMore} />
+                    )}
+                  </div>
+
+                  <div className="hidden px-2 lg:block">
+                    <SimplePagination page={page} totalPages={totalPages} onPageChange={setPage} />
+                  </div>
+                </>
+            )
+          ) : tab === "waste" ? (
+            // A new query remounts the table so its own pager starts from page 1 again.
+            <WasteBillsTable key={`${debouncedQuery}-${status}`} query={debouncedQuery} status={status} />
+          ) : (
+            <AlertBillsTable
+              key={`${debouncedQuery}-${status}`}
+              query={debouncedQuery}
+              selected={selected}
+              status={status}
+              onSelectedChange={setSelected}
+            />
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}

@@ -1,0 +1,141 @@
+import { useState } from "react";
+import { Spinner } from "@heroui/react";
+import { formatAmount, wasteStatusStyles } from "@/features/contracts/data";
+import { getErrorMessage } from "@/lib/http";
+import { DataTable } from "@/shared/components/DataTable";
+import { FeedLoader, MobileField } from "@/shared/components/MobileFeed";
+import { SimplePagination } from "@/shared/components/SimplePagination";
+import { StatusChip } from "@/shared/components/StatusChip";
+import { useMobileFeed } from "@/shared/hooks/useMobileFeed";
+import {
+  BILL_PAGE_SIZE,
+  billTabLabels,
+  type BillStatusFilter,
+  emptyBillsMessage,
+  type WasteBillRow,
+} from "../data";
+import { useWasteBills } from "../hooks/useFeeBills";
+
+/** The same waste record as a card, for the mobile layout of the bills page. */
+function WasteBillCard({ row }: { row: WasteBillRow }) {
+  const status = wasteStatusStyles[row.status];
+
+  return (
+    <article className="flex flex-col gap-3 rounded-[20px] border border-(--dash-border) bg-white p-4">
+      <div className="flex flex-col gap-2.5">
+        <MobileField isBold label="نام شرکت" value={row.company} />
+        <MobileField isBold isLtr label="کد تفصیلی" value={row.code} />
+        <MobileField label="تعداد زباله" value={row.wasteCount} />
+        <MobileField label="تعداد نخاله" value={row.debrisCount} />
+        <MobileField label="هزینه زباله" value={`${formatAmount(row.wasteCost)} ریال`} />
+        <MobileField label="هزینه نخاله" value={`${formatAmount(row.debrisCost)} ریال`} />
+        <MobileField label="تاریخ" value={row.date} isLtr />
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-caption text-(--dash-muted)">وضعیت</span>
+        <StatusChip tone={status.tone}>{status.label}</StatusChip>
+      </div>
+    </article>
+  );
+}
+
+type WasteBillsTableProps = {
+  /** Free text the rows are filtered by. */
+  query?: string;
+  /** Status picked in the toolbar dropdown. */
+  status?: BillStatusFilter;
+};
+
+/** «زباله و نخاله» of the bills page: every company with its waste figures. */
+export function WasteBillsTable({ query = "", status = "approved" }: WasteBillsTableProps) {
+  const [page, setPage] = useState(1);
+  const { rows: wasteBillRows, isLoading, isError, error } = useWasteBills(status, query.trim());
+
+  // The search runs on the server, so the rows are already the matching ones.
+  const items = wasteBillRows;
+
+  const totalPages = Math.max(1, Math.ceil(items.length / BILL_PAGE_SIZE));
+  const { count, hasMore, isLoadingMore, sentinelRef } = useMobileFeed(
+    items.length,
+    BILL_PAGE_SIZE,
+    query,
+  );
+
+  const rows = items.slice((page - 1) * BILL_PAGE_SIZE, page * BILL_PAGE_SIZE).map((row) => {
+    const rowStatus = wasteStatusStyles[row.status];
+
+    return [
+      <span className="font-medium whitespace-nowrap">{row.company}</span>,
+      <span className="font-medium whitespace-nowrap" dir="ltr">
+        {row.code}
+      </span>,
+      <span className="whitespace-nowrap">{row.wasteCount}</span>,
+      <span className="whitespace-nowrap">{row.debrisCount}</span>,
+      <span className="whitespace-nowrap">{formatAmount(row.wasteCost)} ریال</span>,
+      <span className="whitespace-nowrap">{formatAmount(row.debrisCost)} ریال</span>,
+      <StatusChip tone={rowStatus.tone}>{rowStatus.label}</StatusChip>,
+      <span className="whitespace-nowrap" dir="ltr">
+        {row.date}
+      </span>,
+    ];
+  });
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center gap-2 rounded-2xl bg-(--dash-track) px-4 py-10 text-label text-(--dash-muted)">
+        <Spinner size="sm" />
+        در حال دریافت زباله و نخاله...
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <p className="rounded-2xl bg-(--dash-track) px-4 py-10 text-center text-label text-(--dash-muted)">
+        {getErrorMessage(error, "دریافت زباله و نخاله انجام نشد")}
+      </p>
+    );
+  }
+
+  if (items.length === 0) {
+    return (
+      <p className="rounded-2xl bg-(--dash-track) px-4 py-10 text-center text-label text-(--dash-muted)">
+        {emptyBillsMessage(billTabLabels.waste, query)}
+      </p>
+    );
+  }
+
+  return (
+    <>
+      <div className="hidden flex-col gap-3 lg:flex">
+        <DataTable
+          columns={[
+            "نام شرکت",
+            "کد تفصیلی",
+            "تعداد زباله",
+            "تعداد نخاله",
+            "هزینه زباله",
+            "هزینه نخاله",
+            "وضعیت",
+            "تاریخ",
+          ]}
+          headerDividers
+          minWidthClassName="min-w-[1040px]"
+          rows={rows}
+        />
+
+        <div className="px-2">
+          <SimplePagination page={page} totalPages={totalPages} onPageChange={setPage} />
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-3 lg:hidden">
+        {items.slice(0, count).map((row) => (
+          <WasteBillCard key={row.id} row={row} />
+        ))}
+
+        {hasMore && <FeedLoader sentinelRef={sentinelRef} isLoading={isLoadingMore} />}
+      </div>
+    </>
+  );
+}

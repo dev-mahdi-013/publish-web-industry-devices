@@ -1,0 +1,136 @@
+/* Industrial-services dashboard palette. */
+:root {
+  --dash-accent: #ff8000;
+  --dash-accent-text: #e07b00;
+  --dash-accent-tint: #fff3e0;
+  /* Soft orange behind the «ثبت شده» status chip. */
+  --dash-accent-soft: #fff6ed;
+  --dash-accent-track: #ffe3c2;
+  --dash-accent-track-soft: #fff1dc;
+  --dash-highlight: #ffc107;
+  --dash-highlight-icon: #f0a500;
+  --dash-highlight-text: #e39b00;
+  --dash-highlight-contrast: #7a5300;
+  --dash-highlight-tint: #fff8e6;
+  --dash-highlight-chip: #ffeeb8;
+  --dash-highlight-line: #f9e0a0;
+  --dash-danger: #f4433c;
+  --dash-danger-tint: #fff3f3;
+  --dash-danger-tint-strong: #fff0f0;
+  --dash-danger-chip: #ffe3e1;
+  --dash-danger-line: #f9c9c6;
+  /* Negative contract balance (deeper red than --dash-danger). */
+  --dash-danger-strong: #a43532;
+  /* Soft red used for the contract debt age. */
+  --dash-danger-soft: #ffadae;
+  /* Border of the contract access-limit pill. */
+  --dash-danger-border: #ff5c5c;
+  --dash-success: #1ea84a;
+  --dash-success-tint: #e7f8ef;
+  /* Outline of the status pill of the industrial unit cards. */
+  --dash-success-border: #b9e6c9;
+  /* Row checkbox of the tables (its selected fill is --dash-action). */
+  --dash-checkbox: #f9f9f9;
+  --dash-checkbox-border: #c1c1c1;
+  /* Passed item of the safety checklist (وضعیت ایمنی). */
+  --dash-success-checklist: #d9ebd9;
+  /* Failed item of the safety checklist (وضعیت ایمنی). */
+  --dash-danger-checklist: #f2dada;
+  /* Checkbox fill of a passed / failed checklist item (وضعیت ایمنی). */
+  --dash-checklist-pass: #009951;
+  --dash-checklist-fail: #ff383c;
+  /* Safety score bar and its texts (وضعیت ایمنی). */
+  --dash-safety-high: #36a977;
+  --dash-safety-mid: #ffcc22;
+  --dash-safety-warn: #ff8437;
+  --dash-safety-low: #ff3737;
+  --dash-safety-track: #ebebec;
+  --dash-safety-label: #797982;
+  --dash-safety-percent: #4c4c4c;
+  --dash-surface: #ffffff;
+  /* Soft white behind the bills toolbar search field and status pill. */
+  --dash-field-soft: #fbfbfb;
+  --dash-border: #f0f0f0;
+  --dash-track: #f5f5f5;
+  /* Panel and table surface of the office automation page. */
+  --dash-panel-surface: #efeff0;
+  --dash-table-surface: #efeff0;
+  /* Header row of the office automation letters table. */
+  --dash-table-head: #e6e6e6;
+  /* Date/time capsule of the contract water table. */
+  --dash-meta-chip: #efefef;
+  /* The muted capsule behind the segmented tab row. */
+  --dash-tab-track: #e7e7e7;
+  /* Tenant/ownership chip of the contract companies table. */
+  --dash-info: #35b6c4;
+  --dash-info-tint: #ddf5f8;
+  /* Solid ownership pills: owner (مالک) and tenant (مستاجر). */
+  --dash-owner: #7cd2a0;
+  --dash-tenant: #7cc5d2;
+  /* Inactive label of the contract report tabs. */
+  --dash-tab-text: #71717a;
+  --dash-track-soft: #f2f2f2;
+  /* Lower half of the contract share badge (volume). */
+  --dash-share-tint: #bebebe;
+  /* Upper half of the contract share badge (size). */
+  --dash-share-size-tint: #eaeaea;
+  /* Round action button of the invoices table (print). */
+  --dash-action: #2f80ed;
+  /* Soft blue behind a selected row of the «انتخاب واحد سازمانی» dialog. */
+  --dash-action-tint: #eaf2fe;
+  --dash-bullet: #cfcfcf;
+  --dash-label-muted: #999999;
+  /* Small label above the exit bill detail dialog. */
+  --dash-eyebrow: #636363;
+  /* Date and time capsules of the exit bill detail dialog. */
+  --dash-date-chip: #f9f9f9;
+  /* «مشاهده» button of the exit bills table. */
+  --dash-view-action: #0485f7;
+  /* Outline of the Iranian plate badge. */
+  --dash-plate-border: #e3e3e3;
+  --dash-muted: #9a9a9a;
+  --dash-muted-soft: #a8a8a8;
+  --dash-muted-strong: #8a8a8a;
+  --dash-muted-faint: #c2c2c2;
+  /* Outline and fill of the neutral status pill («پیش‌نویس»). */
+  --dash-status-border: #9a9a9a;
+  --dash-status-fill: #e8e8e8;
+  /* Outline and fill of the amber status pill («عادی»). */
+  --dash-status-amber-border: #ffcc00;
+  --dash-status-amber-fill: #fff6d0;
+  /* Ring of the status dropdown icon. */
+  --dash-ring: #aeaeae;
+  --dash-weekday: #b0b0b0;
+  --dash-day-outside: #c9c9c9;
+  --dash-text: #5c5c5c;
+  --dash-calendar-month: #71717a;
+  --dash-calendar-weekday: #71717a;
+  --dash-calendar-day: #18181b;
+  --dash-icon: #4a4a4a;
+  /* Icons of the letter attachment file-type tiles. */
+  --dash-icon-strong: #000000;
+  /* Close button of the dialogs. */
+  --dash-close-icon: #71717a;
+  --dash-ink: #1a1a1a;
+  /* Label text of the compose letter fields. */
+  --dash-ink-strong: #18181b;
+  --dash-hairline: rgb(0 0 0 / 0.03);
+  --dash-hairline-soft: rgb(0 0 0 / 0.025);
+  /* Outline, fill and shadow of the letter body editor box. */
+  --dash-editor-border: #dedee0;
+  --dash-editor-surface: #ffffff;
+  --dash-field-shadow-2: rgb(0 0 0 / 0.06);
+  /* Softer, wider layer of the field shadow. */
+  --dash-field-shadow: rgb(0 0 0 / 0.06);
+  --dash-field-depth: 1px;
+  --dash-field-highlight: #ffffff1a;
+}
+
+/* Letter body box: the Figma Textarea's 1px outline and its two soft shadows. */
+.letter-editor-box {
+  background-color: var(--dash-editor-surface);
+  backdrop-filter: blur(0);
+  box-shadow:
+    0 0 1px 0 var(--dash-field-shadow-2),
+    0 1px 2px 0 var(--dash-field-shadow-2);
+}
