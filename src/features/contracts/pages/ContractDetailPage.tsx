@@ -9,7 +9,7 @@ import { LedgerTable } from "../components/LedgerTable";
 import { WasteTable } from "../components/WasteTable";
 import { WastewaterAlertsTable } from "../components/WastewaterAlertsTable";
 import { WaterTable } from "../components/WaterTable";
-import { useCompanies, useContractDetail, useInvoices, useLedger, useWaste, useWater, useWastewaterAlerts } from "../hooks/useContractDetail";
+import { useContractDetail, useInvoices, useLedger, useWaste, useWater, useWastewaterAlerts } from "../hooks/useContractDetail";
 import { type ContractTabId } from "../data";
 
 export function ContractDetailPage() {
@@ -17,13 +17,12 @@ export function ContractDetailPage() {
   const navigate = useNavigate();
   const [tab, setTab] = useState<ContractTabId>("ledger");
 
-  const { contract, landId, isLoading, isError, error } = useContractDetail(code);
+  const { contract, companies, landId, isLoading, isError, error } = useContractDetail(code);
   const ledger = useLedger(landId, tab === "ledger");
   const waste = useWaste(landId, tab === "waste");
   const water = useWater(landId, tab === "water");
   const wastewaterAlerts = useWastewaterAlerts(landId, tab === "wastewater-alerts");
   const invoices = useInvoices(landId, tab === "invoices");
-  const companies = useCompanies(landId, tab === "companies");
 
   if (isLoading) {
     return (
@@ -68,7 +67,7 @@ export function ContractDetailPage() {
         <ContractTabs value={tab} onChange={setTab} />
 
         {tab === "companies" ? (
-          <CompaniesPanel rows={companies.rows} isLoading={companies.isLoading} />
+          <CompaniesPanel rows={companies} />
         ) : tab === "ledger" ? (
           <LedgerTable rows={ledger.rows} isLoading={ledger.isLoading} />
         ) : tab === "invoices" ? (

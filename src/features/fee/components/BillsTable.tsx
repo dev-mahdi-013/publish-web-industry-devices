@@ -1,5 +1,7 @@
 import calendarIconUrl from "@/assets/images/icons/calendar.svg";
 import clockIconUrl from "@/assets/images/icons/clock.svg";
+import eyeIconUrl from "@/assets/images/icons/eye.svg";
+import { ActionIconButton } from "@/shared/components/ActionIconButton";
 import { DataTable } from "@/shared/components/DataTable";
 import { MobileField } from "@/shared/components/MobileFeed";
 import type { BillRow } from "../data";
@@ -8,7 +10,7 @@ const badgeClassName =
   "inline-flex items-center gap-1 rounded-full bg-(--dash-meta-chip) px-2 pt-1.5 pb-1 text-xs text-(--dash-muted)";
 
 /** «مشاهده قبض»: the bill readings of every company. */
-export function BillsTable({ rows }: { rows: BillRow[] }) {
+export function BillsTable({ rows, onViewMeter }: { rows: BillRow[]; onViewMeter?: (row: BillRow) => void }) {
   const cells = rows.map((row) => [
     <span className="font-medium whitespace-nowrap">{row.company}</span>,
     <span className="font-medium whitespace-nowrap" dir="ltr">
@@ -35,6 +37,9 @@ export function BillsTable({ rows }: { rows: BillRow[] }) {
         {row.date}
       </span>
     </span>,
+    <ActionIconButton label="مشاهده" onClick={() => onViewMeter?.(row)}>
+      <img alt="" aria-hidden className=" size-[15px]" src={eyeIconUrl} />
+    </ActionIconButton>,
   ]);
 
   return (
@@ -49,6 +54,7 @@ export function BillsTable({ rows }: { rows: BillRow[] }) {
         "توسط",
         "اخطار",
         "ایجاد",
+        "عملیات",
       ]}
       headerDividers
       minWidthClassName="min-w-[1080px]"

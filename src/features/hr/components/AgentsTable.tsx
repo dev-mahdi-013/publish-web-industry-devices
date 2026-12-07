@@ -1,4 +1,6 @@
 import { Switch, Table } from "@heroui/react";
+import { useRef } from "react";
+import { useFillHeight } from "@/shared/hooks/useFillHeight";
 import type { Agent } from "../data";
 import { DismissAgentButton } from "./DismissAgentButton";
 
@@ -30,11 +32,13 @@ export function AgentsTable({
   pendingAgentId,
 }: AgentsTableProps) {
   const rows = agents.map((agent, index) => ({ ...agent, rowNumber: startIndex + index }));
+  const cardRef = useRef<HTMLDivElement>(null);
+  const scrollHeight = useFillHeight(cardRef);
 
   return (
-    <div className="relative flex w-full max-w-full flex-1 flex-col overflow-hidden rounded-[20px] bg-white">
+    <div ref={cardRef} className="relative flex w-full max-w-full flex-1 flex-col overflow-hidden rounded-[20px] bg-white">
       <Table className="relative flex w-full flex-1 flex-col overflow-hidden bg-transparent p-0">
-        <Table.ScrollContainer className="h-[600px] overflow-auto">
+        <Table.ScrollContainer className="overflow-auto" style={scrollHeight ? { height: scrollHeight } : undefined}>
           <Table.Content
             aria-label="لیست مامورین"
             className={showAccess ? "min-w-[660px] bg-transparent" : "min-w-[560px] bg-transparent"}
@@ -65,7 +69,7 @@ export function AgentsTable({
                       <span className="flex items-center gap-2">
                         <Switch
                           aria-label="دسترسی"
-                          isDisabled={pendingAgentId === agent.id}
+                          isDisabled={pendingAgentId === agent.userId || !agent.isActive}
                           isSelected={Boolean(deputyAccess[agent.id])}
                           size="sm"
                           onChange={() => onToggle(agent)}

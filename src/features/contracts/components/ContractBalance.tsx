@@ -37,7 +37,7 @@ export function ContractBalance({ amount, age, size = "sm", align = "center" }: 
         <span dir="ltr">{value}</span>{" "}
         <span className={cn("font-medium", size === "lg" ? "text-body" : "text-caption")}>ریال</span>
       </span>
-      {age ? <span className="text-xs leading-4 font-bold text-[#FFADAE]">{age}</span> : null}
+      {age ? <span className="text-xs leading-4 font-bold text-(--dash-danger-strong)">{age}</span> : null}
     </span>
   );
 }

@@ -36,7 +36,8 @@ function LimitField({ contract, now }: { contract: Contract; now: number }) {
 export function ContractSummary({ contract }: ContractSummaryProps) {
   const now = useNow();
   const inDebt = Boolean(contract.debtSince && contract.debtSince < now);
-  const debtAge = inDebt ? formatDuration(now - (contract.debtSince ?? now)) : "بدهی ندارید";
+  const debtSpan = inDebt ? now - (contract.debtSince ?? now) : 0;
+  const debtAge = inDebt ? formatDuration(debtSpan) : "بدهی ندارید";
   const debtNote = inDebt
     ? "به علت طولانی شدن زمان بدهکاری و عدم پرداخت بدهی فاکتور شده."
     : "بدهی ندارید";
@@ -92,7 +93,7 @@ export function ContractSummary({ contract }: ContractSummaryProps) {
 
             <div className="flex flex-col items-start gap-1 min-[1200px]:col-start-3">
               <span className="text-xs text-(--dash-muted)">زمان بدهکاری</span>
-              <span className="text-base font-medium text-[#FFADAE] min-[1200px]:text-lg">
+              <span className="text-base font-medium text-(--dash-danger-strong) min-[1200px]:text-lg">
                 {debtAge}
               </span>
             </div>

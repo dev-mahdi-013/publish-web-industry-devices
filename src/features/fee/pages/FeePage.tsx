@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button, Spinner } from "@heroui/react";
+import { Button, Modal, Spinner } from "@heroui/react";
 import { getErrorMessage } from "@/lib/http";
 import { FeedLoader } from "@/shared/components/MobileFeed";
 import { SearchField } from "@/shared/components/SearchField";
@@ -9,6 +9,7 @@ import { StatusFilterMenu } from "@/shared/components/StatusFilterMenu";
 import { useMobileFeed } from "@/shared/hooks/useMobileFeed";
 import { AlertBillsTable } from "../components/AlertBillsTable";
 import { BillCard, BillsTable } from "../components/BillsTable";
+import { WaterMeterDialog } from "@/features/contracts/components/WaterMeterDialog";
 import { WasteBillsTable } from "../components/WasteBillsTable";
 import {
   BILL_PAGE_SIZE,
@@ -18,6 +19,7 @@ import {
   type FeeTabId,
   billTabLabels,
   emptyBillsMessage,
+  type BillRow,
 } from "../data";
 import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
 import { useAlertBills, useApproveWarns, useWaterBills } from "../hooks/useFeeBills";
@@ -30,6 +32,8 @@ export function FeePage() {
   const [page, setPage] = useState(1);
   /** Selected alert rows, by their row id. */
   const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  const [meterRow, setMeterRow] = useState<BillRow | null>(null);
   // The search goes to the server after a short pause, so typing does not send a request per key.
   const trimmedQuery = query.trim();
   const delayedQuery = useDebouncedValue(trimmedQuery);
@@ -64,13 +68,25 @@ export function FeePage() {
   const alertsQuery = useAlertBills(status, debouncedQuery, tab === "wastewater-alerts");
   const approveMutation = useApproveWarns();
 
-  const approve = () => {
+    const approve = () => {
     const ids = alertsQuery.rows
       .filter((row) => selected.has(row.id) && row.apiId)
       .map((row) => row.apiId as string);
     if (ids.length === 0) return;
+    setIsConfirmOpen(true);
+  };
 
-    approveMutation.mutate(ids, { onSuccess: () => setSelected(new Set()) });
+  const confirmApprove = () => {
+    const ids = alertsQuery.rows
+      .filter((row) => selected.has(row.id) && row.apiId)
+      .map((row) => row.apiId as string);
+    if (ids.length === 0) return;
+    approveMutation.mutate(ids, {
+      onSuccess: () => {
+        setSelected(new Set());
+        setIsConfirmOpen(false);
+      },
+    });
   };
 
   return (
@@ -155,7 +171,7 @@ export function FeePage() {
             ) : (
                 <>
                   <div className="hidden lg:block">
-                    <BillsTable rows={pageRows} />
+                    <BillsTable rows={pageRows} onViewMeter={setMeterRow} />
                   </div>
 
                   <div className="flex flex-col gap-3 lg:hidden">
@@ -187,6 +203,72 @@ export function FeePage() {
           )}
         </div>
       </section>
+
+      <WaterMeterDialog
+        row={
+          meterRow
+            ? {
+                previous: meterRow.previous,
+                imageId: meterRow.imageId,
+                current: meterRow.current,
+                consumption: meterRow.consumption,
+                excess: meterRow.excess,
+                agent: meterRow.agent,
+                status: "registered",
+                alerts: meterRow.alerts,
+                date: meterRow.date,
+                time: meterRow.time,
+                owner: meterRow.owner,
+                ownerNationalId: meterRow.ownerNationalId,
+                ownerEmployees: meterRow.ownerEmployees,
+                state: meterRow.state,
+                isBroken: meterRow.isBroken,
+                isReset: meterRow.isReset,
+                isFirst: meterRow.isFirst,
+                subscription: meterRow.subscription,
+                netSubscription: meterRow.netSubscription,
+                waterCost: meterRow.waterCost,
+                excessCost: meterRow.excessCost,
+                humanWaste: meterRow.humanWaste,
+                industrialWaste: meterRow.industrialWaste,
+                humanWasteCost: meterRow.humanWasteCost,
+                industrialWasteCost: meterRow.industrialWasteCost,
+                pollutionFines: meterRow.pollutionFines,
+                sewageCost: meterRow.sewageCost,
+                branchSize: meterRow.branchSize,
+                branchDisplaySize: meterRow.branchDisplaySize,
+                personCount: meterRow.personCount,
+              }
+            : null
+        }
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setMeterRow(null);
+        }}
+      />
+
+      <Modal.Backdrop
+        isOpen={isConfirmOpen}
+        variant="blur"
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setIsConfirmOpen(false);
+        }}
+      >
+        <Modal.Container placement="center">
+          <Modal.Dialog aria-label="تایید اخطارها" className="max-w-[420px] rounded-[24px] bg-white p-5" dir="rtl">
+            <Modal.Body className="flex flex-col gap-4 p-0">
+              <p className="text-base font-medium text-(--dash-ink)">آیا از تایید اخطارهای انتخاب‌شده مطمئن هستید؟</p>
+              <div className="flex items-center justify-end gap-3">
+                <Button className="rounded-full px-6" isDisabled={approveMutation.isPending} variant="secondary" onPress={() => setIsConfirmOpen(false)}>
+                  لغو
+                </Button>
+                <Button className="rounded-full bg-(--dash-action) px-6 text-white" isDisabled={approveMutation.isPending} onPress={confirmApprove}>
+                  {approveMutation.isPending ? "در حال تایید..." : "تایید"}
+                </Button>
+              </div>
+            </Modal.Body>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
     </div>
   );
 }

@@ -15,9 +15,15 @@ import type {
 
 type ApiCompany = {
   companyName?: string;
+  ceoName?: string;
+  industrialUse?: number;
   identityCodes?: { type?: string; data?: { nationalId?: string } };
   employeesCount?: number;
   isOwner?: boolean;
+  branchId?: string;
+  branchSize?: number;
+  branchDisplaySize?: string;
+  personCount?: number;
 };
 
 type ApiLand = {
@@ -29,14 +35,24 @@ type ApiLand = {
   limitedAccess?: { endDate?: number; description?: string } | null;
   negativeSince?: number;
   financialData?: {
-    waterBranches?: { displaySize?: string; permittedWaterUsage?: number }[];
+    waterBranches?: { _id?: string; displaySize?: string; permittedWaterUsage?: number }[];
   };
 };
 
 type ApiTransaction = {
   _id: string;
   transactionType?: number;
-  transactionOrigin?: { kind?: string; data?: { description?: string } };
+  transactionOrigin?: {
+    kind?: string;
+    /** `description` on manual rows, `shortId` on invoices and `sourceId` on gateway receipts. */
+    data?: {
+      description?: string;
+      shortId?: string;
+      invoiceId?: string;
+      sourceId?: string;
+      agentId?: string;
+    };
+  };
   allocatedAmount?: number;
   amount?: number;
   balanceAfter?: number;
@@ -63,10 +79,17 @@ type ApiWaste = {
 
 type ApiWater = {
   _id: string;
+  landMeta?: {
+    branchId?: string;
+    branchSize?: number;
+    branchDisplaySize?: string;
+    personCount?: number;
+  };
   meter?: {
     currentMeterNumber?: number;
     previousMeterNumber?: number;
     isBroken?: boolean;
+    isReset?: boolean;
     isFirst?: boolean;
   };
   calculation?: {
@@ -125,23 +148,31 @@ type ApiInvoice = {
   createdDate?: number;
   payments?: { transactionId?: string; amount?: number; date?: number }[];
 };
-
-type ApiCompanyFull = {
-  _id: string;
-  name?: { fa?: string; en?: string };
-  identityCodes?: { type?: string; data?: { nationalId?: string } };
-  currentCeo?: { name?: string; phone?: string };
-  lands?: {
-    landId?: string;
-    employeesCount?: number;
-    landMeterage?: number;
-    landCodeId?: string;
-    isOwner?: boolean;
-  }[];
-};
-
 const MAX_PAGES = 20;
 const EMPTY = "——";
+
+type TransactionOriginData = NonNullable<NonNullable<ApiTransaction["transactionOrigin"]>["data"]>;
+
+/**
+ * The «توضیحات» column: manual rows carry a free-text note, invoices are described by their short
+ * id and gateway receipts by the id of the payment they were created from.
+ */
+function transactionDescription(data: TransactionOriginData | undefined): string {
+  return data?.description?.trim() || data?.shortId || data?.sourceId || EMPTY;
+}
+
+/** `invoiceType` of the service, as the invoices' «بابت» column shows it. */
+const INVOICE_TYPES: Record<number, string> = {
+  1: "آب و فاضلاب",
+  2: "خدمات ماهانه و پسماند",
+};
+
+/** `transactionOrigin.kind` of a wallet transaction, as the ledger's «منشأ» column shows it. */
+const TRANSACTION_ORIGINS: Record<string, string> = {
+  Manual: "دستی",
+  Invoice: "فاکتور",
+  ManualPaymentReceipt: "رسید پرداخت دستی",
+};
 
 const ALERT_STATES: Record<number, WastewaterAlertStatus> = {
   1: "registered",
@@ -231,8 +262,8 @@ export async function fetchLedgerRows(landId: string): Promise<LedgerRow[]> {
       index += 1;
       rows.push({
         id: index,
-        origin: item.transactionOrigin?.kind ?? EMPTY,
-        description: item.transactionOrigin?.data?.description ?? EMPTY,
+        origin: TRANSACTION_ORIGINS[item.transactionOrigin?.kind ?? ""] ?? item.transactionOrigin?.kind ?? EMPTY,
+        description: transactionDescription(item.transactionOrigin?.data),
         allocated: item.allocatedAmount ? item.allocatedAmount : null,
         date: dateOf(item.createdDate),
         balance: item.balanceAfter ?? 0,
@@ -321,6 +352,7 @@ export async function fetchWaterRows(landId: string): Promise<WaterRow[]> {
         date: dateOf(item.createdDate),
         time: clockOf(item.createdDate),
         isBroken: item.meter?.isBroken ?? false,
+        isReset: item.meter?.isReset ?? false,
         isFirst: item.meter?.isFirst ?? false,
         subscription: item.calculation?.ourSub ?? 0,
         netSubscription: item.calculation?.netOurSub ?? 0,
@@ -334,7 +366,9 @@ export async function fetchWaterRows(landId: string): Promise<WaterRow[]> {
         sewageCost: item.calculation?.sewageFinalCost ?? 0,
         state: item.state,
         imageId: item.meterImage,
-        branchSize: item.branchDisplaySize,
+        branchSize: item.landMeta?.branchSize,
+        branchDisplaySize: item.landMeta?.branchDisplaySize ?? item.branchDisplaySize,
+        personCount: item.landMeta?.personCount,
       });
     }
     if (page >= result.totalPages) break;
@@ -407,7 +441,7 @@ export async function fetchInvoices(landId: string): Promise<InvoiceRow[]> {
           ? lastPayment.date
           : "------";
       rows.push({
-        subject: item.shortId ?? "فاکتور",
+        subject: INVOICE_TYPES[item.invoiceType ?? 0] ?? item.shortId ?? "فاکتور",
         amount,
         paid,
         status: invoiceStatus(paid, amount),
@@ -432,36 +466,34 @@ export async function fetchInvoicePrint(landId: string, invoiceId: string): Prom
   return industryBlob(`/tb/lands/${landId}/invoices/${invoiceId}/print`);
 }
 
-/** The companies party to one land. */
-export async function fetchCompanies(landId: string): Promise<ContractCompany[]> {
-  const linked: ContractCompany[] = [];
-  const others: ContractCompany[] = [];
-
-  for (let page = 1; page <= MAX_PAGES; page += 1) {
-    const result = await industryPage<ApiCompanyFull, ApiCompanyFull>(
-      "/tb/companies/read",
-      { page },
-      (item) => item,
-    );
-    for (const item of result.items) {
-      // Every company of the town is listed; the ones party to this land also show its figures.
-      const land = item.lands?.find((entry) => entry.landId === landId);
-      const row: ContractCompany = {
-        name: item.name?.fa || item.name?.en || EMPTY,
-        manager: item.currentCeo?.name ?? EMPTY,
-        factory: land?.landCodeId ?? EMPTY,
-        personnel: land ? String(land.employeesCount ?? 0) : EMPTY,
-        type: item.identityCodes?.type ?? EMPTY,
-        nationalId: item.identityCodes?.data?.nationalId ?? EMPTY,
-        status: land?.isOwner
-          ? { label: "مالک", tone: "success" }
-          : { label: "مستأجر", tone: "info" },
-      };
-      (land ? linked : others).push(row);
-    }
-    if (page >= result.totalPages) break;
-    if (result.items.length === 0) break;
-  }
-
-  return [...linked, ...others];
+/** The companies party to a land, read from the land's own companiesDetailed list. */
+export function companyRowsOf(land: ApiLand | null): ContractCompany[] {
+  return (land?.companiesDetailed ?? []).map((company) => ({
+    name: company.companyName ?? EMPTY,
+    manager: company.ceoName || EMPTY,
+    personnel: String(company.employeesCount ?? 0),
+    // The service sends `Legal`/`Real` for the identity type.
+    type:
+      company.identityCodes?.type?.toLowerCase() === "legal"
+        ? "حقوقی"
+        : company.identityCodes?.type?.toLowerCase() === "real"
+          ? "حقیقی"
+          : company.identityCodes?.type || EMPTY,
+    usage:
+      company.industrialUse === 1
+        ? "کارخانه"
+        : company.industrialUse === 2
+          ? "انبار و لجستیک"
+          : company.industrialUse === 3
+            ? "کارگاهی"
+            : company.industrialUse === 4
+              ? "خدماتی"
+              : company.industrialUse !== undefined
+                ? String(company.industrialUse)
+                : EMPTY,
+    nationalId: company.identityCodes?.data?.nationalId ?? EMPTY,
+    status: company.isOwner
+      ? { label: "مالک", tone: "success" }
+      : { label: "مستأجر", tone: "info" },
+  }));
 }

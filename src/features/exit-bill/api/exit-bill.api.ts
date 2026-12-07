@@ -47,6 +47,7 @@ type ApiExitBill = {
   driverPhone?: string;
   approvedBy?: string;
   approvedByName?: string;
+  acceptedByName?: string;
   accepted?: boolean;
   acceptedDate?: number;
   createdDate?: number;
@@ -55,7 +56,6 @@ type ApiExitBill = {
 
 const MAX_PAGES = 20;
 const EMPTY = "——";
-const NO_PLATE: PlateValue = { first: "", letter: "", second: "", region: "" };
 
 const clockOf = (value: number | undefined) => {
   const iso = fromEpoch(value);
@@ -68,7 +68,9 @@ const dateOf = (value: number | undefined) => formatJalali(fromEpoch(value));
 /** Splits «23-ب-197-79» into the parts the plate badge draws. */
 const toPlate = (value: string | undefined): PlateValue => {
   const parts = (value ?? "").split(/[-\s]+/).filter(Boolean);
-  if (parts.length !== 4) return NO_PLATE;
+  if (parts.length !== 4) {
+    return { first: "", letter: "", second: "", region: "", raw: value ?? "" };
+  }
   const [first, letter, second, region] = parts as [string, string, string, string];
   return { first, letter, second, region };
 };
@@ -110,7 +112,7 @@ const toRow = (item: ApiExitBill, index: number): ExitBillRow => {
   time: clockOf(item.createdDate),
   driverName: item.driverName || EMPTY,
   driverPhone: item.driverPhone || EMPTY,
-  approvedBy: item.approvedByName ?? item.approvedBy ?? EMPTY,
+  approvedBy: item.acceptedByName ?? item.approvedByName ?? item.approvedBy ?? EMPTY,
     status: item.accepted || item.acceptedDate
       ? { label: "تایید شده", tone: "success" }
       : (exitBillStatusByState[item.state ?? 1] ?? {

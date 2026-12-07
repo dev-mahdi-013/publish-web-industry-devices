@@ -12,8 +12,8 @@ type WaterMeterDialogProps = {
 };
 
 const stateLabels: Record<number, string> = {
-  1: "ثبت شده",
-  2: "تایید شده",
+  1: "تایید شده",
+  2: "ثبت شده",
   3: "ثبت نشده",
 };
 
@@ -101,8 +101,9 @@ function DetailList({ items }: { items: { label: string; value: string }[] }) {
           key={item.label}
           className="flex items-center justify-between gap-4 border-b border-(--dash-border) py-2.5 last:border-b-0"
         >
-          <span className="text-sm font-bold whitespace-nowrap text-(--dash-ink)">{item.label}</span>
-          <span className="text-sm whitespace-nowrap text-(--dash-muted)" dir="ltr">
+          <span className="text-sm  whitespace-nowrap text-[#000] font-normal
+          ">{item.label}</span>
+          <span className="text-sm  text-[#18181B] font-bold ">
             {item.value}
           </span>
         </div>
@@ -135,8 +136,8 @@ export function WaterMeterDialog({ row, contract, onOpenChange }: WaterMeterDial
   const branchItems = row
     ? [
         { label: "آبونمان نگهداری شبکه", value: rial(row.netSubscription) },
-        { label: "تولید پساب انسانی", value: `${formatAmount(row.humanWaste ?? 0)} m³` },
-        { label: "تولید پساب صنعتی", value: `${formatAmount(row.industrialWaste ?? 0)} m³` },
+        { label: "تولید پساب انسانی", value: formatAmount(row.humanWaste ?? 0) },
+        { label: "تولید پساب صنعتی", value: formatAmount(row.industrialWaste ?? 0) },
         { label: "هزینه دفع پساب انسانی", value: rial(row.humanWasteCost) },
         { label: "هزینه دفع پساب صنعتی", value: rial(row.industrialWasteCost) },
         { label: "جریمه آلایندگی", value: rial(row.pollutionFines) },
@@ -171,7 +172,7 @@ export function WaterMeterDialog({ row, contract, onOpenChange }: WaterMeterDial
                 <div className="flex flex-col gap-5">
                   <div className="mt-3 grid grid-cols-2 gap-4 min-[640px]:grid-cols-3 min-[640px]:gap-5">
                     <Field label="مالک">
-                      <span className="text-lg font-bold">{contract?.owner ?? "——"}</span>
+                      <span className="text-lg font-bold">{contract?.owner ?? row?.owner ?? "——"}</span>
                     </Field>
                     <Field align="center" label="وضعیت">
                       <Chip className="h-5 w-20 rounded-full border-[#FF8000] bg-[#FFF6ED] px-0 py-0 text-[#FF8000]">
@@ -180,38 +181,39 @@ export function WaterMeterDialog({ row, contract, onOpenChange }: WaterMeterDial
                     </Field>
                     <Field className="col-span-2 min-[640px]:col-span-1" label="شماره / کد ملی">
                       <span className="text-lg font-bold" dir="ltr">
-                        {contract?.ownerNationalId ?? "——"}
+                        {contract?.ownerNationalId ?? row?.ownerNationalId ?? "——"}
                       </span>
                     </Field>
                   </div>
 
                   <div className="grid grid-cols-2 gap-4 min-[640px]:grid-cols-4 min-[640px]:gap-5">
                     <Field className="min-w-0" label="سایز انشعابات">
-                      {/* One row only: extra branches scroll horizontally instead of stretching the grid. */}
-                      <div className="flex max-w-full min-w-0 flex-nowrap items-center gap-2 overflow-x-auto overflow-y-hidden pb-1">
-                        {(contract?.branches ?? []).map((branch, index) => (
-                          <div className="flex shrink-0 gap-2" key={`${branch.size}-${index}`}>
-                            <span
-                              className="flex h-[18px] justify-center rounded-b-[10px] border border-t border-(--dash-ink) bg-(--dash-share-tint) px-2 pt-[2px] text-xs whitespace-nowrap"
-                              dir="ltr"
-                            >
-                              {branch.size}
-                            </span>
-                            <span
-                              className="flex h-[18px] items-center rounded-t-[10px] border border-(--dash-ink) bg-(--dash-share-size-tint) px-2 pt-[6px] pb-1 text-xs font-bold whitespace-nowrap"
-                              dir="ltr"
-                            >
-                              {branch.volume}
-                            </span>
-                          </div>
-                        ))}
+                      <div className="flex shrink-0 gap-2">
+                        <span
+                          className="flex h-[18px] justify-center rounded-b-[10px] border border-t border-(--dash-ink) bg-(--dash-share-tint) px-2 pt-[2px] text-xs whitespace-nowrap"
+                          dir="ltr"
+                        >
+                          {row?.branchDisplaySize ?? "——"}
+                        </span>
+                      <span
+                          className="flex h-[18px] items-center rounded-t-[10px] border border-(--dash-ink) bg-(--dash-share-size-tint) px-2 pt-[6px] pb-1 text-xs font-bold whitespace-nowrap"
+                          dir="ltr"
+                        >
+                          {row?.branchSize ?? "——"}
+                        </span>
                       </div>
                     </Field>
                     <Field label="تعداد پرسنل">
-                      <span className="text-2xl font-bold">{contract?.ownerEmployees ?? 0}</span> نفر
+                      <span className="text-2xl font-bold">{contract?.ownerEmployees ?? row?.ownerEmployees ?? row?.personCount ?? 0}</span> نفر
                     </Field>
                     <Field label="وضعیت کنتور">
-                      {row?.isBroken ? <Chip tone="highlight">خراب</Chip> : <Chip tone="success">سالم</Chip>}
+                      {row?.isBroken ? (
+                        <Chip tone="highlight">خراب</Chip>
+                      ) : row?.isReset ? (
+                        <Chip tone="highlight">ریست کنتور</Chip>
+                      ) : (
+                        <Chip tone="success">سالم</Chip>
+                      )}
                     </Field>
                     <Field label="اولین آیتم کنتورخوانی">
                       {row?.isFirst ? <Chip tone="success">هست</Chip> : <Chip tone="highlight">نیست</Chip>}

@@ -38,7 +38,7 @@ export function UserMenu({ onNavigate, onRequestLogout, onRequestSessions }: Use
     <Popover isOpen={isOpen} onOpenChange={setOpen}>
       <Popover.Trigger
         aria-label="حساب کاربری"
-        className="flex w-full cursor-pointer items-center gap-3 rounded-[22px] p-1 text-start transition-colors outline-none hover:bg-(--field-muted)/60 focus-visible:ring-2 focus-visible:ring-(--accent)"
+        className="flex w-full cursor-pointer items-center gap-3 rounded-[22px] bg-[#EBEBEC] p-3 text-start transition-colors outline-none hover:bg-[#EBEBEC]/80 focus-visible:ring-2 focus-visible:ring-(--accent)"
         tabIndex={0}
         onKeyDown={(event) => {
           if (event.key !== "Enter" && event.key !== " ") return;
@@ -61,7 +61,7 @@ export function UserMenu({ onNavigate, onRequestLogout, onRequestSessions }: Use
       </Popover.Trigger>
 
       <Popover.Content
-        className="w-(--trigger-width) max-w-[calc(100svw-2rem)] rounded-[20px] p-0 shadow-(--box-shadow)"
+        className="w-(--trigger-width) max-w-[calc(100svw-2rem)] rounded-[20px] !bg-[#F8F8F8] p-0 shadow-(--box-shadow)"
         offset={8}
         placement="bottom"
       >

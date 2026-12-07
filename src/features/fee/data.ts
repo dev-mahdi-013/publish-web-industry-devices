@@ -17,14 +17,35 @@ export type FeeTabId = (typeof feeTabs)[number]["id"];
 /** Items of the status dropdown next to the search field. */
 export const billStatusOptions = [
   { id: "approved", label: "تایید شده" },
-  { id: "notApproved", label: "تایید نشده" },
+  { id: "notApproved", label: "ثبت شده" },
 ] as const;
 
 export type BillStatusFilter = (typeof billStatusOptions)[number]["id"];
 
 export type BillRow = {
   id: number;
+  imageId?: string;
   company: string;
+  owner?: string;
+  ownerNationalId?: string;
+  ownerEmployees?: number;
+  state?: number;
+  isBroken?: boolean;
+  isReset?: boolean;
+  isFirst?: boolean;
+  subscription?: number;
+  netSubscription?: number;
+  waterCost?: number;
+  excessCost?: number;
+  humanWaste?: number;
+  industrialWaste?: number;
+  humanWasteCost?: number;
+  industrialWasteCost?: number;
+  pollutionFines?: number;
+  sewageCost?: number;
+  branchSize?: number;
+  branchDisplaySize?: string;
+  personCount?: number;
   code: string;
   previous: number;
   current: number;

@@ -172,7 +172,7 @@ export function SearchableSelectField({
 
           <ListBox
             aria-label={label}
-            className="max-h-56 overflow-y-auto"
+            className="max-h-56 overflow-y-auto [scrollbar-width:auto] [&::-webkit-scrollbar]:w-[2px] [&::-webkit-scrollbar]:h-[2px]"
             onScroll={handleListScroll}
           >
             {visibleOptions.length === 0 ? (

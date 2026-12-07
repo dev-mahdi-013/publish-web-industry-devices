@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSessionStore } from "@/features/auth/stores/session.store";
 import {
-  fetchCompanies,
+  companyRowsOf,
   fetchInvoices,
   fetchLandByCode,
   fetchLedgerRows,
@@ -39,10 +39,43 @@ export function useContractDetail(code: string) {
         limitReason: land.limitedAccess?.description || undefined,
         ownerNationalId: ownerCompany?.identityCodes?.data?.nationalId,
         ownerEmployees: ownerCompany?.employeesCount,
-        branches: (land.financialData?.waterBranches ?? []).map((branch) => ({
-          size: branch.displaySize ?? "——",
-          volume: `${branch.permittedWaterUsage ?? 0} m³`,
-        })),
+        branchSize: ownerCompany?.branchSize,
+        branchDisplaySize: ownerCompany?.branchDisplaySize,
+        branches: (() => {
+          const waterBranches = land.financialData?.waterBranches ?? [];
+          const volumeByBranchId = new Map(
+            waterBranches.map((branch) => [branch._id ?? "", branch.permittedWaterUsage ?? 0]),
+          );
+          const seen = new Set<string>();
+          const branches: { size: string; volume: string; personCount?: number; branchDisplaySize?: string; branchSize?: number }[] = [];
+          for (const company of land.companiesDetailed ?? []) {
+            if (!company.branchId || seen.has(company.branchId)) continue;
+            seen.add(company.branchId);
+            const displaySize =
+              company.branchDisplaySize ??
+              waterBranches.find((branch) => branch._id === company.branchId)?.displaySize ??
+              "——";
+            const volume = volumeByBranchId.get(company.branchId);
+            branches.push({
+              size: displaySize,
+              branchDisplaySize: displaySize,
+              branchSize: company.branchSize,
+              volume: `${volume ?? 0} m³`,
+              personCount: company.personCount,
+            });
+          }
+          if (branches.length === 0) {
+            for (const branch of waterBranches) {
+              branches.push({
+                size: branch.displaySize ?? "——",
+                branchDisplaySize: branch.displaySize ?? "——",
+                branchSize: undefined,
+                volume: `${branch.permittedWaterUsage ?? 0} m³`,
+              });
+            }
+          }
+          return branches;
+        })(),
       }
     : null;
 
@@ -50,6 +83,7 @@ export function useContractDetail(code: string) {
     land,
     landId,
     contract,
+    companies: companyRowsOf(land),
     isLoading: landQuery.isPending,
     isError: landQuery.isError,
     error: landQuery.error,
@@ -99,24 +133,6 @@ export function useInvoices(landId: string | null, enabled = true) {
   const query = useQuery({
     queryKey: ["industry", "invoices", landId, roleId],
     queryFn: () => fetchInvoices(landId as string),
-    enabled: Boolean(landId) && enabled,
-  });
-
-  return {
-    rows: query.data ?? [],
-    isLoading: query.isPending,
-    isError: query.isError,
-    error: query.error,
-  };
-}
-
-/** The companies party to one land. */
-export function useCompanies(landId: string | null, enabled = true) {
-  const roleId = useSessionStore((state) => state.activeRoleId);
-
-  const query = useQuery({
-    queryKey: ["industry", "companies", landId, roleId],
-    queryFn: () => fetchCompanies(landId as string),
     enabled: Boolean(landId) && enabled,
   });
 

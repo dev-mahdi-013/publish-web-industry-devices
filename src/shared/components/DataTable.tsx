@@ -1,6 +1,7 @@
 import { Spinner, Table } from "@heroui/react";
-import type { Key, ReactNode } from "react";
+import { useRef, type Key, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import { useFillHeight } from "@/shared/hooks/useFillHeight";
 
 type DataTableProps = {
   /** Plain labels, or nodes such as a header checkbox. */
@@ -16,6 +17,8 @@ type DataTableProps = {
   containerBackgroundClassName?: string;
   /** Background of the header cells; the grey table head unless a page overrides it. */
   headerCellBackgroundClassName?: string;
+  /** Extra classes of the scrolling body; its height is filled automatically from the screen. */
+  scrollClassName?: string;
   /** Shows a loading overlay inside the card while the rows are being fetched. */
   isLoading?: boolean;
   /** Shown inside the table body when there are no rows. */
@@ -37,11 +40,15 @@ export function DataTable({
   headerCellBackgroundClassName = "bg-(--dash-table-head)",
   isLoading = false,
   emptyMessage,
+  scrollClassName = "overflow-auto",
 }: DataTableProps) {
   const items = rows.map((cells, index) => ({ cells, rowKey: index }));
+  const cardRef = useRef<HTMLDivElement>(null);
+  const scrollHeight = useFillHeight(cardRef);
 
   return (
     <div
+      ref={cardRef}
       className={cn(
         "relative flex w-full max-w-full flex-1 flex-col overflow-hidden rounded-[20px]",
         containerBackgroundClassName,
@@ -49,7 +56,7 @@ export function DataTable({
     >
       {!isLoading && (
       <Table className="relative flex w-full flex-1 flex-col overflow-hidden bg-transparent p-0">
-        <Table.ScrollContainer className="h-[600px] overflow-auto">
+        <Table.ScrollContainer className={scrollClassName} style={scrollHeight ? { height: scrollHeight } : undefined}>
           <Table.Content
             aria-label="جدول"
             className={cn("bg-transparent", minWidthClassName)}

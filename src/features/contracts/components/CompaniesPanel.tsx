@@ -12,12 +12,12 @@ export function CompaniesPanel({ rows: rowsProp, isLoading }: CompaniesPanelProp
   const source = rowsProp ?? contractCompanies;
   return (
     <DataTable isLoading={isLoading}
-      columns={["نام شرکت", "مدیرعامل", "کارخانه", "پرسنل", "نوع", "شناسه / کد ملی", ""]}
+      columns={["نام شرکت", "مدیرعامل", "کاربری", "پرسنل", "نوع", "شناسه / کد ملی", ""]}
       minWidthClassName="min-w-[820px]"
       rows={source.map((company) => [
         <span className="whitespace-nowrap font-medium">{company.name}</span>,
         <span className="whitespace-nowrap">{company.manager}</span>,
-        <span className="whitespace-nowrap">{company.factory}</span>,
+        <span className="whitespace-nowrap">{company.usage}</span>,
         <span className="whitespace-nowrap">{company.personnel}</span>,
         <span className="whitespace-nowrap">{company.type}</span>,
         <span className="whitespace-nowrap" dir="ltr">

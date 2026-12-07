@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "@heroui/react";
+import { getErrorMessage } from "@/lib/http";
 import { useSessionStore } from "@/features/auth/stores/session.store";
 import {
   approveWarns,
@@ -74,6 +76,10 @@ export function useApproveWarns() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: approveWarns,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["industry", "bills", "alerts"] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["industry", "bills", "alerts"] });
+      toast.success("اخطارها تایید شدند");
+    },
+    onError: (error) => toast.danger(getErrorMessage(error, "تایید اخطارها انجام نشد")),
   });
 }

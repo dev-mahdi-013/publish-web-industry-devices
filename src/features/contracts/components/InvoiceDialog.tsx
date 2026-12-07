@@ -15,13 +15,14 @@ export function InvoiceDialog({ row, onOpenChange }: InvoiceDialogProps) {
   const payments = row?.paymentList ?? [];
   const landId = row?.landId;
   const invoiceId = row?.invoiceId;
-  const [documentUrl, setDocumentUrl] = useState<string | null>(null);
+  /** The print endpoint may answer with a PDF or a scanned image; each one is framed differently. */
+  const [document, setDocument] = useState<{ url: string; isImage: boolean } | null>(null);
   const [isDocumentLoading, setIsDocumentLoading] = useState(false);
   const [documentError, setDocumentError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!landId || !invoiceId) {
-      setDocumentUrl(null);
+      setDocument(null);
       setDocumentError(null);
       setIsDocumentLoading(false);
       return;
@@ -30,7 +31,7 @@ export function InvoiceDialog({ row, onOpenChange }: InvoiceDialogProps) {
     let isActive = true;
     let objectUrl: string | null = null;
 
-    setDocumentUrl(null);
+    setDocument(null);
     setDocumentError(null);
     setIsDocumentLoading(true);
 
@@ -38,7 +39,7 @@ export function InvoiceDialog({ row, onOpenChange }: InvoiceDialogProps) {
       .then((blob) => {
         if (!isActive) return;
         objectUrl = URL.createObjectURL(blob);
-        setDocumentUrl(objectUrl);
+        setDocument({ url: objectUrl, isImage: blob.type.startsWith("image/") });
       })
       .catch((error) => {
         if (!isActive) return;
@@ -81,10 +82,16 @@ export function InvoiceDialog({ row, onOpenChange }: InvoiceDialogProps) {
                   <div className="flex h-[420px] w-full items-center justify-center rounded-[20px] bg-white text-sm text-(--dash-muted)">
                     در حال دریافت فاکتور…
                   </div>
-                ) : documentUrl ? (
+                ) : document?.isImage ? (
+                  <img
+                    alt="فاکتور"
+                    className="h-[799px] w-full rounded-[20px] bg-white object-cover"
+                    src={document.url}
+                  />
+                ) : document ? (
                   <iframe
                     className="h-[560px] w-full rounded-[20px] bg-white"
-                    src={documentUrl}
+                    src={document.url}
                     title="فاکتور"
                   />
                 ) : (

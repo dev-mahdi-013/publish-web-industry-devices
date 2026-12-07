@@ -170,7 +170,7 @@ export function AgentsPanel() {
                     <span className="flex items-center gap-2">
                       <Switch
                         aria-label="دسترسی"
-                        isDisabled={pendingAccessAgentId === agent.userId}
+                        isDisabled={pendingAccessAgentId === agent.userId || !agent.isActive}
                         isSelected={Boolean(deputyAccess[agent.id])}
                         size="sm"
                         onChange={() => toggle(agent)}

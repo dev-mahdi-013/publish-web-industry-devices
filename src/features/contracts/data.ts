@@ -6,7 +6,7 @@ export type Contract = {
   owner: string;
   /** null when the account has no balance at all. */
   balance: number | null;
-  /** How old the balance is, e.g. «3 روز 12 ساعت و 24 دقیقه». */
+  /** How old the balance is, e.g. «3 روز 12 ساعت». */
   balanceAge?: string;
   access: { label: string; tone: "success" | "danger" };
   shares: number;
@@ -18,12 +18,16 @@ export type Contract = {
   limitReason?: string;
   /** Water branches of the land: display size and permitted volume. */
   branches?: ContractShare[];
+  /** Size of the branch the contract belongs to, as the service sends it (e.g. 1.25). */
+  branchSize?: number;
+  /** Display size of the branch the contract belongs to (e.g. "1 1/4\""). */
+  branchDisplaySize?: string;
   /** National id and staff count of the owner company. */
   ownerNationalId?: string;
   ownerEmployees?: number;
 };
 
-export type ContractShare = { size: string; volume: string };
+export type ContractShare = { size: string; volume: string; personCount?: number; branchDisplaySize?: string; branchSize?: number };
 
 export type LedgerRow = {
   id: number;
@@ -75,10 +79,10 @@ export const allContracts: Contract[] = Array.from(
       area: isFirstPage ? 12000 : 2400 + ((index * 700) % 12000),
       owner: isFirstPage ? SAMPLE_OWNER : (OWNERS[index % OWNERS.length] ?? SAMPLE_OWNER),
       balance: variant === 2 ? null : variant === 0 ? -24231122 : 24231122,
-      balanceAge: variant === 0 ? "3 روز 12 ساعت و 24 دقیقه" : undefined,
+      balanceAge: variant === 0 ? "3 روز 12 ساعت" : undefined,
       access:
         variant === 2
-          ? { label: "3 روز 12 ساعت 32 دقیقه", tone: "danger" }
+          ? { label: "3 روز 12 ساعت", tone: "danger" }
           : { label: "مدارک", tone: "success" },
       shares: 3,
     };
@@ -93,8 +97,8 @@ export const contractSummary = {
     { size: '1"', volume: "11000 m³" },
     { size: '2"', volume: "490 m³" },
   ] satisfies ContractShare[],
-  limit: "3 روز 12 ساعت 32 دقیقه",
-  debtAge: "3 روز 12 ساعت و 24 دقیقه",
+  limit: "3 روز 12 ساعت",
+  debtAge: "3 روز 12 ساعت",
   debtReason: "به علت طولانی شدن زمان بدهکاری و عدم پرداخت بدهی فاکتور شده.",
 };
 
@@ -184,9 +188,10 @@ export const ledgerRows: LedgerRow[] = [
 export type ContractCompany = {
   name: string;
   manager: string;
-  factory: string;
   personnel: string;
   type: string;
+  /** «کاربری» of the company on this land, from industrialUse. */
+  usage?: string;
   nationalId: string;
   /** «مالک» or «مستأجر» for a company party to this land; absent otherwise. */
   status?: { label: string; tone: "success" | "info" };
@@ -197,7 +202,6 @@ export const contractCompanies: ContractCompany[] = [
   {
     name: "Tesla",
     manager: "محمد حسین محمدی",
-    factory: "کارخانه",
     personnel: "40 نفر",
     type: "حقوقی",
     nationalId: "0872551231",
@@ -206,7 +210,6 @@ export const contractCompanies: ContractCompany[] = [
   {
     name: "Tesla",
     manager: "محمد حسین محمدی",
-    factory: "کارخانه",
     personnel: "40 نفر",
     type: "حقوقی",
     nationalId: "0872551231",
@@ -215,7 +218,6 @@ export const contractCompanies: ContractCompany[] = [
   {
     name: "Tesla",
     manager: "محمد حسین محمدی",
-    factory: "کارخانه",
     personnel: "40 نفر",
     type: "حقوقی",
     nationalId: "0872551231",
@@ -224,7 +226,6 @@ export const contractCompanies: ContractCompany[] = [
   {
     name: "Tesla",
     manager: "محمد حسین محمدی",
-    factory: "کارخانه",
     personnel: "40 نفر",
     type: "حقوقی",
     nationalId: "0872551231",
@@ -233,7 +234,6 @@ export const contractCompanies: ContractCompany[] = [
   {
     name: "Tesla",
     manager: "محمد حسین محمدی",
-    factory: "کارخانه",
     personnel: "40 نفر",
     type: "حقوقی",
     nationalId: "0872551231",
@@ -242,7 +242,6 @@ export const contractCompanies: ContractCompany[] = [
   {
     name: "Tesla",
     manager: "محمد حسین محمدی",
-    factory: "کارخانه",
     personnel: "40 نفر",
     type: "حقوقی",
     nationalId: "0872551231",
@@ -356,6 +355,9 @@ export const invoiceRows: InvoiceRow[] = [
 ];
 
 export type WaterRow = {
+  owner?: string;
+  ownerNationalId?: string;
+  ownerEmployees?: number;
   previous: number;
   current: number;
   consumption: number;
@@ -367,6 +369,7 @@ export type WaterRow = {
   time: string;
   /** Meter details of the reading, shown in the «مشاهده کنتور» dialog. */
   isBroken?: boolean;
+  isReset?: boolean;
   isFirst?: boolean;
   subscription?: number;
   netSubscription?: number;
@@ -381,8 +384,12 @@ export type WaterRow = {
   state?: number;
   /** File name of the meter photo; the backend returns its url. */
   imageId?: string;
-  /** Size of the branch the reading belongs to, e.g. 1/2". */
-  branchSize?: string;
+  /** Branch size of the land this reading belongs to, as the service sends it (e.g. 1.25). */
+  branchSize?: number;
+  /** Display size of the branch this reading belongs to (e.g. "1 1/4\""). */
+  branchDisplaySize?: string;
+  /** Person count of the branch this reading belongs to. */
+  personCount?: number;
 };
 
 /** Rows of the «آب و فاضلاب» tab: the pager in the design stops at 23 pages of 7 rows. */
@@ -516,15 +523,20 @@ export function formatAmount(value: number) {
   return Math.abs(value).toLocaleString("en-US");
 }
 
-/** «۳ روز ۱۲ ساعت ۲۴ دقیقه» for a span of milliseconds. */
+/**
+ * «3 روز 12 ساعت» for a span of milliseconds. Minutes are never shown, and a
+ * zero unit is left out («23 ساعت», «3 روز»); under an hour reads «کمتر از یک ساعت».
+ */
 export function formatDuration(span: number, separator = " "): string {
   const days = Math.floor(span / 86_400_000);
   const hours = Math.floor((span % 86_400_000) / 3_600_000);
-  const minutes = Math.floor((span % 3_600_000) / 60_000);
-  return `${days} روز${separator}${hours} ساعت${separator}${minutes} دقیقه`;
+  const parts: string[] = [];
+  if (days > 0) parts.push(`${days} روز`);
+  if (hours > 0) parts.push(`${hours} ساعت`);
+  return parts.length > 0 ? parts.join(separator) : "کمتر از یک ساعت";
 }
 
-/** «۳ روز ۱۲ ساعت ۳۲ دقیقه» for the time left until `ms` from `now`; null when it has passed. */
+/** «3 روز 12 ساعت» for the time left until `ms` from `now`; null when it has passed. */
 export function formatRemaining(
   ms: number | null | undefined,
   now = Date.now(),

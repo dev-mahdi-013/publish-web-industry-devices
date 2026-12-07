@@ -16,19 +16,44 @@ type ApiLandMeta = {
   landId?: string;
   ownerName?: string;
   companyName?: string;
+  ownerIdentityCodes?: { type?: string; data?: { nationalId?: string } };
   codeId?: string;
   subCodeId?: string;
+  branchId?: string;
+  branchSize?: number;
+  branchDisplaySize?: string;
+  personCount?: number;
 };
 
 type ApiWaterBill = {
   _id: string;
   landMeta?: ApiLandMeta;
+  meterImage?: string;
   meter?: {
     currentMeterNumber?: number;
     previousMeterNumber?: number;
+    manualUsage?: number;
+    isBroken?: boolean;
+    isReset?: boolean;
     isFirst?: boolean;
   };
-  calculation?: { waterUsage?: number; excessWaterUsage?: number };
+  calculation?: {
+    waterUsage?: number;
+    excessWaterUsage?: number;
+    ourSub?: number;
+    waterUsageCost?: number;
+    excessWaterUsageCost?: number;
+    waterUsageSumCost?: number;
+    netOurSub?: number;
+    humanWaste?: number;
+    industrialWaste?: number;
+    humanWasteCost?: number;
+    industrialWasteCost?: number;
+    sewageSumMonthCost?: number;
+    pollutionFines?: number;
+    sewageFinalCost?: number;
+    waterSewageFinalCost?: number;
+  };
   workflow?: { kind?: string; data?: { userName?: string } }[];
   state?: number;
   createdDate?: number;
@@ -57,14 +82,14 @@ type ApiWarnBill = {
 };
 
 const WASTE_STATES: Record<number, WasteStatus> = {
-  1: "registered",
-  2: "approved",
+  1: "approved",
+  2: "registered",
   3: "notApplied",
 };
 
 const ALERT_STATES: Record<number, WastewaterAlertStatus> = {
-  1: "registered",
-  2: "approved",
+  1: "approved",
+  2: "registered",
   3: "notApplied",
 };
 
@@ -94,10 +119,10 @@ async function readAllPages<T>(path: string, params: IndustryListParams = {}) {
   return rows;
 }
 
-/** The `state` values the water list understands: 1 = registered, 2 = approved, 3 = not applied. */
+/** The `state` values the water list understands: 1 = approved, 2 = registered, 3 = not applied. */
 const WATER_STATE_BY_STATUS = {
-  approved: 2,
-  notApproved: 1,
+  approved: 1,
+  notApproved: 2,
 } as const;
 
 /** Every water bill of one state. The endpoint rejects a request without `state`. */
@@ -105,17 +130,17 @@ export async function readWaterBillsByState(state: number, searchKeyword?: strin
   return readAllPages<ApiWaterBill>("/tb/waterSewage/read", { state, searchKeyword });
 }
 
-/** The states the town lists are split into: 1 = registered, 2 = approved, 3 = not applied. */
+/** The states the town lists are split into: 1 = approved, 2 = registered, 3 = not applied. */
 const ALL_STATES = [1, 2, 3] as const;
 
 /**
  * The states each status filter needs, so a view reads only what it shows, in one request:
- * approved is state 2; not approved is registered (1). The list endpoints take a single
+ * approved is state 1; not approved is registered (2). The list endpoints take a single
  * `state`, so "not applied" (3) is not read here.
  */
 const STATES_BY_STATUS: Record<BillStatusFilter, readonly number[]> = {
-  approved: [2],
-  notApproved: [1],
+  approved: [1],
+  notApproved: [2],
 };
 
 /** Reads a town list for the given states, merged and de-duplicated by id. The endpoints reject a request without `state`. */
@@ -173,12 +198,32 @@ export async function fetchWaterBills(
     id: index,
     company: landMetaOf(item).ownerName ?? landMetaOf(item).companyName ?? EMPTY,
     code: landMetaOf(item).subCodeId ?? landMetaOf(item).codeId ?? EMPTY,
+    owner: landMetaOf(item).ownerName,
+    ownerNationalId: landMetaOf(item).ownerIdentityCodes?.data?.nationalId,
+    state: item.state,
     previous: item.meter?.previousMeterNumber ?? 0,
     current: item.meter?.currentMeterNumber ?? 0,
     consumption: item.calculation?.waterUsage ?? 0,
     excess: item.calculation?.excessWaterUsage ?? 0,
     agent: item.workflow?.find((step) => step.data?.userName)?.data?.userName ?? EMPTY,
+    imageId: item.meterImage,
+    isBroken: item.meter?.isBroken,
+    isReset: item.meter?.isReset,
+    isFirst: item.meter?.isFirst,
     alerts: 0,
+    subscription: item.calculation?.ourSub,
+    netSubscription: item.calculation?.netOurSub,
+    waterCost: item.calculation?.waterUsageCost,
+    excessCost: item.calculation?.excessWaterUsageCost,
+    humanWaste: item.calculation?.humanWaste,
+    industrialWaste: item.calculation?.industrialWaste,
+    humanWasteCost: item.calculation?.humanWasteCost,
+    industrialWasteCost: item.calculation?.industrialWasteCost,
+    pollutionFines: item.calculation?.pollutionFines,
+    sewageCost: item.calculation?.sewageFinalCost,
+    branchSize: landMetaOf(item).branchSize,
+    branchDisplaySize: landMetaOf(item).branchDisplaySize,
+    personCount: landMetaOf(item).personCount,
     date: dateOf(item.createdDate),
     time: clockOf(item.createdDate),
   }));

@@ -9,6 +9,8 @@ export type PlateValue = {
   second: string;
   /** The province code printed under «ایران». */
   region: string;
+  /** The original plaque text when it is not an Iranian plate (foreign plate). */
+  raw?: string;
 };
 
 const flagBars = ["bg-(--dash-success)", "bg-white", "bg-(--dash-danger)"];
@@ -22,6 +24,17 @@ export function PlateBadge({
   size?: "sm" | "md";
 }) {
   const isLarge = size === "md";
+
+  if (plate.raw) {
+    return (
+      <span
+        className="inline-flex items-center whitespace-nowrap rounded-[7px] border border-(--dash-plate-border) bg-white px-3 py-1 text-sm font-semibold tabular-nums text-(--dash-ink)"
+        dir="ltr"
+      >
+        {plate.raw}
+      </span>
+    );
+  }
 
   return (
     <span

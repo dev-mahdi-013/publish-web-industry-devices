@@ -30,11 +30,12 @@ function StatTile({ title, value, tone, icon }: StatTileProps) {
         className={`h-12 shrink-0 bg-white w-[3px]`}
       />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <span className="flex items-baseline gap-1.5 text-[20px] leading-none font-bold text-foreground sm:text-[24px] 2xl:text-[32px]">
+        <span className="flex items-baseline gap-1.5 text-[20px] leading-none font-medium
+          text-foreground sm:text-[24px] 2xl:text-[32px]">
           {value}
-          <span className="text-[15px] font-normal text-foreground sm:text-[20px] 2xl:text-[33px]">ریال</span>
+          <span className="text-[15px] font-medium text-foreground sm:text-[20px] 2xl:text-[33px]">ریال</span>
         </span>
-        <span className="text-sm text-(--dash-muted) font-bold">{title}</span>
+        <span className="text-xs text-(--dash-muted) font-bold">{title}</span>
       </div>
     </div>
   );
@@ -96,7 +97,7 @@ export function UnitsOverviewCard() {
                   <LabelList
                     dataKey="value"
                     fill="var(--dash-accent-tint)"
-                    fontSize={10}
+                    fontSize={12}
                     fontWeight={600}
                     position="insideBottomLeft"
                     offset={8}

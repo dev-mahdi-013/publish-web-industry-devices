@@ -7,6 +7,7 @@ import { useNavigate } from "react-router";
 import { useSessionStore } from "@/features/auth/stores/session.store";
 import { cn } from "@/lib/cn";
 import { singleSelectedKeys } from "@/shared/components/tableSelection";
+import { ThinScrollMenu } from "@/shared/components/ThinScrollMenu";
 import { findProvince } from "@/shared/data/provinces";
 import { useProfile } from "@/shared/profile/hooks/useProfile";
 import {
@@ -50,18 +51,18 @@ type RoleTextProps = {
 };
 
 function RoleText({ title, subtitle, large, singleLine }: RoleTextProps) {
-  const titleClass = cn("truncate font-bold", large ? "text-xs md:text-sm" : "text-xs");
+  const titleClass = cn("truncate font-bold", large ? "text-[11px] md:text-sm" : "text-[10px] md:text-xs");
   const cityClass = cn(
     "truncate font-normal text-muted",
-    large ? "text-xs md:text-sm" : "text-xs",
-    singleLine && "ms-4 shrink-0 md:ms-0 md:shrink",
+    large ? "text-[10px] md:text-sm" : "text-[9px] md:text-xs",
+    singleLine && "shrink-0",
   );
 
   return (
     <span
       className={cn(
         "flex flex-1 text-start leading-5",
-        singleLine ? "items-center md:flex-col md:items-start md:gap-1" : "flex-col gap-1",
+        singleLine ? "flex-col items-start gap-1" : "flex-col gap-1",
       )}
     >
       <span className={titleClass}>{title}</span>
@@ -83,18 +84,22 @@ export function RoleSwitcher() {
   const sessionAppRole = sessionRole ? appRoleOf(sessionRole) : null;
 
   // The menu lists every role of the town service docs, even when the user holds only one.
+  const visibleRoleOptions = TOWN_ROLE_OPTIONS.filter((option) => {
+    if (option.appRole !== "secretary" && option.appRole !== "town-deputy") return true;
+    return roles.some((role) => appRoleOf(role) === option.appRole);
+  });
   const activeAppRole: AppRole =
     selectedAppRole ?? (sessionAppRole && sessionAppRole !== "other" ? sessionAppRole : "town-boss");
-  const activeOption = TOWN_ROLE_OPTIONS.find((option) => option.appRole === activeAppRole);
+  const activeOption = visibleRoleOptions.find((option) => option.appRole === activeAppRole);
   const heldActiveRole = roles.find((role) => appRoleOf(role) === activeAppRole);
 
   return (
     <Dropdown className="block w-full">
       <Dropdown.Trigger
         aria-label="تغییر نقش"
-        className="flex h-[42px] w-full items-center gap-2 rounded-full bg-(--field-muted) ps-1 pe-2 md:h-12 lg:h-[54px] lg:gap-3 lg:ps-1.5 lg:pe-3"
+        className="flex h-[54px] w-full items-center gap-2 rounded-[24px] bg-(--field-muted) ps-2 pe-2 md:h-[60px] lg:gap-3"
       >
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-[10px] bg-white text-foreground md:size-8 lg:size-10">
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white text-foreground md:size-8 lg:size-10">
           <WidgetIcon className="size-[18px] md:size-5 lg:size-[22px]" />
         </span>
         <RoleText
@@ -111,7 +116,7 @@ export function RoleSwitcher() {
         offset={8}
         placement="bottom start"
       >
-        <Dropdown.Menu
+        <ThinScrollMenu
           aria-label="نقش‌ها"
           className="max-h-[min(24rem,70svh)] gap-1 overflow-y-auto p-3"
           disallowEmptySelection
@@ -131,7 +136,7 @@ export function RoleSwitcher() {
             navigate("/");
           }}
         >
-          {TOWN_ROLE_OPTIONS.map((option) => {
+          {visibleRoleOptions.map((option) => {
             const held = roles.find((role) => appRoleOf(role) === option.appRole);
             const subtitle = held ? roleSubtitle(held) : undefined;
 
@@ -139,7 +144,7 @@ export function RoleSwitcher() {
               <Dropdown.Item
                 key={option.appRole}
                 id={option.appRole}
-                className="items-center gap-3 rounded-xl px-3 py-3"
+                className="items-center gap-2 rounded-xl px-1 py-5 md:px-3 md:py-7"
                 textValue={[option.title, subtitle].filter(Boolean).join(" ")}
               >
                 {({ isSelected }) => (
@@ -158,7 +163,7 @@ export function RoleSwitcher() {
               </Dropdown.Item>
             );
           })}
-        </Dropdown.Menu>
+        </ThinScrollMenu>
       </Dropdown.Popover>
     </Dropdown>
   );
