@@ -158,27 +158,6 @@
   }
 }
 
-/* Thin scrollbars without up/down buttons. The standard scrollbar-width property would override
-   the 4px webkit rules below in Chromium, so it is not set here. */
-
-*::-webkit-scrollbar {
-  width: 2px;
-  height: 2px;
-}
-
-*::-webkit-scrollbar-button {
-  display: none;
-}
-
-*::-webkit-scrollbar-thumb {
-  background-color: rgba(0, 0, 0, 0.25);
-  border-radius: 9999px;
-}
-
-*::-webkit-scrollbar-track {
-  background: transparent;
-}
-
 /* Horizontal pill rows scroll without showing a bar. */
 @utility scrollbar-none {
   scrollbar-width: none;
