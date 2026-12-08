@@ -519,6 +519,8 @@ export type LetterUpload = { fileId: string; name: string };
 export type LetterDraftValues = {
   title: string;
   body: string;
+  /** The editor's HTML; when set it is stored as the styled content (with its formatting). */
+  bodyHtml?: string;
   date: string;
   priority: LetterPriority;
   isConfidential: boolean;
@@ -582,7 +584,7 @@ export async function saveLetterDraft(
   const body = {
     title: values.title,
     content: values.body,
-    styledContent: `<p>${escapeHtml(values.body)}</p>`,
+    styledContent: values.bodyHtml || `<p>${escapeHtml(values.body)}</p>`,
     issueDate: issueDateOf(values.date),
     priority: PRIORITY_CODE[values.priority],
     isConfidential: values.isConfidential,

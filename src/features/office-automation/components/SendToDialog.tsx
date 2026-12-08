@@ -1,5 +1,4 @@
-
-import { Button, Input, Modal, Spinner, TextField } from "@heroui/react";
+import { Button, Modal, Spinner } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import backBtnUrl from "@/assets/images/icons/back-btn.svg";
@@ -14,13 +13,7 @@ import { useActiveRole } from "../hooks/useOfficeLetters";
 
 function SearchIcon({ className }: { className?: string }) {
   return (
-    <svg
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      viewBox="0 0 24 24"
-    >
+    <svg className={className} fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
       <circle cx="11" cy="11" r="7" />
       <path d="M16 16L21 21" strokeLinecap="round" />
     </svg>
@@ -29,13 +22,7 @@ function SearchIcon({ className }: { className?: string }) {
 
 function ChevronDownIcon({ className }: { className?: string }) {
   return (
-    <svg
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      viewBox="0 0 24 24"
-    >
+    <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
       <path d="M19 9l-7 7-7-7" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
@@ -43,13 +30,7 @@ function ChevronDownIcon({ className }: { className?: string }) {
 
 function ChevronLeftIcon({ className }: { className?: string }) {
   return (
-    <svg
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      viewBox="0 0 24 24"
-    >
+    <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
       <path d="M15 19l-7-7 7-7" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
@@ -85,7 +66,6 @@ function PickerRow({
       )}
     >
       <span className="text-xs text-[#71717A]">{label}</span>
-      {/* The checkbox handles the click itself, so the row must not toggle a second time. */}
       <div onClick={(event) => event.stopPropagation()}>
         <SelectionCircle isSelected={isChecked} label={label} onChange={() => onToggle()} />
       </div>
@@ -96,9 +76,8 @@ function PickerRow({
 /** Picker keys: `dept:<code>` for a department and `company:<id>` for a company. */
 const departmentKey = (code: number) => `dept:${code}`;
 const companyKey = (id: string) => `company:${id}`;
-const userKey = (code: number, userRoleId: string) => `user:${code}:${userRoleId}`;
-/** The province company above the town; the doc sends it as `{ "to": "Province" }`. */
 const PROVINCE_KEY = "province";
+const userKey = (code: number, userRoleId: string) => `user:${code}:${userRoleId}`;
 
 type SendToDialogProps = {
   isOpen: boolean;
@@ -108,9 +87,9 @@ type SendToDialogProps = {
   onSend: (recipients: string[]) => void;
   error?: string;
   isSending?: boolean;
-  /** Hides «ذخیره» (only meaningful for a draft) and renames the send button. */
   hideSave?: boolean;
   sendLabel?: string;
+  allowProvinceTarget?: boolean;
 };
 
 export function SendToDialog({
@@ -122,12 +101,11 @@ export function SendToDialog({
   isSending = false,
   hideSave = false,
   sendLabel = "ارسال نامه",
+  allowProvinceTarget = false,
 }: SendToDialogProps) {
   const [query, setQuery] = useState("");
   const [isInternalOpen, setIsInternalOpen] = useState(true);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  // متنی که کاربر در فیلد «واحد صنعتی / مالک زمین» وارد می‌کند؛ همراه «ارسال نامه» فرستاده می‌شود
-  const [customInput, setCustomInput] = useState("");
 
   const { role } = useActiveRole();
   const debouncedQuery = useDebouncedValue(query.trim());
@@ -146,7 +124,13 @@ export function SendToDialog({
     queryFn: () => listLetterDepartments(role),
     enabled: isOpen,
   });
-  const departments = departmentsQuery.data ?? [];
+
+  // Every top-level department is a parent (isParent: true).
+  const departments = (departmentsQuery.data ?? []).map((dep) => ({
+    ...dep,
+    people: dep.people ?? [],
+    isParent: true,
+  }));
 
   // Companies matching the search box.
   const companiesQuery = useQuery({
@@ -161,47 +145,46 @@ export function SendToDialog({
     );
   };
 
-  // A department is checked when all its people are checked; a department without people is a plain item.
+  // A department is also checked when one of its people is selected.
   const isDepartmentChecked = (department: LetterDepartment) =>
-    department.people.length > 0
-      ? department.people.every((person) => selectedIds.includes(userKey(department.code, person.userRoleId)))
-      : selectedIds.includes(departmentKey(department.code));
+    selectedIds.includes(departmentKey(department.code)) ||
+    (department.people ?? []).some((person) => selectedIds.includes(userKey(department.code, person.userRoleId)));
 
-  // Checking a department checks every person under it; unchecking clears them all.
+  // Clicking a department: when unchecked, selects only the department itself (not its people);
+  // when checked (itself or any of its people), removes the department and all of its people.
   const toggleDepartment = (department: LetterDepartment) => {
-    const keys =
-      department.people.length > 0
-        ? department.people.map((person) => userKey(department.code, person.userRoleId))
-        : [departmentKey(department.code)];
-    const checked = isDepartmentChecked(department);
-
-    setSelectedIds((prev) =>
-      checked
-        ? prev.filter((id) => !keys.includes(id))
-        : Array.from(new Set([...prev, ...keys])),
-    );
+    const key = departmentKey(department.code);
+    const personKeys = (department.people ?? []).map((person) => userKey(department.code, person.userRoleId));
+    setSelectedIds((prev) => {
+      const checked = prev.includes(key) || personKeys.some((personKey) => prev.includes(personKey));
+      if (checked) {
+        return prev.filter((id) => id !== key && !personKeys.includes(id));
+      }
+      return [...prev, key];
+    });
   };
 
-  // What is sent: a department whose people are all picked is sent once as the department.
+  // What is sent: a department (parent, `dept:`) goes as a Department target and a company (child, `company:`)
+  // goes as a Company target; the caller maps these keys to the payload. A selected department's people are skipped.
   const recipientKeys = () => {
-    const fullDepartments = departments.filter(
-      (department) => department.people.length > 0 && isDepartmentChecked(department),
+    const selectedDepartmentCodes = new Set(
+      departments
+        .filter((department) => selectedIds.includes(departmentKey(department.code)))
+        .map((department) => department.code),
     );
-    const fullCodes = new Set(fullDepartments.map((department) => department.code));
 
-    const keys = selectedIds.filter((id) => {
+    return selectedIds.filter((id) => {
       if (!id.startsWith("user:")) return true;
-      return !fullCodes.has(Number(id.split(":")[1]));
+      return !selectedDepartmentCodes.has(Number(id.split(":")[1]));
     });
-
-    return [...fullDepartments.map((department) => departmentKey(department.code)), ...keys];
   };
 
   const handleClose = () => {
     setQuery("");
-    setCustomInput("");
     onOpenChange(false);
   };
+
+  const buttonLabel = allowProvinceTarget ? "ثبت درخواست لغو" : sendLabel;
 
   return (
     <Modal.Backdrop
@@ -239,7 +222,6 @@ export function SendToDialog({
               </button>
             </div>
 
-            {/* سطر آکاردئون «داخلی» */}
             <button
               className="flex h-9 w-[396px] cursor-pointer items-center justify-between rounded-[10px] bg-[#EBEBEC] px-3.5 text-sm font-normal text-[#71717A] hover:bg-[#E0E0E2] transition-colors"
               type="button"
@@ -253,26 +235,19 @@ export function SendToDialog({
               )}
             </button>
 
-            <PickerRow
-              className="w-full"
-              isChecked={selectedIds.includes(PROVINCE_KEY)}
-              label={provinceLabel}
-              onToggle={() => handleToggle(PROVINCE_KEY)}
-            />
+            {!isInternalOpen && (
+              <div className="relative flex h-9 w-[396px] items-center rounded-[10px] bg-[#EBEBEC] px-3.5">
+                <input
+                  className="w-full bg-transparent pe-2 text-sm text-[#27272A] placeholder-[#71717A] outline-none text-right"
+                  placeholder="جست و جوی واحد صنعتی"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+                <SearchIcon className="size-4 text-[#71717A] shrink-0" />
+              </div>
+            )}
 
-            {/* فیلد جستجو */}
-            <div className="relative flex h-9 w-[396px] items-center rounded-[10px] bg-[#EBEBEC] px-3.5">
-              <input
-                className="w-full bg-transparent pe-2 text-sm text-[#27272A] placeholder-[#71717A] outline-none text-right"
-                placeholder="جست و جوی واحد صنعتی"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-              <SearchIcon className="size-4 text-[#71717A] shrink-0" />
-            </div>
-
-            {/* لیست آیتم‌ها با قابلیت کلیک روی کل سطر */}
-            <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto w-[396px] pe-0.5 pt-0.5">
+            <div className="flex  flex-1 flex-col gap-1 overflow-y-auto w-[396px] pe-0.5 pt-0.5">
               {query.trim() !== "" && companiesQuery.isFetching ? (
                 <PickerStatus>در حال جستجو...</PickerStatus>
               ) : query.trim() === "" && isInternalOpen && departmentsQuery.isFetching ? (
@@ -280,79 +255,87 @@ export function SendToDialog({
               ) : query.trim() === "" && isInternalOpen && departmentsQuery.isError ? (
                 <PickerStatus>{getErrorMessage(departmentsQuery.error, "دریافت لیست واحدها انجام نشد")}</PickerStatus>
               ) : query.trim() !== "" ? (
-                // نتایج جستجو: واحدهای داخلی که نامشان با جستجو می‌خواند، و شرکت‌های سرور
                 <>
-                  {departments
-                    .filter((department) => department.name.includes(query.trim()))
-                    .map((department) => (
-                      <PickerRow
-className="w-full"
-                        key={departmentKey(department.code)}
-                        isChecked={isDepartmentChecked(department)}
-                        label={department.name}
-                        onToggle={() => toggleDepartment(department)}
-                      />
-                    ))}
-                  {departments.flatMap((department) =>
-                    department.people
-                      .filter((person) => person.name.includes(query.trim()))
-                      .map((person) => (
+                  {!allowProvinceTarget && (
+                    <>
+
+                      {departments
+                        .filter((department) => department.name.includes(query.trim()))
+                        .map((department) => (
+                          <PickerRow
+                            className="w-full"
+                            key={departmentKey(department.code)}
+                            isChecked={isDepartmentChecked(department)}
+                            label={department.name}
+                            onToggle={() => toggleDepartment(department)}
+                          />
+                        ))}
+                      {departments.flatMap((department) =>
+                        (department.people ?? [])
+                          .filter((person) => person.name.includes(query.trim()))
+                          .map((person) => (
+                            <PickerRow
+                              className="w-full"
+                              key={userKey(department.code, person.userRoleId)}
+                              isChecked={selectedIds.includes(userKey(department.code, person.userRoleId))}
+                              label={`${person.name} — ${department.name}`}
+                              onToggle={() => handleToggle(userKey(department.code, person.userRoleId))}
+                            />
+                          )),
+                      )}
+                      {(companiesQuery.data ?? []).map((company) => (
                         <PickerRow
-className="w-full"
-                          key={userKey(department.code, person.userRoleId)}
-                          isChecked={selectedIds.includes(userKey(department.code, person.userRoleId))}
-                          label={`${person.name} — ${department.name}`}
-                          onToggle={() => handleToggle(userKey(department.code, person.userRoleId))}
+                          className="w-full"
+                          key={companyKey(company.id)}
+                          isChecked={selectedIds.includes(companyKey(company.id))}
+                          label={company.name}
+                          onToggle={() => handleToggle(companyKey(company.id))}
                         />
-                      )),
+                      ))}
+                    </>
                   )}
-                  {(companiesQuery.data ?? []).map((company) => (
-                    <PickerRow
-                      className="w-full"
-                      key={companyKey(company.id)}
-                      isChecked={selectedIds.includes(companyKey(company.id))}
-                      label={company.name}
-                      onToggle={() => handleToggle(companyKey(company.id))}
-                    />
-                  ))}
                 </>
               ) : isInternalOpen ? (
-                departments.map((department) => (
-                  <div key={departmentKey(department.code)} className="flex flex-col gap-1">
+                <>
+                  {allowProvinceTarget && (
                     <PickerRow
-                      className="mx-[22px]"
-                      isChecked={isDepartmentChecked(department)}
-                      label={department.name}
-                      onToggle={() => toggleDepartment(department)}
+                      className="w-full"
+                      isChecked={selectedIds.includes(PROVINCE_KEY)}
+                      label={provinceLabel}
+                      onToggle={() => handleToggle(PROVINCE_KEY)}
                     />
-                    {department.people.map((person) => (
-                      <PickerRow
-                        key={userKey(department.code, person.userRoleId)}
-                        className="mx-[54px]"
-                        isChecked={selectedIds.includes(userKey(department.code, person.userRoleId))}
-                        label={person.name}
-                        onToggle={() => handleToggle(userKey(department.code, person.userRoleId))}
-                      />
-                    ))}
-                  </div>
-                ))
+                  )}
+
+                  {!allowProvinceTarget && (
+                    <>
+
+                      {departments.map((department) => (
+                        <div key={departmentKey(department.code)} className="flex flex-col gap-1">
+                          <PickerRow
+                            className="mx-[22px]"
+                            isChecked={isDepartmentChecked(department)}
+                            label={department.name}
+                            onToggle={() => toggleDepartment(department)}
+                          />
+                          {(department.people ?? []).map((person) => (
+                            <PickerRow
+                              key={userKey(department.code, person.userRoleId)}
+                              className="mx-[54px]"
+                              isChecked={selectedIds.includes(userKey(department.code, person.userRoleId))}
+                              label={person.name || "بدون نام"}
+                              onToggle={() => handleToggle(userKey(department.code, person.userRoleId))}
+                            />
+                          ))}
+                        </div>
+                      ))}
+                    </>
+                  )}
+                </>
               ) : null}
 
             </div>
 
-            <TextField
-              aria-label="واحد صنعتی / مالک زمین"
-              className="h-9 w-[396px] shrink-0"
-              value={customInput}
-              onChange={setCustomInput}
-            >
-              <Input
-                className="h-9 w-full rounded-[10px] border border-transparent bg-[#EBEBEC] px-3.5 text-sm font-normal text-[#27272A] shadow-none outline-none ring-0 placeholder-[#71717A] focus:border-[#0085FF] focus:ring-0 focus:outline-none"
-                placeholder="واحد صنعتی / مالک زمین"
-              />
-            </TextField>
           </Modal.Body>
-
 
           <div className="flex w-[396px] mx-auto items-center justify-between pt-2">
             <Button
@@ -366,14 +349,10 @@ className="w-full"
               className="h-9 min-w-[145px] rounded-full bg-[#0085FF] px-6 text-sm font-normal text-white hover:bg-blue-600 transition-colors shadow-none"
               isDisabled={isSending}
               onPress={() => {
-                // The typed company name is only used when no list item is picked, so one picked item
-                // is never counted together with the text box.
-                const keys = recipientKeys();
-                const custom = customInput.trim();
-                onSend(keys.length > 0 ? keys : custom ? [custom] : []);
+                onSend(recipientKeys());
               }}
             >
-              {sendLabel}
+              {buttonLabel} 
             </Button>
 
             {!hideSave && (

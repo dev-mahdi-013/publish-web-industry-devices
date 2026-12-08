@@ -7,14 +7,21 @@ import { UndoLeftIcon } from "@solar-icons/react/linear/undo-left";
 import { UndoRightIcon } from "@solar-icons/react/linear/undo-right";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { cn } from "@/lib/cn";
 import { SelectField } from "@/shared/components/SelectField";
 
 type LetterEditorProps = {
-  /** Plain text of the letter; the rich text markup stays inside the editor. */
+  /** Plain text of the letter. */
   value: string;
-  onChange: (value: string) => void;
+  /** Rich text markup of the letter (HTML), kept by the parent so the formatting survives a remount. */
+  html?: string;
+  /** Called on every change with the plain text and the HTML of the letter. */
+  onChange: (value: string, html?: string) => void;
+  /** Cursor position to restore when the editor mounts again. */
+  initialSelection?: number;
+  /** Reports the cursor position, so the parent can restore it. */
+  onSelectionChange?: (position: number) => void;
   isInvalid?: boolean;
 };
 
@@ -28,27 +35,39 @@ const styleOptions = [
  * «متن نامه»: the letter body, edited with TipTap (the only place the project uses a rich text
  * package) and wrapped in the design's own formatting bar.
  */
-export function LetterEditor({ value, onChange, isInvalid }: LetterEditorProps) {
+export function LetterEditor({ value, html, onChange, initialSelection, onSelectionChange, isInvalid }: LetterEditorProps) {
   const editor = useEditor({
     immediatelyRender: false,
-    content: value,
+    // Restore the saved markup when the editor mounts again (e.g. after the send dialog closes).
+    content: html || value,
     extensions: [StarterKit],
     editorProps: {
       attributes: {
         "aria-label": "متن نامه",
         class:
-          "min-h-[320px] rounded-[14px] letter-editor-box p-4 text-xs leading-6 text-(--dash-ink) outline-none [&_ol]:list-decimal [&_ol]:pr-5 [&_ul]:list-disc [&_ul]:pr-5",
+          "min-h-[320px] rounded-[14px] letter-editor-box p-4 text-xs leading-6 text-(--dash-ink) outline-none [&_ol]:list-decimal [&_ol]:pr-5 [&_ul]:list-disc [&_ul]:pr-5 [&_p]:my-1 [&_h2]:my-2 [&_h2]:text-base [&_h2]:font-bold [&_h2]:leading-7 [&_blockquote]:my-2 [&_blockquote]:border-r-4 [&_blockquote]:border-[#D0D5DD] [&_blockquote]:pr-3 [&_blockquote]:text-[#52525B]",
         dir: "rtl",
       },
     },
-    onUpdate: ({ editor: instance }) => onChange(instance.getText()),
+    onUpdate: ({ editor: instance }) => onChange(instance.getText(), instance.getHTML()),
+    onSelectionUpdate: ({ editor: instance }) => onSelectionChange?.(instance.state.selection.from),
   });
 
-  // Mirrors resets of the dialog (which clears the letter) back into the editor.
+  // Puts the cursor back where it was before the editor was unmounted (e.g. by the send dialog).
+  useEffect(() => {
+    if (!editor || initialSelection === undefined) return;
+    const position = Math.min(initialSelection, editor.state.doc.content.size);
+    editor.commands.setTextSelection(position);
+    // Only on mount: the saved position is applied once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor]);
+
+  // Mirrors resets and loads of the dialog back into the editor, keeping the formatting.
   useEffect(() => {
     if (!editor) return;
-    if (value !== editor.getText()) editor.commands.setContent(value, { emitUpdate: false });
-  }, [editor, value]);
+    const target = html || value;
+    if (target !== editor.getHTML()) editor.commands.setContent(target, { emitUpdate: false });
+  }, [editor, html, value]);
 
   const state = useEditorState({
     editor,
@@ -61,6 +80,12 @@ export function LetterEditor({ value, onChange, isInvalid }: LetterEditorProps) 
         strike: instance.isActive("strike"),
         ordered: instance.isActive("orderedList"),
         bullets: instance.isActive("bulletList"),
+        // The block style at the cursor, so the select always shows what the editor is really using.
+        style: instance.isActive("heading", { level: 2 })
+          ? "h2"
+          : instance.isActive("blockquote")
+            ? "blockquote"
+            : "p",
       };
     },
   });
@@ -119,15 +144,20 @@ export function LetterEditor({ value, onChange, isInvalid }: LetterEditorProps) 
       ]
     : [];
 
-  // The style select keeps the value the user picked; moving the cursor does not change it.
-  const [blockStyle, setBlockStyle] = useState("p");
-
+  // Applies the chosen block style to the current line. A quote is unwrapped first, then the
+  // paragraph or heading is set, so switching between the three styles works in any order.
   const pickStyle = (next: string) => {
     if (!editor) return;
-    setBlockStyle(next);
+    const inQuote = editor.isActive("blockquote");
 
+    if (next === "blockquote") {
+      if (inQuote) return;
+      editor.chain().focus().setParagraph().toggleBlockquote().run();
+      return;
+    }
+
+    if (inQuote) editor.chain().focus().toggleBlockquote().run();
     if (next === "h2") editor.chain().focus().setHeading({ level: 2 }).run();
-    else if (next === "blockquote") editor.chain().focus().toggleBlockquote().run();
     else editor.chain().focus().setParagraph().run();
   };
 
@@ -141,7 +171,7 @@ export function LetterEditor({ value, onChange, isInvalid }: LetterEditorProps) 
           options={styleOptions}
           triggerClassName="!h-8 rounded-full !bg-[#F8F8F8] px-4"
           popoverClassName="!bg-[#F8F8F8]"
-          value={blockStyle}
+          value={state?.style ?? "p"}
           onChange={pickStyle}
         />
 

@@ -44,6 +44,7 @@ export function OfficeAutomationPage() {
   const [page, setPage] = useUrlPage();
   const navigate = useNavigate();
   const [isComposeOpen, setComposeOpen] = useState(false);
+  const [editingLetter, setEditingLetter] = useState<OfficeLetter | null>(null);
 
   // The search goes to the server after a short pause, so typing does not send a request per key.
   const trimmedQuery = query.trim();
@@ -66,8 +67,14 @@ export function OfficeAutomationPage() {
   // The page the pager asked the service for; mobile keeps its endless feed.
   const pageRows = pageRowsOf(list, page);
 
-  const openLetter = (row: OfficeLetter) =>
+  const openLetter = (row: OfficeLetter) => {
+    if (tab === "draft") {
+      setEditingLetter(row);
+      setComposeOpen(true);
+      return;
+    }
     navigate(`/office-automation/${row.apiId ?? row.id}`, { state: { letter: row } });
+  };
 
   return (
     <div className="flex flex-col gap-5 pb-6">
@@ -75,7 +82,10 @@ export function OfficeAutomationPage() {
       <div className="flex justify-end">
         <Button
           className="h-9 gap-1.5 rounded-full bg-(--dash-action) px-4 text-xs text-white"
-          onPress={() => setComposeOpen(true)}
+          onPress={() => {
+            setEditingLetter(null);
+            setComposeOpen(true);
+          }}
         >
           <AddCircleIcon className="size-4" />
           افزودن نامه
@@ -187,7 +197,11 @@ export function OfficeAutomationPage() {
 
       <ComposeLetterDialog
         isOpen={isComposeOpen}
-        onOpenChange={setComposeOpen}
+        letter={editingLetter}
+        onOpenChange={(open) => {
+          setComposeOpen(open);
+          if (!open) setEditingLetter(null);
+        }}
       />
 
     </div>

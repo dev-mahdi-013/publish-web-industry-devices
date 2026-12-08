@@ -1,7 +1,7 @@
 import { Button, Checkbox, FieldError, Input, Label, Modal, TextField } from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { CloseIcon } from "@solar-icons/react/linear/close";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getErrorMessage } from "@/lib/http";
 import { toast } from "@heroui/react";
 import { JalaliDateField } from "@/shared/components/JalaliDateField";
@@ -16,7 +16,8 @@ import {
   type LetterUpload,
 } from "../api/letters.api";
 import { useActiveRole } from "../hooks/useOfficeLetters";
-import { letterPriorityStyles, type LetterClassification, type LetterPriority } from "../data";
+import { letterPriorityStyles, type LetterAttachment, type LetterClassification, type LetterPriority, type OfficeLetter } from "../data";
+import { FileChip, toFileExt } from "./FileChip";
 import { LetterFileDropzone } from "./LetterFileDropzone";
 import { LetterEditor } from "./LetterEditor";
 import { SendToDialog } from "./SendToDialog";
@@ -35,6 +36,7 @@ export type ComposeLetterValues = {
 type ComposeLetterDialogProps = {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
+  letter?: OfficeLetter | null;
 };
 
 const inputClassName = "h-9 rounded-[14px] bg-(--field-muted) text-sm font-normal shadow-none";
@@ -58,13 +60,18 @@ async function targetOf(key: string, role: ReturnType<typeof useActiveRole>["rol
   return { to: "Company", data: { companyId: await findCompanyId(key, role) } };
 }
 
-export function ComposeLetterDialog({ isOpen, onOpenChange }: ComposeLetterDialogProps) {
+export function ComposeLetterDialog({ isOpen, onOpenChange, letter = null }: ComposeLetterDialogProps) {
   const [title, setTitle] = useState("");
   const [date, setDate] = useState("1404/03/12");
   const [priority, setPriority] = useState<LetterPriority>("normal");
   const [isConfidential, setConfidential] = useState(false);
   const [body, setBody] = useState("");
+  // The editor's HTML, so its formatting survives the send dialog opening and closing.
+  const [bodyHtml, setBodyHtml] = useState("");
+  // The editor's cursor position, restored when the editor is shown again after the send dialog.
+  const selectionRef = useRef(0);
   const [attachments, setAttachments] = useState<File[]>([]);
+  const [existingAttachments, setExistingAttachments] = useState<LetterAttachment[]>([]);
   const [isSendOpen, setSendOpen] = useState(false);
   const [draftId, setDraftId] = useState<string | null>(null);
   const [isSaving, setSaving] = useState(false);
@@ -85,7 +92,10 @@ export function ComposeLetterDialog({ isOpen, onOpenChange }: ComposeLetterDialo
   const reset = () => {
     setTitle("");
     setBody("");
+    setBodyHtml("");
+    selectionRef.current = 0;
     setAttachments([]);
+    setExistingAttachments([]);
     setSendOpen(false);
     setPriority("normal");
     setConfidential(false);
@@ -101,6 +111,30 @@ export function ComposeLetterDialog({ isOpen, onOpenChange }: ComposeLetterDialo
     onOpenChange(false);
   };
 
+  // When the dialog opens for an existing draft, populate the form from it so it can be edited.
+  useEffect(() => {
+    if (!isOpen) return;
+    if (letter) {
+      setTitle(letter.title && letter.title !== "---" ? letter.title : "");
+      setDate(letter.date && letter.date !== "---" ? letter.date : "");
+      setPriority(letter.priority ?? "normal");
+      setConfidential(letter.classification === "secret");
+      setBody(letter.body && letter.body !== "---" ? letter.body : "");
+      setBodyHtml("");
+      setDraftId(letter.apiId ?? null);
+      setAttachments([]);
+      setExistingAttachments(letter.attachments ?? []);
+      uploadsRef.current = new Map();
+      idempotencyKeyRef.current = null;
+      setAttempted(false);
+      setError("");
+      setSendOpen(false);
+    } else {
+      reset();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, letter]);
+
   /** Returns the message of the first missing required field, or "" when the form can be saved. */
   const validate = () => {
     if (title.trim() && body.trim()) return "";
@@ -115,13 +149,17 @@ export function ComposeLetterDialog({ isOpen, onOpenChange }: ComposeLetterDialo
       uploadsRef.current.set(file, await uploadLetterFile(file, role));
     }
     if (newUploads.length > 0) toast.success("فایل‌ها آپلود شدند");
-    const files = attachments.map((file) => uploadsRef.current.get(file)).filter(
+    const newFiles = attachments.map((file) => uploadsRef.current.get(file)).filter(
       (upload): upload is LetterUpload => upload !== undefined,
     );
+    const existingFiles = existingAttachments
+      .filter((attachment) => attachment.fileId)
+      .map((attachment) => ({ fileId: attachment.fileId!, name: attachment.name }));
+    const files = [...existingFiles, ...newFiles];
 
     if (!draftId) idempotencyKeyRef.current ??= crypto.randomUUID();
     const id = await saveLetterDraft(
-      { title, body, date, priority, isConfidential, files },
+      { title, body, bodyHtml, date, priority, isConfidential, files },
       role,
       draftId ?? undefined,
       idempotencyKeyRef.current ?? undefined,
@@ -218,7 +256,7 @@ export function ComposeLetterDialog({ isOpen, onOpenChange }: ComposeLetterDialo
     >
       <Modal.Container placement="center">
         <Modal.Dialog
-          aria-label="نامه جدید"
+          aria-label={letter ? "ویرایش نامه" : "نامه جدید"}
           className="max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-[1120px] overflow-y-auto rounded-[26px] bg-[#F8F8F8] p-5 min-[640px]:p-7"
           dir="rtl"
         >
@@ -233,7 +271,7 @@ export function ComposeLetterDialog({ isOpen, onOpenChange }: ComposeLetterDialo
                 <CloseIcon className="size-3.5" />
               </button>
               <Modal.Heading className="text-note font-medium text-(--dash-ink)">
-                نامه جدید
+                {letter ? "ویرایش نامه" : "نامه جدید"}
               </Modal.Heading>
             </div>
 
@@ -276,7 +314,19 @@ export function ComposeLetterDialog({ isOpen, onOpenChange }: ComposeLetterDialo
                           </div>
 
               <div className="flex flex-col gap-2">
-                <LetterEditor value={body} onChange={setBody} isInvalid={!!bodyError || !!error} />
+                <LetterEditor
+                  value={body}
+                  html={bodyHtml}
+                  initialSelection={selectionRef.current}
+                  onSelectionChange={(position) => {
+                    selectionRef.current = position;
+                  }}
+                  onChange={(text, html) => {
+                    setBody(text);
+                    setBodyHtml(html ?? "");
+                  }}
+                  isInvalid={!!bodyError || !!error}
+                />
                 {bodyError ? (
                   <p className="text-xs text-(--dash-danger)" role="alert">
                     {bodyError}
@@ -287,6 +337,22 @@ export function ComposeLetterDialog({ isOpen, onOpenChange }: ComposeLetterDialo
 
               <div className="flex  flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                   <div className="lg:w-[400px] lg:h-[91px]">
+                      {existingAttachments.length > 0 && (
+                        <div className="mb-2 flex flex-wrap gap-2" dir="ltr">
+                          {existingAttachments.map((file, index) => (
+                            <FileChip
+                              key={`${file.fileId ?? file.id}-${index}`}
+                              file={{ name: file.name, size: file.size || "---", ext: toFileExt(file.name) }}
+                              variant="summary"
+                              onRemove={() =>
+                                setExistingAttachments((prev) =>
+                                  prev.filter((_, itemIndex) => itemIndex !== index),
+                                )
+                              }
+                            />
+                          ))}
+                        </div>
+                      )}
                       <LetterFileDropzone
                         files={attachments}
                         surfaceClassName="!bg-[#F4F4F4]"
