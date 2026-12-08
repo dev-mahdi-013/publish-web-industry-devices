@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button, Modal, Spinner } from "@heroui/react";
 import { getErrorMessage } from "@/lib/http";
 import { FeedLoader } from "@/shared/components/MobileFeed";
@@ -6,30 +6,34 @@ import { SearchField } from "@/shared/components/SearchField";
 import { SegmentedTabs } from "@/shared/components/SegmentedTabs";
 import { SimplePagination } from "@/shared/components/SimplePagination";
 import { StatusFilterMenu } from "@/shared/components/StatusFilterMenu";
-import { useMobileFeed } from "@/shared/hooks/useMobileFeed";
+import {
+  pageRowsOf,
+  useServerFeed,
+  useServerPager,
+} from "@/shared/hooks/useServerPagination";
 import { AlertBillsTable } from "../components/AlertBillsTable";
 import { BillCard, BillsTable } from "../components/BillsTable";
 import { WaterMeterDialog } from "@/features/contracts/components/WaterMeterDialog";
 import { WasteBillsTable } from "../components/WasteBillsTable";
 import {
-  BILL_PAGE_SIZE,
   billStatusOptions,
   feeTabs,
   type BillStatusFilter,
-  type FeeTabId,
   billTabLabels,
   emptyBillsMessage,
   type BillRow,
 } from "../data";
 import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
+import { useUrlPage, useUrlTab } from "@/shared/hooks/useUrlState";
 import { useAlertBills, useApproveWarns, useWaterBills } from "../hooks/useFeeBills";
 
 /** «شهرداری صنعتی - فنی (مشاهده قبض)»: the bills recorded for every company. */
 export function FeePage() {
-  const [tab, setTab] = useState<FeeTabId>(feeTabs[0].id);
+  // The tab and the page live in the URL, so Back returns to the same tab of the same page.
+  const [tab, setTab] = useUrlTab("tab", feeTabs);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<BillStatusFilter>("approved");
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useUrlPage();
   /** Selected alert rows, by their row id. */
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
@@ -40,29 +44,12 @@ export function FeePage() {
   // An emptied search (also the reset on a tab change) applies at once. Waiting for the pause would
   // let the new tab read the old text first and then read again without it: two requests.
   const debouncedQuery = trimmedQuery === "" ? "" : delayedQuery;
-  const { rows, isLoading, isError, error } = useWaterBills(
-    status,
-    debouncedQuery,
-    tab === "water",
-  );
+  const waterList = useWaterBills(status, debouncedQuery, tab === "water");
+  const waterPager = useServerPager(waterList, page, setPage);
+  const waterFeed = useServerFeed(waterList);
 
-  // The water rows already match the search, which runs on the server.
-  const filtered = rows;
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / BILL_PAGE_SIZE));
-  const pageRows = filtered.slice((page - 1) * BILL_PAGE_SIZE, page * BILL_PAGE_SIZE);
-
-  // Mobile scrolls through cards instead of paging, like the HR list.
-  const { count, hasMore, isLoadingMore, sentinelRef } = useMobileFeed(
-    filtered.length,
-    BILL_PAGE_SIZE,
-    debouncedQuery,
-  );
-  const mobileRows = filtered.slice(0, count);
-
-  useEffect(() => {
-    if (page > totalPages) setPage(totalPages);
-  }, [page, totalPages]);
+  // The page the pager asked the service for; mobile keeps its endless feed.
+  const pageRows = pageRowsOf(waterList, page);
 
   // The alert rows are the same cached query the alerts table reads, so this costs no extra request.
   const alertsQuery = useAlertBills(status, debouncedQuery, tab === "wastewater-alerts");
@@ -101,8 +88,8 @@ export function FeePage() {
               items={feeTabs}
               value={tab}
               onChange={(next) => {
+                // The tab change already drops `?page` from the URL.
                 setTab(next);
-                setPage(1);
                 // Each tab has its own search, so the text does not carry over to another tab.
                 setQuery("");
               }}
@@ -155,16 +142,16 @@ export function FeePage() {
           </div>
 
           {tab === "water" ? (
-            isLoading ? (
+            waterList.isLoading ? (
               <div className="flex items-center justify-center gap-2 rounded-2xl bg-(--dash-track) px-4 py-10 text-label text-(--dash-muted)">
                 <Spinner size="sm" />
                 در حال دریافت قبوض...
               </div>
-            ) : isError ? (
+            ) : waterList.isError ? (
               <p className="rounded-2xl bg-(--dash-track) px-4 py-10 text-center text-label text-(--dash-muted)">
-                {getErrorMessage(error, "دریافت قبوض آب و فاضلاب انجام نشد")}
+                {getErrorMessage(waterList.error, "دریافت قبوض آب و فاضلاب انجام نشد")}
               </p>
-            ) : pageRows.length === 0 ? (
+            ) : waterList.total === 0 ? (
               <p className="rounded-2xl bg-(--dash-track) px-4 py-10 text-center text-label text-(--dash-muted)">
                 {emptyBillsMessage(billTabLabels.water, debouncedQuery)}
               </p>
@@ -175,26 +162,35 @@ export function FeePage() {
                   </div>
 
                   <div className="flex flex-col gap-3 lg:hidden">
-                    {mobileRows.map((row) => (
+                    {waterList.rows.map((row) => (
                       <BillCard key={row.id} row={row} />
                     ))}
 
-                    {hasMore && (
-                      <FeedLoader sentinelRef={sentinelRef} isLoading={isLoadingMore} />
+                    {waterFeed.hasMore && (
+                      <FeedLoader
+                        isLoading={waterFeed.isLoadingMore}
+                        sentinelRef={waterFeed.sentinelRef}
+                      />
                     )}
                   </div>
 
                   <div className="hidden px-2 lg:block">
-                    <SimplePagination page={page} totalPages={totalPages} onPageChange={setPage} />
+                    <SimplePagination {...waterPager} />
                   </div>
                 </>
             )
           ) : tab === "waste" ? (
             // A new query remounts the table so its own pager starts from page 1 again.
-            <WasteBillsTable key={`${debouncedQuery}-${status}`} query={debouncedQuery} status={status} />
+            <WasteBillsTable
+              key={`${debouncedQuery}-${status}`}
+              pageControl={{ page, setPage }}
+              query={debouncedQuery}
+              status={status}
+            />
           ) : (
             <AlertBillsTable
               key={`${debouncedQuery}-${status}`}
+              pageControl={{ page, setPage }}
               query={debouncedQuery}
               selected={selected}
               status={status}

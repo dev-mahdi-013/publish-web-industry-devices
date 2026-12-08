@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 
 export type FileExt = "xlsx" | "docx" | "pdf" | "png" | "jpg";
 
-export type FileItem = { name: string; size: string; ext: FileExt };
+export type FileItem = { name: string; size: string; ext: FileExt; fileId?: string; flowId?: string };
 
 type IconType = ComponentType<{ className?: string }>;
 
@@ -45,29 +45,42 @@ export function FileChip({
   file,
   variant = "card",
   onRemove,
+  onDownload,
 }: {
   file: FileItem;
   variant?: "card" | "summary";
   onRemove?: () => void;
+  onDownload?: () => void;
 }) {
   const { label, Icon } = FILE_META[file.ext];
 
   return (
     <div
       className={cn(
-        "relative flex max-w-[min(100%,260px)] min-w-0 items-center gap-2.5 rounded-[14px] p-1.5",
+        "relative flex max-w-[min(100%,260px)]  items-center gap-2.5 rounded-[14px] p-1.5",
         variant === "card" ? "bg-[#F8F8F8]" : "bg-[#E5E5E5]",
       )}
       dir="ltr"
       title={file.name}
     >
-      <span className="flex h-10 w-8 shrink-0 flex-col items-center justify-center gap-0.5 rounded-[9px] bg-[#EFEFF0]">
-        <Icon className="size-4 text-[#222222]" />
-        <span className="mt-1 text-[9px] leading-none font-medium text-black">{label}</span>
-      </span>
+      {onDownload ? (
+        <button
+          aria-label={`دانلود ${file.name}`}
+          className="flex h-10 w-8 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[9px] bg-[#EFEFF0] transition-colors hover:bg-[#E3E3E3]"
+          type="button"
+          onClick={onDownload}
+        >
+          <Icon className="size-4 text-[#222222]" />
+          <span className="mt-1 text-[9px] leading-none font-medium text-black">{label}</span>
+        </button>
+      ) : (
+        <span className="flex h-10 w-8 shrink-0 flex-col items-center justify-center gap-0.5 rounded-[9px] bg-[#EFEFF0]">
+          <Icon className="size-4 text-[#222222]" />
+          <span className="mt-1 text-[9px] leading-none font-medium text-black">{label}</span>
+        </span>
+      )}
 
-      {/* min-w-0 لازم است تا truncate داخل flex کار کند */}
-      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+      <span className="flex  flex-1 flex-col gap-1.5">
         <span className="truncate text-sm leading-[1.2] font-medium text-[#222222]">
           {file.name}
         </span>

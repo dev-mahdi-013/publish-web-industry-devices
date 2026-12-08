@@ -1,6 +1,6 @@
 import sortIconUrl from "@/assets/images/icons/sort.svg";
 import statusIconUrl from "@/assets/images/icons/status.svg";
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router";
 import { Button, Spinner } from "@heroui/react";
 import { AddCircleIcon } from "@solar-icons/react/linear/add-circle";
@@ -11,11 +11,15 @@ import { SegmentedTabs } from "@/shared/components/SegmentedTabs";
 import { SimplePagination } from "@/shared/components/SimplePagination";
 import { StatusFilterMenu } from "@/shared/components/StatusFilterMenu";
 import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
-import { useMobileFeed } from "@/shared/hooks/useMobileFeed";
+import { useUrlPage, useUrlTab } from "@/shared/hooks/useUrlState";
+import {
+  pageRowsOf,
+  useServerFeed,
+  useServerPager,
+} from "@/shared/hooks/useServerPagination";
 import { ComposeLetterDialog } from "../components/ComposeLetterDialog";
 import { LetterCard, LettersTable } from "../components/LettersTable";
 import {
-  LETTER_PAGE_SIZE,
   letterPriorityFilterOptions,
   letterSortOptions,
   letterStatusFilterOptions,
@@ -23,21 +27,21 @@ import {
   letterTabs,
   type LetterPriority,
   type LetterStatus,
-  type LetterTabId,
   type OfficeLetter,
 } from "../data";
 import { useOfficeLetters } from "../hooks/useOfficeLetters";
 
 /** «مکاتبات اداری»: the letters received by the industrial town and the internal ones. */
 export function OfficeAutomationPage() {
+  // The tab and the page live in the URL: opening a letter and pressing Back returns to both.
   // `readType=1` is the default tab: the drafts tab.
-  const [tab, setTab] = useState<LetterTabId>("draft");
+  const [tab, setTab] = useUrlTab("tab", letterTabs, "draft");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<string>("newest");
   // The draft tab is the default (`readType=1`), so its status box starts on «پیش‌نویس».
   const [status, setStatus] = useState<LetterStatus | "all">("all");
   const [priority, setPriority] = useState<LetterPriority | "all">("all");
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useUrlPage();
   const navigate = useNavigate();
   const [isComposeOpen, setComposeOpen] = useState(false);
 
@@ -45,41 +49,25 @@ export function OfficeAutomationPage() {
   const trimmedQuery = query.trim();
   const delayedQuery = useDebouncedValue(trimmedQuery);
   const debouncedQuery = trimmedQuery === "" ? "" : delayedQuery;
-  const { rows, isLoading, isError, error } = useOfficeLetters({
+  const list = useOfficeLetters({
     tab,
     search: debouncedQuery,
     status,
     priority,
     sort,
   });
+  const pager = useServerPager(list, page, setPage);
+  const feed = useServerFeed(list);
   const statusOptions =
     tab === "draft"
       ? [{ id: "draft", label: letterStatusStyles.draft.label }, ...letterStatusFilterOptions]
       : letterStatusFilterOptions;
 
-  // The list comes from the server; the priority filter is also applied to the loaded rows.
-  const filtered = useMemo(() => {
-    // The server filter is not always applied to every tab, so rows are filtered here as well.
-    return rows.filter((row) => priority === "all" || row.priority === priority);
-  }, [rows, priority]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / LETTER_PAGE_SIZE));
-  const pageRows = filtered.slice((page - 1) * LETTER_PAGE_SIZE, page * LETTER_PAGE_SIZE);
-
-  // Mobile scrolls through cards instead of paging, like the other lists.
-  const { count, hasMore, isLoadingMore, sentinelRef } = useMobileFeed(
-    filtered.length,
-    LETTER_PAGE_SIZE,
-    `${debouncedQuery}-${tab}-${status}-${priority}-${sort}`,
-  );
-  const mobileRows = filtered.slice(0, count);
+  // The page the pager asked the service for; mobile keeps its endless feed.
+  const pageRows = pageRowsOf(list, page);
 
   const openLetter = (row: OfficeLetter) =>
     navigate(`/office-automation/${row.apiId ?? row.id}`, { state: { letter: row } });
-
-  useEffect(() => {
-    if (page > totalPages) setPage(totalPages);
-  }, [page, totalPages]);
 
   return (
     <div className="flex flex-col gap-5 pb-6">
@@ -108,10 +96,8 @@ export function OfficeAutomationPage() {
               className="2xl:flex-1"
               items={letterTabs}
               value={tab}
-              onChange={(next) => {
-                setTab(next);
-                setPage(1);
-              }}
+              // The tab change already drops `?page` from the URL.
+              onChange={setTab}
             />
 
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
@@ -162,16 +148,16 @@ export function OfficeAutomationPage() {
             </div>
           </div>
 
-          {isLoading ? (
+          {list.isLoading ? (
             <div className="flex items-center justify-center gap-2 rounded-2xl bg-(--dash-track) px-4 py-10 text-label text-(--dash-muted)">
               <Spinner size="sm" />
               در حال دریافت نامه‌ها...
             </div>
-          ) : isError ? (
+          ) : list.isError ? (
             <p className="rounded-2xl bg-(--dash-track) px-4 py-10 text-center text-label text-(--dash-muted)">
-              {getErrorMessage(error, "دریافت نامه‌ها انجام نشد")}
+              {getErrorMessage(list.error, "دریافت نامه‌ها انجام نشد")}
             </p>
-          ) : pageRows.length === 0 ? (
+          ) : list.total === 0 ? (
             <p className="rounded-2xl bg-(--dash-track) px-4 py-10 text-center text-label text-(--dash-muted)">
               نامه‌ای با این مشخصات پیدا نشد.
             </p>
@@ -182,17 +168,19 @@ export function OfficeAutomationPage() {
               </div>
 
               <div className="flex flex-col gap-3 lg:hidden">
-                {mobileRows.map((row) => (
+                {list.rows.map((row) => (
                   <LetterCard key={row.id} row={row} onOpen={() => openLetter(row)} />
                 ))}
 
-                {hasMore && <FeedLoader sentinelRef={sentinelRef} isLoading={isLoadingMore} />}
+                {feed.hasMore && (
+                  <FeedLoader isLoading={feed.isLoadingMore} sentinelRef={feed.sentinelRef} />
+                )}
               </div>
             </>
           )}
 
           <div className="hidden px-2 lg:block">
-            <SimplePagination page={page} totalPages={totalPages} onPageChange={setPage} />
+            <SimplePagination {...pager} />
           </div>
         </div>
       </section>

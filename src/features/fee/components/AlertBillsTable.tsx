@@ -7,9 +7,13 @@ import { DataTable } from "@/shared/components/DataTable";
 import { FeedLoader, MobileField } from "@/shared/components/MobileFeed";
 import { SimplePagination } from "@/shared/components/SimplePagination";
 import { StatusChip } from "@/shared/components/StatusChip";
-import { useMobileFeed } from "@/shared/hooks/useMobileFeed";
 import {
-  BILL_PAGE_SIZE,
+  type PageControl,
+  pageRowsOf,
+  useServerFeed,
+  useServerPager,
+} from "@/shared/hooks/useServerPagination";
+import {
   billTabLabels,
   type AlertBillRow,
   type BillStatusFilter,
@@ -25,6 +29,8 @@ type AlertBillsTableProps = {
   onSelectedChange: (selected: Set<number>) => void;
   /** Status picked in the toolbar dropdown. */
   status?: BillStatusFilter;
+  /** The page kept in the URL by the page around it; the table falls back to its own. */
+  pageControl?: PageControl;
 };
 
 function AlertCard({
@@ -58,7 +64,7 @@ function AlertCard({
           <MobileField isBold isLtr label="کد تفصیلی" value={row.code} />
           <MobileField isBold label="نام مأمور ثبت کننده" value={row.agent} />
           <MobileField label="توضیحات" value={row.description} />
-          <MobileField label="تاریخ" value={row.date} isLtr />
+          <MobileField label="تاریخ" isLtr value={row.date} />
           <div className="flex items-center justify-between gap-3">
             <span className="shrink-0 text-caption text-(--dash-muted)">وضعیت</span>
             <StatusChip tone={status.tone}>{status.label}</StatusChip>
@@ -75,19 +81,25 @@ export function AlertBillsTable({
   selected,
   onSelectedChange,
   status = "approved",
+  pageControl,
 }: AlertBillsTableProps) {
-  const [page, setPage] = useState(1);
-  const { rows: alertBillRows, isLoading, isError, error } = useAlertBills(status, query.trim());
+  const [ownPage, setOwnPage] = useState(1);
+  const page = pageControl?.page ?? ownPage;
+  const setPage = pageControl?.setPage ?? setOwnPage;
+  const list = useAlertBills(status, query.trim());
+  const feed = useServerFeed(list);
 
-  // The search and the status run on the server, so the rows are already the matching ones.
-  const items = alertBillRows;
+  // Moving to another page drops the selection picked on the previous one.
+  const pager = {
+    ...useServerPager(list, page, setPage),
+    onPageChange: (next: number) => {
+      setPage(next);
+      onSelectedChange(new Set());
+    },
+  };
 
-  const totalPages = Math.max(1, Math.ceil(items.length / BILL_PAGE_SIZE));
-  const { count, hasMore, isLoadingMore, sentinelRef } = useMobileFeed(
-    items.length,
-    BILL_PAGE_SIZE,
-    query,
-  );
+  // The page the pager asked the service for; mobile keeps its endless feed.
+  const items = pageRowsOf(list, page);
 
   const toggle = (id: number) => {
     const next = new Set(selected);
@@ -109,8 +121,8 @@ export function AlertBillsTable({
     onSelectedChange(new Set([...selected, ...items.map((row) => row.id)]));
   };
 
-  const rows = items.slice((page - 1) * BILL_PAGE_SIZE, page * BILL_PAGE_SIZE).map((row) => {
-    const status = wastewaterAlertStatusStyles[row.status];
+  const rows = items.map((row) => {
+    const rowStatus = wastewaterAlertStatusStyles[row.status];
 
     return [
       <SelectionCircle
@@ -125,14 +137,14 @@ export function AlertBillsTable({
       </span>,
       <span className="font-medium whitespace-nowrap">{row.agent}</span>,
       <span className="whitespace-nowrap">{row.description}</span>,
-      <StatusChip tone={status.tone}>{status.label}</StatusChip>,
+      <StatusChip tone={rowStatus.tone}>{rowStatus.label}</StatusChip>,
       <span className="whitespace-nowrap" dir="ltr">
         {row.date}
       </span>,
     ];
   });
 
-  if (isLoading) {
+  if (list.isLoading) {
     return (
       <div className="flex items-center justify-center gap-2 rounded-2xl bg-(--dash-track) px-4 py-10 text-label text-(--dash-muted)">
         <Spinner size="sm" />
@@ -141,15 +153,15 @@ export function AlertBillsTable({
     );
   }
 
-  if (isError) {
+  if (list.isError) {
     return (
       <p className="rounded-2xl bg-(--dash-track) px-4 py-10 text-center text-label text-(--dash-muted)">
-        {getErrorMessage(error, "دریافت اخطارهای فاضلاب انجام نشد")}
+        {getErrorMessage(list.error, "دریافت اخطارهای فاضلاب انجام نشد")}
       </p>
     );
   }
 
-  if (items.length === 0) {
+  if (list.total === 0) {
     return (
       <p className="rounded-2xl bg-(--dash-track) px-4 py-10 text-center text-label text-(--dash-muted)">
         {emptyBillsMessage(billTabLabels.alerts, query)}
@@ -182,44 +194,34 @@ export function AlertBillsTable({
         />
 
         <div className="px-2">
-          {/* Moving to another page drops the selection picked on the previous one. */}
-          <SimplePagination
-            page={page}
-            totalPages={totalPages}
-            onPageChange={(next) => {
-              setPage(next);
-              onSelectedChange(new Set());
-            }}
-          />
+          <SimplePagination {...pager} />
         </div>
       </div>
 
       <div className="flex flex-col gap-3 lg:hidden">
-        {(
-          <>
-            <div className="flex items-center gap-2 rounded-2xl bg-white px-4 py-3">
-              <SelectionCircle
-                isIndeterminate={someSelected && !allSelected}
-                isSelected={allSelected}
-                label="انتخاب همه"
-                onChange={toggleAll}
-              />
-              <span className="text-label text-(--dash-muted)">انتخاب همه</span>
-            </div>
+        <div className="flex items-center gap-2 rounded-2xl bg-white px-4 py-3">
+          <SelectionCircle
+            isIndeterminate={someSelected && !allSelected}
+            isSelected={allSelected}
+            label="انتخاب همه"
+            onChange={toggleAll}
+          />
+          <span className="text-label text-(--dash-muted)">انتخاب همه</span>
+        </div>
 
-            {items.slice(0, count).map((row) => (
-              <AlertCard
-                key={row.id}
-                isApproved={row.status === "approved"}
-                isSelected={selected.has(row.id)}
-                row={row}
-                onToggle={() => toggle(row.id)}
-              />
-            ))}
-          </>
+        {list.rows.map((row) => (
+          <AlertCard
+            key={row.id}
+            isApproved={row.status === "approved"}
+            isSelected={selected.has(row.id)}
+            row={row}
+            onToggle={() => toggle(row.id)}
+          />
+        ))}
+
+        {feed.hasMore && (
+          <FeedLoader isLoading={feed.isLoadingMore} sentinelRef={feed.sentinelRef} />
         )}
-
-        {hasMore && <FeedLoader sentinelRef={sentinelRef} isLoading={isLoadingMore} />}
       </div>
     </>
   );

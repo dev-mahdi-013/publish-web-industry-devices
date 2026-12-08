@@ -54,7 +54,10 @@ export function SidebarContent({ onNavigate, onRequestLogout, onRequestSessions 
         ))}
       </nav>
 
-      <IndustryBrandLogo className="mt-auto pt-12" />
+      {/* The mark sits at the start of the sidebar, i.e. its right edge in RTL. */}
+      <div className="mt-auto flex justify-start pt-12">
+        <IndustryBrandLogo label="" logoClassName="h-24" />
+      </div>
     </div>
   );
 }

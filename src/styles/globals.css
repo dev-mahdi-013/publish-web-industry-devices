@@ -112,6 +112,17 @@
   transform: none !important;
 }
 
+/* Closing a dialog: fading a full-screen blurred overlay dims the whole page first (the backdrop
+   colour without the blur) and can leave its last composited frame on screen for a moment, so the
+   overlay is removed at once and the dialog is hidden with it. */
+.modal__backdrop[data-exiting="true"] {
+  animation: none;
+}
+
+.modal__container[data-exiting="true"] .modal__dialog {
+  opacity: 0;
+}
+
 @layer base {
   html,
   body,

@@ -5,9 +5,8 @@ import { ActionIconButton } from "@/shared/components/ActionIconButton";
 import { DataTable } from "@/shared/components/DataTable";
 import { SimplePagination } from "@/shared/components/SimplePagination";
 import { StatusChip, type StatusTone } from "@/shared/components/StatusChip";
+import type { TablePager } from "@/shared/types/api";
 import { InvoiceDialog } from "./InvoiceDialog";
-
-const PAGE_SIZE = 6;
 
 const statusStyles: Record<InvoiceStatus, { label: string; tone: StatusTone }> = {
   settling: { label: "در حال تکمیل", tone: "warning" },
@@ -16,19 +15,17 @@ const statusStyles: Record<InvoiceStatus, { label: string; tone: StatusTone }> =
 };
 
 type InvoicesTableProps = {
+  /** The page the service was asked for; the rows are already that page. */
   rows?: InvoiceRow[];
   isLoading?: boolean;
+  pager: TablePager;
 };
 
 /** «فاکتورها»: the invoices issued for the contract. */
-export function InvoicesTable({ rows: rowsProp, isLoading }: InvoicesTableProps = {}) {
-  const [page, setPage] = useState(1);
+export function InvoicesTable({ rows: source = invoiceRows, isLoading, pager }: InvoicesTableProps) {
   const [invoiceRow, setInvoiceRow] = useState<InvoiceRow | null>(null);
-  const source = rowsProp ?? invoiceRows;
-  const totalPages = Math.max(1, Math.ceil(source.length / PAGE_SIZE));
-  const pageRows = source.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  const rows = pageRows.map((row) => {
+  const rows = source.map((row) => {
     const status = statusStyles[row.status];
 
     return [
@@ -52,25 +49,26 @@ export function InvoicesTable({ rows: rowsProp, isLoading }: InvoicesTableProps 
 
   return (
     <div className="flex flex-col gap-3">
-      <DataTable isLoading={isLoading}
+      <DataTable
+        isLoading={isLoading}
         columns={[
-        "بابت",
-        "مبلغ فاکتور",
-        "مبلغ پرداخت شده",
-        "وضعیت",
-        "تاریخ تسویه",
-        "دوره",
-        "تاریخ ایجاد",
-        "تعداد پرداختی",
-        "پرینت فاکتور",
-      ]}
+          "بابت",
+          "مبلغ فاکتور",
+          "مبلغ پرداخت شده",
+          "وضعیت",
+          "تاریخ تسویه",
+          "دوره",
+          "تاریخ ایجاد",
+          "تعداد پرداختی",
+          "پرینت فاکتور",
+        ]}
         headerDividers
         minWidthClassName="min-w-[980px]"
         rows={rows}
       />
 
       <div className="px-2">
-        <SimplePagination page={page} totalPages={totalPages} onPageChange={setPage} />
+        <SimplePagination {...pager} />
       </div>
 
       <InvoiceDialog row={invoiceRow} onOpenChange={(isOpen) => !isOpen && setInvoiceRow(null)} />

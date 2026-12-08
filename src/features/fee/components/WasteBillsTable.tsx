@@ -6,9 +6,13 @@ import { DataTable } from "@/shared/components/DataTable";
 import { FeedLoader, MobileField } from "@/shared/components/MobileFeed";
 import { SimplePagination } from "@/shared/components/SimplePagination";
 import { StatusChip } from "@/shared/components/StatusChip";
-import { useMobileFeed } from "@/shared/hooks/useMobileFeed";
 import {
-  BILL_PAGE_SIZE,
+  type PageControl,
+  pageRowsOf,
+  useServerFeed,
+  useServerPager,
+} from "@/shared/hooks/useServerPagination";
+import {
   billTabLabels,
   type BillStatusFilter,
   emptyBillsMessage,
@@ -29,7 +33,7 @@ function WasteBillCard({ row }: { row: WasteBillRow }) {
         <MobileField label="تعداد نخاله" value={row.debrisCount} />
         <MobileField label="هزینه زباله" value={`${formatAmount(row.wasteCost)} ریال`} />
         <MobileField label="هزینه نخاله" value={`${formatAmount(row.debrisCost)} ریال`} />
-        <MobileField label="تاریخ" value={row.date} isLtr />
+        <MobileField label="تاریخ" isLtr value={row.date} />
       </div>
       <div className="flex items-center justify-between gap-3">
         <span className="text-caption text-(--dash-muted)">وضعیت</span>
@@ -44,24 +48,23 @@ type WasteBillsTableProps = {
   query?: string;
   /** Status picked in the toolbar dropdown. */
   status?: BillStatusFilter;
+  /** The page kept in the URL by the page around it; the table falls back to its own. */
+  pageControl?: PageControl;
 };
 
 /** «زباله و نخاله» of the bills page: every company with its waste figures. */
-export function WasteBillsTable({ query = "", status = "approved" }: WasteBillsTableProps) {
-  const [page, setPage] = useState(1);
-  const { rows: wasteBillRows, isLoading, isError, error } = useWasteBills(status, query.trim());
+export function WasteBillsTable({ query = "", status = "approved", pageControl }: WasteBillsTableProps) {
+  const [ownPage, setOwnPage] = useState(1);
+  const page = pageControl?.page ?? ownPage;
+  const setPage = pageControl?.setPage ?? setOwnPage;
+  const list = useWasteBills(status, query.trim());
+  const pager = useServerPager(list, page, setPage);
+  const feed = useServerFeed(list);
 
-  // The search runs on the server, so the rows are already the matching ones.
-  const items = wasteBillRows;
+  // The page the pager asked the service for; mobile keeps its endless feed.
+  const items = pageRowsOf(list, page);
 
-  const totalPages = Math.max(1, Math.ceil(items.length / BILL_PAGE_SIZE));
-  const { count, hasMore, isLoadingMore, sentinelRef } = useMobileFeed(
-    items.length,
-    BILL_PAGE_SIZE,
-    query,
-  );
-
-  const rows = items.slice((page - 1) * BILL_PAGE_SIZE, page * BILL_PAGE_SIZE).map((row) => {
+  const rows = items.map((row) => {
     const rowStatus = wasteStatusStyles[row.status];
 
     return [
@@ -80,7 +83,7 @@ export function WasteBillsTable({ query = "", status = "approved" }: WasteBillsT
     ];
   });
 
-  if (isLoading) {
+  if (list.isLoading) {
     return (
       <div className="flex items-center justify-center gap-2 rounded-2xl bg-(--dash-track) px-4 py-10 text-label text-(--dash-muted)">
         <Spinner size="sm" />
@@ -89,15 +92,15 @@ export function WasteBillsTable({ query = "", status = "approved" }: WasteBillsT
     );
   }
 
-  if (isError) {
+  if (list.isError) {
     return (
       <p className="rounded-2xl bg-(--dash-track) px-4 py-10 text-center text-label text-(--dash-muted)">
-        {getErrorMessage(error, "دریافت زباله و نخاله انجام نشد")}
+        {getErrorMessage(list.error, "دریافت زباله و نخاله انجام نشد")}
       </p>
     );
   }
 
-  if (items.length === 0) {
+  if (list.total === 0) {
     return (
       <p className="rounded-2xl bg-(--dash-track) px-4 py-10 text-center text-label text-(--dash-muted)">
         {emptyBillsMessage(billTabLabels.waste, query)}
@@ -125,16 +128,18 @@ export function WasteBillsTable({ query = "", status = "approved" }: WasteBillsT
         />
 
         <div className="px-2">
-          <SimplePagination page={page} totalPages={totalPages} onPageChange={setPage} />
+          <SimplePagination {...pager} />
         </div>
       </div>
 
       <div className="flex flex-col gap-3 lg:hidden">
-        {items.slice(0, count).map((row) => (
+        {list.rows.map((row) => (
           <WasteBillCard key={row.id} row={row} />
         ))}
 
-        {hasMore && <FeedLoader sentinelRef={sentinelRef} isLoading={isLoadingMore} />}
+        {feed.hasMore && (
+          <FeedLoader isLoading={feed.isLoadingMore} sentinelRef={feed.sentinelRef} />
+        )}
       </div>
     </>
   );

@@ -7,7 +7,7 @@ import { IndustryBrandLogo } from "@/shared/components/IndustryBrandLogo";
  */
 export function AuthBrandPanel() {
   return (
-    <section className="flex min-h-[212px] w-full flex-col overflow-hidden rounded-b-[39px] bg-[#0485f7] px-6 pt-8 pb-14 text-white lg:min-h-full lg:w-[47%] lg:max-w-[880px] lg:shrink-0 lg:justify-end lg:overflow-visible lg:rounded-none lg:p-10">
+    <section className="flex min-h-[212px] w-full flex-col overflow-hidden rounded-b-[39px] bg-[linear-gradient(148.99deg,#EA7D00_16.67%,#FA9251_99.36%)] px-6 pt-8 pb-14 text-white lg:min-h-full lg:w-[47%] lg:max-w-[880px] lg:shrink-0 lg:justify-end lg:overflow-visible lg:rounded-none lg:p-10">
       <img
         alt=""
         aria-hidden
@@ -20,6 +20,7 @@ export function AuthBrandPanel() {
           className="self-start"
           logoClassName="h-[86px] lg:h-[180px]"
           variant="white"
+          label=""
         />
         <div className="lg:pb-1">
           <div className="flex w-[252px] flex-wrap">
@@ -27,10 +28,10 @@ export function AuthBrandPanel() {
                     در حال ورود به
             </p>
             <p className="w-full text-[22px] font-bold leading-9 lg:text-[32px] lg:leading-[52px]">
-                درگاه اتاق بازرگانی
+                درگاه صنعت
             </p>
           </div>
-          <p className="mt-2 text-[15px] text-white/75 lg:mt-5 lg:text-[18px]">هدهد ۱۴۰۵ — نسخه ۲.۱.۴</p>
+          <p className="mt-2 text-[15px] text-white lg:mt-5 lg:text-[18px]">هدهد ۱۴۰۵ — نسخه ۲.۱</p>
         </div>
       </div>
     </section>

@@ -9,6 +9,7 @@ import {
   industryPage,
   type IndustryListParams,
 } from "@/lib/industry-http";
+import type { Paginated } from "@/shared/types/api";
 import type { AlertBillRow, BillRow, BillStatusFilter, WasteBillRow } from "../data";
 
 /** The company and the contract number of the land a bill belongs to. */
@@ -106,7 +107,16 @@ const dateOf = (value: number | undefined) => formatJalali(fromEpoch(value));
 
 const landMetaOf = (item: { landMeta?: ApiLandMeta }) => item.landMeta ?? {};
 
-/** Reads every page of a town list, so the search and the pager of the tables stay client-side. */
+/** Row ids that stay unique across the pages a pager or the mobile feed reads. */
+function withRowIds<T extends object>(result: Paginated<T>): Paginated<T & { id: number }> {
+  const offset = (result.page - 1) * (result.pageSize || result.items.length);
+  return {
+    ...result,
+    items: result.items.map((row, index) => ({ ...row, id: offset + index })),
+  };
+}
+
+/** Reads every page of a town list, for the totals the dashboard needs. */
 async function readAllPages<T>(path: string, params: IndustryListParams = {}) {
   const rows: T[] = [];
 
@@ -187,15 +197,16 @@ export async function readAllWarns(states?: readonly number[], searchKeyword?: s
   return readAllStates<ApiWarnBill>("/tb/warns/read", states, searchKeyword);
 }
 
-/** «آب و فاضلاب»: the latest reading of every land with its consumption and excess. */
+/** «آب و فاضلاب»: one page of the latest reading of every land with its consumption and excess. */
 export async function fetchWaterBills(
   status: BillStatusFilter = "approved",
   searchKeyword = "",
-): Promise<BillRow[]> {
-  const rows = await readWaterBillsByState(WATER_STATE_BY_STATUS[status], searchKeyword);
-
-  return rows.map((item, index) => ({
-    id: index,
+  page = 1,
+): Promise<Paginated<BillRow>> {
+  const result = await industryPage<ApiWaterBill, Omit<BillRow, "id">>(
+    "/tb/waterSewage/read",
+    { page, state: WATER_STATE_BY_STATUS[status], searchKeyword: searchKeyword.trim() || undefined },
+    (item) => ({
     company: landMetaOf(item).ownerName ?? landMetaOf(item).companyName ?? EMPTY,
     code: landMetaOf(item).subCodeId ?? landMetaOf(item).codeId ?? EMPTY,
     owner: landMetaOf(item).ownerName,
@@ -226,46 +237,57 @@ export async function fetchWaterBills(
     personCount: landMetaOf(item).personCount,
     date: dateOf(item.createdDate),
     time: clockOf(item.createdDate),
-  }));
+    }),
+  );
+
+  return withRowIds(result);
 }
 
-/** «زباله و نخاله»: the counts and costs of every land. */
+/** «زباله و نخاله»: one page of the counts and costs of every land. */
 export async function fetchWasteBills(
   status: BillStatusFilter = "approved",
   searchKeyword = "",
-): Promise<WasteBillRow[]> {
-  const rows = await readAllWasteBills(STATES_BY_STATUS[status], searchKeyword);
+  page = 1,
+): Promise<Paginated<WasteBillRow>> {
+  const result = await industryPage<ApiWasteBill, Omit<WasteBillRow, "id">>(
+    "/tb/garbageWaste/read",
+    { page, state: STATES_BY_STATUS[status][0], searchKeyword: searchKeyword.trim() || undefined },
+    (item) => ({
+      company: landMetaOf(item).ownerName ?? landMetaOf(item).companyName ?? EMPTY,
+      code: landMetaOf(item).subCodeId ?? landMetaOf(item).codeId ?? EMPTY,
+      wasteCount: item.garbageCount ?? 0,
+      debrisCount: item.wasteCount ?? 0,
+      wasteCost: item.garbageCost ?? 0,
+      debrisCost: item.wasteCost ?? 0,
+      status: WASTE_STATES[item.state ?? 1] ?? "registered",
+      date: dateOf(item.createdDate),
+    }),
+  );
 
-  return rows.map((item, index) => ({
-    id: index,
-    company: landMetaOf(item).ownerName ?? landMetaOf(item).companyName ?? EMPTY,
-    code: landMetaOf(item).subCodeId ?? landMetaOf(item).codeId ?? EMPTY,
-    wasteCount: item.garbageCount ?? 0,
-    debrisCount: item.wasteCount ?? 0,
-    wasteCost: item.garbageCost ?? 0,
-    debrisCost: item.wasteCost ?? 0,
-    status: WASTE_STATES[item.state ?? 1] ?? "registered",
-    date: dateOf(item.createdDate),
-  }));
+  return withRowIds(result);
 }
 
-/** «اخطارهای فاضلاب»: the warns the inspectors registered for the lands. */
+/** «اخطارهای فاضلاب»: one page of the warns the inspectors registered for the lands. */
 export async function fetchAlertBills(
   status: BillStatusFilter = "approved",
   searchKeyword = "",
-): Promise<AlertBillRow[]> {
-  const rows = await readAllWarns(STATES_BY_STATUS[status], searchKeyword);
+  page = 1,
+): Promise<Paginated<AlertBillRow>> {
+  const result = await industryPage<ApiWarnBill, Omit<AlertBillRow, "id">>(
+    "/tb/warns/read",
+    { page, state: STATES_BY_STATUS[status][0], searchKeyword: searchKeyword.trim() || undefined },
+    (item) => ({
+      apiId: item._id,
+      company: item.companyName ?? EMPTY,
+      code: item.landCodeId ?? EMPTY,
+      agent: item.agentName ?? EMPTY,
+      description: item.description ?? EMPTY,
+      status: ALERT_STATES[item.state ?? 1] ?? "registered",
+      date: dateOf(item.createdDate),
+    }),
+  );
 
-  return rows.map((item, index) => ({
-    id: index,
-    apiId: item._id,
-    company: item.companyName ?? EMPTY,
-    code: item.landCodeId ?? EMPTY,
-    agent: item.agentName ?? EMPTY,
-    description: item.description ?? EMPTY,
-    status: ALERT_STATES[item.state ?? 1] ?? "registered",
-    date: dateOf(item.createdDate),
-  }));
+  return withRowIds(result);
 }
 
 /**

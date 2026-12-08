@@ -1,37 +1,19 @@
-import { useState } from "react";
 import { formatAmount, wasteRows, wasteStatusStyles, type WasteRow } from "../data";
 import { DataTable } from "@/shared/components/DataTable";
 import { StatusChip } from "@/shared/components/StatusChip";
 import { SimplePagination } from "@/shared/components/SimplePagination";
-
-const PAGE_SIZE = 8;
+import type { TablePager } from "@/shared/types/api";
 
 type WasteTableProps = {
-  /** Free text the rows are filtered by; used by the bills page search field. */
-  query?: string;
-  /** Real rows from the town service; falls back to mock rows. */
+  /** The page the service was asked for; the rows are already that page. */
   rows?: WasteRow[];
   isLoading?: boolean;
+  pager: TablePager;
 };
 
 /** «زباله و نخاله»: the waste services recorded for the contract. */
-export function WasteTable({ query = "", rows: rowsProp, isLoading }: WasteTableProps) {
-  const [page, setPage] = useState(1);
-
-  const source = rowsProp ?? wasteRows;
-  const term = query.trim();
-  const items = source.filter(
-    (row) =>
-      !term ||
-      row.date.includes(term) ||
-      wasteStatusStyles[row.status].label.includes(term) ||
-      String(row.wasteCount).includes(term) ||
-      String(row.debrisCount).includes(term),
-  );
-
-  const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
-
-  const rows = items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((row) => {
+export function WasteTable({ rows: source = wasteRows, isLoading, pager }: WasteTableProps) {
+  const rows = source.map((row) => {
     const status = wasteStatusStyles[row.status];
 
     return [
@@ -48,7 +30,8 @@ export function WasteTable({ query = "", rows: rowsProp, isLoading }: WasteTable
 
   return (
     <div className="flex flex-col gap-3">
-      <DataTable isLoading={isLoading}
+      <DataTable
+        isLoading={isLoading}
         columns={["تعداد زباله", "تعداد نخاله", "هزینه زباله", "هزینه نخاله", "وضعیت", "تاریخ"]}
         headerDividers
         minWidthClassName="min-w-[900px]"
@@ -56,7 +39,7 @@ export function WasteTable({ query = "", rows: rowsProp, isLoading }: WasteTable
       />
 
       <div className="px-2">
-        <SimplePagination page={page} totalPages={totalPages} onPageChange={setPage} />
+        <SimplePagination {...pager} />
       </div>
     </div>
   );

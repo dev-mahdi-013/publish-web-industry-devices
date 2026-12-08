@@ -23,6 +23,11 @@ export const env = {
   accountsApiUrl,
   commerceApiUrl: required("VITE_COMMERCE_API_URL"),
   industryApiUrl: resolveIndustryApiUrl(),
+  /**
+   * Uploaded public files (the town logo, …) are served from their own host, not under the API base:
+   * `…/public/{province}/townLogo/{townId}`. Empty when the deployment does not publish one.
+   */
+  publicFilesUrl: (import.meta.env.VITE_PUBLIC_FILES_URL ?? "").replace(/\/+$/, ""),
   /** Required by OTP send; it is the Android SMS Retriever hash, so the web client has none of its own */
   otpAppHash: import.meta.env.VITE_OTP_APP_HASH ?? "",
 } as const;

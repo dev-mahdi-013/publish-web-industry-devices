@@ -138,11 +138,6 @@ const ACTIONS: { id: string; label: string; className: string; Icon: IconType }[
   { id: "request-cancel", label: "درخواست لغو", className: "bg-[#F0525A]", Icon: DocumentCancelIcon },
 ];
 
-/**
- * استایل «field» فیگما (بدون بوردر): فقط سایه‌ی shadow-field
- * ۰/۰/۱ با ۶٪ ، ۰/۱/۲ با ۶٪ ، ۰/۲/۴ با ۴٪
- * برای یادداشت‌ها، textarea و باکس افزودن فایل
- */
 const INNER_BOX =
   "rounded-xl bg-white shadow-[0_0_1px_0_rgba(0,0,0,0.06),0_1px_2px_0_rgba(0,0,0,0.06),0_2px_4px_0_rgba(0,0,0,0.04)]";
 
@@ -284,7 +279,6 @@ function Party({ title, name, dot = false }: { title: string; name?: string; dot
   );
 }
 
-/** کارت سفید: هدر | خط | یادداشت (۴۵٪) + خط عمودی + پیوست‌ها (بقیه فضا) */
 function ReferralCard({
   header,
   note,
@@ -662,17 +656,14 @@ function LetterDetailContent({
 export function LetterDetailDialog({
   letter,
   onOpenChange,
-  onDownload,
   onSendToCompany,
   onAction,
 }: {
   letter: LetterData | null;
   onOpenChange: (isOpen: boolean) => void;
-  onDownload?: (letter: LetterData) => void;
   onSendToCompany?: (letter: LetterData) => void;
   onAction?: (letter: LetterData, payload: OperationPayload) => void;
 }) {
-  // آخرین نامه را نگه می‌داریم تا هنگام انیمیشن بستن، محتوا ناگهان نپرد
   const [displayed, setDisplayed] = useState(letter);
   if (letter && letter !== displayed) setDisplayed(letter);
 
@@ -710,7 +701,6 @@ export function LetterDetailDialog({
                 key={displayed.id}
                 letter={displayed}
                 onAction={onAction}
-                onDownload={onDownload}
                 onSendToCompany={onSendToCompany}
               />
             )}

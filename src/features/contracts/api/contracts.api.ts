@@ -1,5 +1,7 @@
 import { formatJalali } from "@/lib/date";
 import { fromEpoch, industryBlob, industryPage } from "@/lib/industry-http";
+import type { Paginated } from "@/shared/types/api";
+import { waterStatusByState } from "../data";
 import type {
   Contract,
   ContractCompany,
@@ -215,21 +217,13 @@ function invoiceStatus(paid: number, amount: number): InvoiceStatus {
   return "unpaid";
 }
 
-/** Every land of the town as a contract row. */
-export async function fetchContracts(): Promise<Contract[]> {
-  const rows: Contract[] = [];
-
-  for (let page = 1; page <= MAX_PAGES; page += 1) {
-    const result = await industryPage<ApiLand, Contract>(
-      "/tb/lands/read",
-      { page },
-      toContract,
-    );
-    rows.push(...result.items);
-    if (page >= result.totalPages) break;
-  }
-
-  return rows;
+/** One page of the town's lands as contract rows; the search runs on the server via `searchKeyword`. */
+export async function fetchContracts(page = 1, searchKeyword = ""): Promise<Paginated<Contract>> {
+  return industryPage<ApiLand, Contract>(
+    "/tb/lands/read",
+    { page, searchKeyword: searchKeyword.trim() || undefined },
+    toContract,
+  );
 }
 
 /** The land (with its id) that matches the contract code, or null. */
@@ -278,104 +272,74 @@ export async function fetchLedgerRows(landId: string): Promise<LedgerRow[]> {
   return rows;
 }
 
-/** The wastewater warns raised for one land. */
-export async function fetchWastewaterAlertRows(landId: string): Promise<WastewaterAlertRow[]> {
-  const rows: WastewaterAlertRow[] = [];
-
-  for (let page = 1; page <= MAX_PAGES; page += 1) {
-    const result = await industryPage<ApiWarn, ApiWarn>(
-      `/tb/lands/${landId}/warns/read`,
-      { page },
-      (item) => item,
-    );
-    for (const item of result.items) {
-      rows.push({
-        agent: item.agentName ?? EMPTY,
-        description: item.description ?? EMPTY,
-        status: ALERT_STATES[item.state ?? 1] ?? "registered",
-        date: dateOf(item.createdDate),
-      });
-    }
-    if (page >= result.totalPages) break;
-    if (result.items.length === 0) break;
-  }
-
-  return rows;
+/** One page of the wastewater warns raised for one land. */
+export async function fetchWastewaterAlertRows(
+  landId: string,
+  page = 1,
+): Promise<Paginated<WastewaterAlertRow>> {
+  return industryPage<ApiWarn, WastewaterAlertRow>(
+    `/tb/lands/${landId}/warns/read`,
+    { page },
+    (item) => ({
+      agent: item.agentName ?? EMPTY,
+      description: item.description ?? EMPTY,
+      status: ALERT_STATES[item.state ?? 1] ?? "registered",
+      date: dateOf(item.createdDate),
+    }),
+  );
 }
 
-/** The waste services recorded for one land. */
-export async function fetchWasteRows(landId: string): Promise<WasteRow[]> {
-  const rows: WasteRow[] = [];
-
-  for (let page = 1; page <= MAX_PAGES; page += 1) {
-    const result = await industryPage<ApiWaste, ApiWaste>(
-      `/tb/lands/${landId}/garbageWaste/read`,
-      { page },
-      (item) => item,
-    );
-    for (const item of result.items) {
-      rows.push({
-        wasteCount: item.garbageCount ?? 0,
-        debrisCount: item.wasteCount ?? 0,
-        wasteCost: item.garbageCost ?? 0,
-        debrisCost: item.wasteCost ?? 0,
-        status: WASTE_STATES[item.state ?? 1] ?? "registered",
-        date: dateOf(item.createdDate),
-      });
-    }
-    if (page >= result.totalPages) break;
-    if (result.items.length === 0) break;
-  }
-
-  return rows;
+/** One page of the waste services recorded for one land. */
+export async function fetchWasteRows(landId: string, page = 1): Promise<Paginated<WasteRow>> {
+  return industryPage<ApiWaste, WasteRow>(
+    `/tb/lands/${landId}/garbageWaste/read`,
+    { page },
+    (item) => ({
+      wasteCount: item.garbageCount ?? 0,
+      debrisCount: item.wasteCount ?? 0,
+      wasteCost: item.garbageCost ?? 0,
+      debrisCost: item.wasteCost ?? 0,
+      status: WASTE_STATES[item.state ?? 1] ?? "registered",
+      date: dateOf(item.createdDate),
+    }),
+  );
 }
 
-/** The water meter readings recorded for one land. */
-export async function fetchWaterRows(landId: string): Promise<WaterRow[]> {
-  const rows: WaterRow[] = [];
-
-  for (let page = 1; page <= MAX_PAGES; page += 1) {
-    const result = await industryPage<ApiWater, ApiWater>(
-      `/tb/lands/${landId}/waterSewage/read`,
-      { page },
-      (item) => item,
-    );
-    for (const item of result.items) {
-      rows.push({
-        previous: item.meter?.previousMeterNumber ?? 0,
-        current: item.meter?.currentMeterNumber ?? 0,
-        consumption: item.calculation?.waterUsage ?? 0,
-        excess: item.calculation?.excessWaterUsage ?? 0,
-        agent: item.workflow?.find((step) => step.data?.userName)?.data?.userName ?? EMPTY,
-        status: "registered",
-        alerts: 0,
-        date: dateOf(item.createdDate),
-        time: clockOf(item.createdDate),
-        isBroken: item.meter?.isBroken ?? false,
-        isReset: item.meter?.isReset ?? false,
-        isFirst: item.meter?.isFirst ?? false,
-        subscription: item.calculation?.ourSub ?? 0,
-        netSubscription: item.calculation?.netOurSub ?? 0,
-        waterCost: item.calculation?.waterUsageCost ?? 0,
-        excessCost: item.calculation?.excessWaterUsageCost ?? 0,
-        humanWaste: item.calculation?.humanWaste ?? 0,
-        industrialWaste: item.calculation?.industrialWaste ?? 0,
-        humanWasteCost: item.calculation?.humanWasteCost ?? 0,
-        industrialWasteCost: item.calculation?.industrialWasteCost ?? 0,
-        pollutionFines: item.calculation?.pollutionFines ?? 0,
-        sewageCost: item.calculation?.sewageFinalCost ?? 0,
-        state: item.state,
-        imageId: item.meterImage,
-        branchSize: item.landMeta?.branchSize,
-        branchDisplaySize: item.landMeta?.branchDisplaySize ?? item.branchDisplaySize,
-        personCount: item.landMeta?.personCount,
-      });
-    }
-    if (page >= result.totalPages) break;
-    if (result.items.length === 0) break;
-  }
-
-  return rows;
+/** One page of the water meter readings recorded for one land. */
+export async function fetchWaterRows(landId: string, page = 1): Promise<Paginated<WaterRow>> {
+  return industryPage<ApiWater, WaterRow>(
+    `/tb/lands/${landId}/waterSewage/read`,
+    { page },
+    (item) => ({
+      previous: item.meter?.previousMeterNumber ?? 0,
+      current: item.meter?.currentMeterNumber ?? 0,
+      consumption: item.calculation?.waterUsage ?? 0,
+      excess: item.calculation?.excessWaterUsage ?? 0,
+      agent: item.workflow?.find((step) => step.data?.userName)?.data?.userName ?? EMPTY,
+      status: waterStatusByState[item.state ?? 1] ?? "registered",
+      alerts: 0,
+      date: dateOf(item.createdDate),
+      time: clockOf(item.createdDate),
+      isBroken: item.meter?.isBroken ?? false,
+      isReset: item.meter?.isReset ?? false,
+      isFirst: item.meter?.isFirst ?? false,
+      subscription: item.calculation?.ourSub ?? 0,
+      netSubscription: item.calculation?.netOurSub ?? 0,
+      waterCost: item.calculation?.waterUsageCost ?? 0,
+      excessCost: item.calculation?.excessWaterUsageCost ?? 0,
+      humanWaste: item.calculation?.humanWaste ?? 0,
+      industrialWaste: item.calculation?.industrialWaste ?? 0,
+      humanWasteCost: item.calculation?.humanWasteCost ?? 0,
+      industrialWasteCost: item.calculation?.industrialWasteCost ?? 0,
+      pollutionFines: item.calculation?.pollutionFines ?? 0,
+      sewageCost: item.calculation?.sewageFinalCost ?? 0,
+      state: item.state,
+      imageId: item.meterImage,
+      branchSize: item.landMeta?.branchSize,
+      branchDisplaySize: item.landMeta?.branchDisplaySize ?? item.branchDisplaySize,
+      personCount: item.landMeta?.personCount,
+    }),
+  );
 }
 
 /** Creation date of every wallet transaction, keyed by id (some invoice payments have no date of their own). */
@@ -398,18 +362,14 @@ async function fetchTransactionDates(landId: string): Promise<Map<string, number
   return dates;
 }
 
-/** The invoices issued for one land. */
-export async function fetchInvoices(landId: string): Promise<InvoiceRow[]> {
-  const rows: InvoiceRow[] = [];
+/** One page of the invoices issued for one land. */
+export async function fetchInvoices(landId: string, page = 1): Promise<Paginated<InvoiceRow>> {
   const transactionDates = await fetchTransactionDates(landId);
 
-  for (let page = 1; page <= MAX_PAGES; page += 1) {
-    const result = await industryPage<ApiInvoice, ApiInvoice>(
-      `/tb/lands/${landId}/invoices/read`,
-      { page },
-      (item) => item,
-    );
-    for (const item of result.items) {
+  return industryPage<ApiInvoice, InvoiceRow>(
+    `/tb/lands/${landId}/invoices/read`,
+    { page },
+    (item) => {
       const amount =
         item.totalAmount ??
         (item.invoiceData?.waterUsageCost ?? 0) +
@@ -440,7 +400,7 @@ export async function fetchInvoices(landId: string): Promise<InvoiceRow[]> {
         : lastPayment
           ? lastPayment.date
           : "------";
-      rows.push({
+      return {
         subject: INVOICE_TYPES[item.invoiceType ?? 0] ?? item.shortId ?? "فاکتور",
         amount,
         paid,
@@ -452,13 +412,9 @@ export async function fetchInvoices(landId: string): Promise<InvoiceRow[]> {
         paymentList,
         invoiceId: item._id,
         landId,
-      });
-    }
-    if (page >= result.totalPages) break;
-    if (result.items.length === 0) break;
-  }
-
-  return rows;
+      };
+    },
+  );
 }
 
 /** The invoice document rendered by the town service. */

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSessionStore } from "@/features/auth/stores/session.store";
+import { useServerList } from "@/shared/hooks/useServerPagination";
 import type { LetterPriority, LetterStatus, LetterTabId, OfficeLetter } from "../data";
 import { fetchLetterInfo, fetchLetters } from "../api/letters.api";
 
@@ -14,7 +15,7 @@ export function useActiveRole() {
   };
 }
 
-/** The role's letters for the active tab and filters; any change reads them again. */
+/** The role's letters for the active tab and filters, read one page at a time. */
 export function useOfficeLetters(params: {
   tab: LetterTabId;
   search: string;
@@ -24,8 +25,8 @@ export function useOfficeLetters(params: {
 }) {
   const { roleId, role } = useActiveRole();
 
-  const query = useQuery({
-    queryKey: [
+  return useServerList(
+    [
       "industry",
       "letters",
       roleId,
@@ -35,15 +36,8 @@ export function useOfficeLetters(params: {
       params.priority,
       params.sort,
     ],
-    queryFn: () => fetchLetters({ ...params, role }),
-  });
-
-  return {
-    rows: query.data ?? [],
-    isLoading: query.isPending,
-    isError: query.isError,
-    error: query.error,
-  };
+    (page) => fetchLetters({ ...params, page, role }),
+  );
 }
 
 /** One letter for the details page, read from `letter/{id}/info`. */

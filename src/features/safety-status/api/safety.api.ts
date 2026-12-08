@@ -1,5 +1,6 @@
 import { formatJalali } from "@/lib/date";
 import { fromEpoch, industryHttp, industryPage } from "@/lib/industry-http";
+import type { Paginated } from "@/shared/types/api";
 import type { SafetyChecklistSection, SafetyFormValues, SafetyRow } from "../data";
 
 type ApiSafetyCompany = {
@@ -186,7 +187,6 @@ export function buildSafetyChecklist(
   return sections;
 }
 
-const MAX_PAGES = 20;
 const EMPTY = "——";
 
 const clockOf = (value: number | undefined) => {
@@ -196,36 +196,38 @@ const clockOf = (value: number | undefined) => {
 };
 
 /**
- * The companies with their safety score; a company that is not reviewed yet has no rate.
+ * One page of the companies with their safety score; a company that is not reviewed yet has no rate.
  * The search runs on the server (`searchKeyword` of `/tb/safety/readCompanies`).
  */
-export async function fetchSafetyRows(searchKeyword = ""): Promise<SafetyRow[]> {
-  const rows: ApiSafetyCompany[] = [];
+export async function fetchSafetyRows(
+  page = 1,
+  searchKeyword = "",
+): Promise<Paginated<SafetyRow>> {
+  const result = await industryPage<ApiSafetyCompany, Omit<SafetyRow, "id">>(
+    "/tb/safety/readCompanies",
+    { page, searchKeyword: searchKeyword.trim() || undefined },
+    (item) => ({
+      companyId: item._id,
+      landId: item.landId,
+      companyCode: item.landCodeId ?? EMPTY,
+      company: item.name ?? EMPTY,
+      // The list route does not send the reviewer; the details dialog would read it per land.
+      inspector: EMPTY,
+      inspectionDate: formatJalali(fromEpoch(item.reviewedDate)),
+      inspectionTime: clockOf(item.reviewedDate),
+      score: item.safetyRate ?? null,
+      note: "",
+      checklist: [],
+    }),
+  );
 
-  for (let page = 1; page <= MAX_PAGES; page += 1) {
-    const result = await industryPage<ApiSafetyCompany, ApiSafetyCompany>(
-      "/tb/safety/readCompanies",
-      { page, searchKeyword: searchKeyword.trim() || undefined },
-      (item) => item,
-    );
-    rows.push(...result.items);
-    if (page >= result.totalPages) break;
-  }
+  // The row id stays unique across the pages the pager and the mobile feed read.
+  const offset = (result.page - 1) * (result.pageSize || result.items.length);
 
-  return rows.map((item, index) => ({
-    id: index,
-    companyId: item._id,
-    landId: item.landId,
-    companyCode: item.landCodeId ?? EMPTY,
-    company: item.name ?? EMPTY,
-    // The list route does not send the reviewer; the details dialog would read it per land.
-    inspector: EMPTY,
-    inspectionDate: formatJalali(fromEpoch(item.reviewedDate)),
-    inspectionTime: clockOf(item.reviewedDate),
-    score: item.safetyRate ?? null,
-    note: "",
-    checklist: [],
-  }));
+  return {
+    ...result,
+    items: result.items.map((row, index) => ({ ...row, id: offset + index })),
+  };
 }
 
 /** The full safety record of one company/land, including the reviewer, note and checklist. */

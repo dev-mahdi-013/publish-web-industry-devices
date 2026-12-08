@@ -1,19 +1,14 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button, Modal, TextArea } from "@heroui/react";
+import type { ReactNode } from "react";
+import { Modal } from "@heroui/react";
 import { CloseIcon } from "@solar-icons/react/linear/close";
 import calendarIconUrl from "@/assets/images/icons/calendar.svg";
 import checkIconUrl from "@/assets/images/icons/check-2.svg";
 import clockIconUrl from "@/assets/images/icons/clock.svg";
 import disabledCheckIconUrl from "@/assets/images/icons/disabled-check.svg";
-import {
-  buildSafetyForm,
-  getSafetyLevel,
-  type SafetyChecklistSection,
-  type SafetyRow,
-} from "../data";
+import { getSafetyLevel, type SafetyChecklistSection, type SafetyRow } from "../data";
 import { buildSafetyChecklist } from "../api/safety.api";
 import { getErrorMessage } from "@/lib/http";
-import { useSafetyDetail, useSubmitSafetyState } from "../hooks/useSafetyStatus";
+import { useSafetyDetail } from "../hooks/useSafetyStatus";
 import { fromEpoch } from "@/lib/industry-http";
 import { formatJalali } from "@/lib/date";
 
@@ -46,19 +41,14 @@ function DateChip({ icon, value }: { icon: string; value: string }) {
   );
 }
 
-/** Always-editable «یادداشت مدیر». */
-function NoteField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+/** Read-only «یادداشت مدیر». */
+function NoteField({ value }: { value: string }) {
   return (
     <div className="flex flex-col gap-2 max-md:order-first" dir="rtl">
       <span className="text-xs font-medium text-(--dash-muted)">یادداشت مدیر</span>
-      <TextArea
-        aria-label="یادداشت مدیر"
-        className="min-h-[92px] resize-none rounded-[11px] bg-white px-[12px] py-2.5 text-right text-sm font-medium text-(--dash-ink) shadow-none!"
-        dir="rtl"
-        fullWidth
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      />
+      <div className="min-h-[92px] rounded-[11px] bg-white px-[12px] py-2.5 text-right text-sm font-medium whitespace-pre-wrap text-(--dash-ink)">
+        {value.trim() === "" ? "——" : value}
+      </div>
     </div>
   );
 }
@@ -97,50 +87,36 @@ function CrossMark() {
   );
 }
 
-function ChecklistSection({
-  section,
-  onToggle,
-}: {
-  section: SafetyChecklistSection;
-  onToggle: (itemIndex: number) => void;
-}) {
+function ChecklistSection({ section }: { section: SafetyChecklistSection }) {
   const isEnabled = section.isEnabled !== false;
 
   return (
     <div className="flex flex-col gap-1.5" dir="rtl">
       <SectionTitle>{section.title}</SectionTitle>
-      {section.items.map((item, index) => (
-        <button
+      {section.items.map((item) => (
+        <div
           key={item.question}
           aria-checked={isEnabled && item.isPassed}
           aria-disabled={!isEnabled}
-          className={`flex min-h-[35px] w-full items-start justify-start gap-2.5 rounded-[22px] pt-2 pb-1.5 ps-3 pe-8 text-right outline-none focus:outline-none focus-visible:outline-none ${
+          aria-readonly="true"
+          className={`flex min-h-[35px] w-full items-start justify-start gap-2.5 rounded-[22px] pt-2 pb-1.5 ps-3 pe-8 text-right outline-none ${
             isEnabled
               ? item.isPassed
-                ? "cursor-pointer bg-(--dash-success-checklist)"
-                : "cursor-pointer bg-(--dash-danger-checklist)"
-              : "cursor-default bg-[#E9E9E9]"
+                ? "bg-(--dash-success-checklist)"
+                : "bg-(--dash-danger-checklist)"
+              : "bg-[#E9E9E9]"
           }`}
           dir="rtl"
-          disabled={!isEnabled}
           role="checkbox"
-          type="button"
-          onClick={() => {
-            if (isEnabled) onToggle(index);
-          }}
         >
           <span
             className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[6px] border text-white ${
               isEnabled
                 ? item.isPassed
-                  ? "cursor-pointer border-(--dash-checklist-pass) bg-(--dash-checklist-pass)"
-                  : "cursor-pointer border-(--dash-checklist-fail) bg-(--dash-checklist-fail)"
+                  ? "border-(--dash-checklist-pass) bg-(--dash-checklist-pass)"
+                  : "border-(--dash-checklist-fail) bg-(--dash-checklist-fail)"
                 : "border-[#AEAEB2] bg-[#AEAEB2]"
             }`}
-            onClick={(event) => {
-              event.stopPropagation();
-              if (isEnabled) onToggle(index);
-            }}
           >
             {isEnabled ? (
               item.isPassed ? (
@@ -157,13 +133,13 @@ function ChecklistSection({
           >
             {item.question}
           </span>
-        </button>
+        </div>
       ))}
     </div>
   );
 }
 
-/** «جزئیات وضعیت ایمنی»: the inspection record of one company. */
+/** «جزئیات وضعیت ایمنی»: the inspection record of one company (read-only). */
 export function SafetyStatusDetailDialog({
   row,
   onOpenChange,
@@ -176,27 +152,6 @@ export function SafetyStatusDetailDialog({
     row?.landId,
     row !== null,
   );
-  const submitSafety = useSubmitSafetyState();
-  const [noteOverride, setNoteOverride] = useState<string | null>(null);
-  const [noteDraft, setNoteDraft] = useState("");
-  const [checklistOverride, setChecklistOverride] = useState<
-    SafetyChecklistSection[] | null
-  >(null);
-
-  const lastRowId = useRef<number | null>(null);
-
-  // A different company starts from its own note and checks; reopening the same one keeps the edits.
-  useEffect(() => {
-    if (row === null || lastRowId.current === row.id) return;
-    lastRowId.current = row.id;
-    setNoteOverride(null);
-    setChecklistOverride(null);
-  }, [row]);
-
-  // The detail may arrive after the dialog opens, so keep the textarea in sync until it is edited.
-  useEffect(() => {
-    setNoteDraft(noteOverride ?? detail?.description ?? row?.note ?? "");
-  }, [row?.id, noteOverride, detail?.description, row?.note]);
 
   const effectiveRow: SafetyRow | null = row
     ? {
@@ -221,41 +176,7 @@ export function SafetyStatusDetailDialog({
       }
     : null;
 
-  const checklist = checklistOverride ?? effectiveRow?.checklist ?? [];
-
-  const submit = () => {
-    if (!row?.companyId || !row?.landId) return;
-    submitSafety.mutate(
-      {
-        companyId: row.companyId,
-        landId: row.landId,
-        description: noteDraft.trim(),
-        dangerRank: detail?.dangerRank ?? 1,
-        safetyForm: buildSafetyForm(checklist),
-      },
-      {
-        onSuccess: () => {
-          setNoteOverride(noteDraft.trim());
-          onOpenChange(false);
-        },
-      },
-    );
-  };
-
-  const toggleChecklistItem = (sectionIndex: number, itemIndex: number) => {
-    setChecklistOverride(
-      checklist.map((section, index) =>
-        index === sectionIndex
-          ? {
-              ...section,
-              items: section.items.map((item, itemIdx) =>
-                itemIdx === itemIndex ? { ...item, isPassed: !item.isPassed } : item,
-              ),
-            }
-          : section,
-      ),
-    );
-  };
+  const checklist = effectiveRow?.checklist ?? [];
 
   return (
     <Modal.Backdrop
@@ -321,7 +242,7 @@ export function SafetyStatusDetailDialog({
                     {/* LTR grid so the safety status sits on the left and the note on the right, as in the design. */}
                     <div className="grid grid-cols-1 gap-5 md:grid-cols-2 md:gap-x-8" dir="ltr">
                       <ScoreBlock score={effectiveRow.score} />
-                      <NoteField value={noteDraft} onChange={setNoteDraft} />
+                      <NoteField value={effectiveRow.note} />
                     </div>
                   </div>
 
@@ -338,16 +259,9 @@ export function SafetyStatusDetailDialog({
                         dir="rtl"
                       >
                         {checklist
-                          .map((section, sectionIndex) => ({ section, sectionIndex }))
-                          .filter(({ section }) => section.side === side)
-                          .map(({ section, sectionIndex }) => (
-                            <ChecklistSection
-                              key={section.title}
-                              section={section}
-                              onToggle={(itemIndex) =>
-                                toggleChecklistItem(sectionIndex, itemIndex)
-                              }
-                            />
+                          .filter((section) => section.side === side)
+                          .map((section) => (
+                            <ChecklistSection key={section.title} section={section} />
                           ))}
                       </div>
                     ))}
@@ -356,22 +270,6 @@ export function SafetyStatusDetailDialog({
               </>
             ) : null}
           </Modal.Body>
-
-          <Modal.Footer className="mt-8 justify-end px-4 pb-1 md:px-12">
-            <Button
-              className="h-9 rounded-full px-6 text-sm"
-              isDisabled={
-                submitSafety.isPending ||
-                !row?.companyId ||
-                !row?.landId ||
-                !detail?.safetyForm
-              }
-              type="button"
-              onPress={submit}
-            >
-              {submitSafety.isPending ? "در حال ثبت..." : "ثبت"}
-            </Button>
-          </Modal.Footer>
         </Modal.Dialog>
       </Modal.Container>
     </Modal.Backdrop>

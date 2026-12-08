@@ -1,5 +1,6 @@
 import { formatJalali } from "@/lib/date";
 import { fromEpoch, industryHttp, industryPage } from "@/lib/industry-http";
+import type { Paginated } from "@/shared/types/api";
 import type { IndustrialUnit, IndustrialUnitRow } from "../data";
 
 /** `name` is an object in the companies list and plain text in the old rows. */
@@ -138,24 +139,19 @@ function toRow(company: ApiCompany, townNames: Map<string, string>): IndustrialU
 }
 
 /**
- * Every company of the town with its lands, read page by page.
+ * One page of the companies of the town with their lands.
  * The search runs on the server (`searchKeyword` of `/tb/companies/read`).
  */
-export async function fetchIndustrialUnits(searchKeyword = ""): Promise<IndustrialUnitRow[]> {
-  const rows: IndustrialUnitRow[] = [];
+export async function fetchIndustrialUnits(
+  page = 1,
+  searchKeyword = "",
+): Promise<Paginated<IndustrialUnitRow>> {
   const townNames = await fetchTownNames();
 
-  // `meta.total_pages` in the docs is authoritative; keep reading until the last page.
-  for (let page = 1; ; page += 1) {
-    const result = await industryPage<ApiCompany, IndustrialUnitRow>(
-      "/tb/companies/read",
-      { page, searchKeyword: searchKeyword.trim() || undefined },
-      (company) => toRow(company, townNames),
-    );
-    rows.push(...result.items);
-    if (page >= result.totalPages) break;
-  }
-
-  return rows;
+  return industryPage<ApiCompany, IndustrialUnitRow>(
+    "/tb/companies/read",
+    { page, searchKeyword: searchKeyword.trim() || undefined },
+    (company) => toRow(company, townNames),
+  );
 }
 

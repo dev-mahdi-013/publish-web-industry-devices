@@ -11,11 +11,23 @@ import { toast } from "@heroui/react";
 import { cn } from "@/lib/cn";
 import { DateTimeBadges, splitDateTime } from "@/shared/components/DateTimeBadges";
 import {
+  acceptLetterFlow,
+  fetchLetterFileUrl,
+  fetchLetterPrint,
   operationTargetOf,
   runLetterOperation,
   type LetterOperation,
 } from "../api/letters.api";
 import { useActiveRole } from "../hooks/useOfficeLetters";
+import { appRoleOf } from "@/shared/profile/roles";
+import {
+  getAllowedActions,
+  type LetterActionId,
+  type LetterRole,
+  type LetterStatusKey,
+  SECRETARIAT_DEPARTMENT_ID,
+  toPartyType,
+} from "../utils/letterPermissions";
 import type { LetterTimelineItem, LetterTimelineTone, OfficeLetter } from "../data";
 import { FileChip, toFileExt, type FileItem } from "./FileChip";
 import { ClassificationChip, LetterStatusChip, PriorityChip } from "./LetterChip";
@@ -89,15 +101,18 @@ const SwapIcon: IconType = ({ className }) => (
 
 /* -------------------------------- Constants -------------------------------- */
 
-const ACTIONS: { id: string; label: string; className: string; Icon: IconType }[] = [
-  { id: "refer", label: "ارجاع به", className: "bg-[#0A84FF]", Icon: PaperPlaneIcon },
-  { id: "archive", label: "آرشیو", className: "bg-[#2FA45E]", Icon: ArchiveIcon },
+const ACTIONS: { id: LetterActionId; label: string; className: string; Icon: IconType }[] = [
+  // The names come from the automation doc: linkLetterToTarget، ابطال، درخواست ابطال، بایگانی،
+  // بازگردانی، ارجاع و پذیرش.
+  { id: "link", label: "اتصال به واحد صنعتی", className: "bg-[#0A84FF]", Icon: PaperPlaneIcon },
+  { id: "cancel", label: "ابطال", className: "bg-[#FA5252]", Icon: CloseBoxIcon },
+  { id: "request-cancel", label: "درخواست ابطال", className: "bg-[#FA5252]", Icon: DocumentCancelIcon },
+  { id: "archive", label: "بایگانی", className: "bg-[#2FA45E]", Icon: ArchiveIcon },
   { id: "restore", label: "بازگردانی", className: "bg-[#FF8A34]", Icon: UndoBoxIcon },
-  { id: "cancel", label: "لغو", className: "bg-[#FA5252]", Icon: CloseBoxIcon },
-  { id: "request-cancel", label: "درخواست لغو", className: "bg-[#FA5252]", Icon: DocumentCancelIcon },
+  { id: "refer", label: "ارجاع به", className: "bg-[#0A84FF]", Icon: PaperPlaneIcon },
+  { id: "accept", label: "پذیرش نامه", className: "bg-[#2FA45E]", Icon: ChatCheckIcon },
 ];
 
-// بوردر از INNER_BOX حذف شد
 const INNER_BOX =
   "rounded-xl bg-white shadow-[0_0_1px_0_rgba(0,0,0,0.06),0_1px_2px_0_rgba(0,0,0,0.06),0_2px_4px_0_rgba(0,0,0,0.04)]";
 
@@ -210,7 +225,7 @@ function Party({ title, name, dot = false }: { title: string; name?: string; dot
   );
 }
 
-function ReferralCard({ header, note, files, priority, date = "1405/08/17", time = "13:51" }: { header: ReactNode; note?: string; files: FileItem[]; priority?: ReactNode; date?: string; time?: string }) {
+function ReferralCard({ header, note, files, priority, date = "1405/08/17", time = "13:51", onDownloadFile }: { header: ReactNode; note?: string; files: FileItem[]; priority?: ReactNode; date?: string; time?: string; onDownloadFile?: (file: FileItem) => void }) {
   return (
     <div className="flex flex-col gap-4 rounded-[20px] border border-black/[0.04] bg-white p-3.5 md:p-4">
       <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-2">
@@ -228,7 +243,7 @@ function ReferralCard({ header, note, files, priority, date = "1405/08/17", time
           <AttachmentsTitle variant="card" />
           <div className="flex flex-wrap gap-2" dir="ltr">
             {files.length > 0 ? (
-              files.map((file) => <FileChip key={file.name} file={file} />)
+              files.map((file) => <FileChip key={`${file.name}-${file.size}`} file={file} onDownload={onDownloadFile ? () => onDownloadFile(file) : undefined} />)
             ) : (
               <span className="text-xs text-[#8A8A8A] ms-4">---</span>
             )}
@@ -249,13 +264,14 @@ const TIMELINE_STYLE: Record<LetterTimelineTone, { color: string; icon: IconType
   accent: { color: "bg-[#F2B173]", icon: SwapIcon },
 };
 
-const toFileItem = (file: { name: string; size: string }): FileItem => ({
+const toFileItem = (file: { name: string; size: string; fileId?: string }, flowId?: string): FileItem => ({
   name: file.name,
   size: file.size,
   ext: toFileExt(file.name),
+  fileId: file.fileId,
+  flowId,
 });
 
-// دیکشنری برای تبدیل کدهای نوع (Type) به متن فارسی
 const TYPE_LABELS: Record<string, string> = {
   town: "شهرک",
   townSelf: "شهرک",
@@ -264,7 +280,7 @@ const TYPE_LABELS: Record<string, string> = {
   user: "کاربر",
 };
 
-function LetterTimeline({ letter }: { letter: LetterData }) {
+function LetterTimeline({ letter, onDownloadFile }: { letter: LetterData; onDownloadFile?: (file: FileItem) => void }) {
   const steps: LetterTimelineItem[] = letter.timeline;
 
   if (steps.length === 0) {
@@ -290,7 +306,8 @@ function LetterTimeline({ letter }: { letter: LetterData }) {
             ) : (
               <ReferralCard
                 date={step.date}
-                files={(step.attachments ?? []).map(toFileItem)}
+                files={(step.attachments ?? []).map((file) => toFileItem(file, step.apiFlowId))}
+                onDownloadFile={onDownloadFile}
                 header={
                   <>
                     <Party dot title={fromTypeLabel ? `از ${fromTypeLabel}` : "از ---"} name={step.fromName} />
@@ -345,33 +362,13 @@ function LetterBodyViewer({ pages }: { pages: string[] }) {
   );
 }
 
-/* ----------------------------- Send to company ----------------------------- */
-
-function SendToCompanyButton({ company, onClick }: { company: string; onClick?: () => void }) {
-  return (
-    <div className="mt-5 mb-12 flex w-full justify-end">
-      <button className="flex h-[40px] w-fit max-w-full cursor-pointer items-center gap-2 rounded-full bg-[#0A84FF] ps-1 pe-4 text-white transition-opacity hover:opacity-90 active:opacity-80 sm:gap-3" type="button" onClick={onClick}>
-        <span className="mr-1 flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-full bg-white text-[#0A84FF]">
-          <PaperPlaneIcon className="size-4" />
-        </span>
-        <span className="text-xs font-semibold whitespace-nowrap">ارسال به شرکت پیوست شده</span>
-        <span aria-hidden className="hidden h-3 w-px shrink-0 bg-white/50 sm:block" />
-        <span className="flex items-center gap-1.5 whitespace-nowrap">
-          <span className="hidden text-xs font-normal text-white/70 sm:inline">نام شرکت</span>
-          <span className="truncate text-xs font-bold" dir="ltr">{company}</span>
-        </span>
-      </button>
-    </div>
-  );
-}
-
 /* --------------------------------- Operations --------------------------------- */
 
-function ActionButtons({ onRun }: { onRun: (action: string) => void }) {
+function ActionButtons({ actions, disabled, onRun }: { actions: LetterActionId[]; disabled?: boolean; onRun: (action: string) => void }) {
   return (
     <div className="mt-3 flex flex-wrap items-center justify-start gap-2 px-1" dir="ltr">
-      {ACTIONS.map(({ id, label, className, Icon }) => (
-        <button key={id} className={cn("inline-flex h-[30px] cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-white shadow-sm transition-all hover:opacity-90 active:scale-95", className)} type="button" onClick={() => onRun(id)}>
+      {ACTIONS.filter(({ id }) => actions.includes(id)).map(({ id, label, className, Icon }) => (
+        <button key={id} disabled={disabled} className={cn("inline-flex h-[30px] cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-white shadow-sm transition-all hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50", className)} type="button" onClick={() => onRun(id)}>
           <span className="whitespace-nowrap">{label}</span>
           <Icon className="size-3.5 shrink-0" />
         </button>
@@ -381,6 +378,7 @@ function ActionButtons({ onRun }: { onRun: (action: string) => void }) {
 }
 
 const OPERATION_BY_ACTION: Record<string, LetterOperation> = {
+  link: "linkLetterToTarget",
   refer: "referral",
   archive: "archive",
   restore: "revive",
@@ -396,34 +394,92 @@ function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: 
   const [note, setNote] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [pending, setPending] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
   const { role } = useActiveRole();
   const queryClient = useQueryClient();
+
+  const appRole = appRoleOf(role);
+  const permissionRole: LetterRole | null =
+    appRole === "town-boss" ? "townManager" :
+    appRole === "town-secretariat" ? "townSecretariat" :
+    appRole === "province-secretariat" ? "provinceSecretariat" :
+    appRole === "province-boss" ? "provinceManager" :
+    appRole === "ceo" || appRole === "secretary" ? "company" :
+    ["safety-agent", "technical-manager", "companies-registerer", "financial-agent", "guard", "town-deputy", "technical-agent", "guard-agent"].includes(appRole)
+      ? "townDepartment" : null;
+
+  const DEPARTMENT_ID_BY_ROLE: Partial<Record<typeof appRole, number>> = {
+    "safety-agent": 0x16,
+    "technical-manager": 0x17,
+    "companies-registerer": 0x18,
+    "financial-agent": 0x19,
+    guard: 0x20,
+    "guard-agent": 0x20,
+    "town-deputy": 0x23,
+    "technical-agent": 0x24,
+    "town-secretariat": 0x25,
+  };
+  const roleTypeId = role?.roleTypeId;
+  const parsedDepartmentId = typeof roleTypeId === "string"
+    ? (/^0x/i.test(roleTypeId) ? Number.parseInt(roleTypeId.slice(2), 16) : Number(roleTypeId))
+    : Number.NaN;
+  const departmentId = Number.isFinite(parsedDepartmentId)
+    ? parsedDepartmentId
+    : DEPARTMENT_ID_BY_ROLE[appRole] ?? null;
+
+  const statusKey: LetterStatusKey | null =
+    letter.status === "underReview" ? "inReview" :
+    letter.status === "draft" ? null : letter.status;
+
+  const allowedActions = getAllowedActions({
+    role: permissionRole,
+    status: statusKey,
+    fromType: toPartyType(letter.fromParty),
+    toType: toPartyType(letter.toParty),
+    letterFlow: letter.letterFlow,
+    departmentId,
+    secretariatDepartmentId: SECRETARIAT_DEPARTMENT_ID,
+    hasLinkedCompany: letter.hasLinkedCompany,
+  });
 
   const reset = () => {
     setNote("");
     setFiles([]);
     setPending(null);
+    setIsSubmitting(false);
     setError("");
   };
 
   const run = async (action: string, recipient?: string) => {
     const operation = OPERATION_BY_ACTION[action];
-    if (!letter.apiId || !operation) return;
+    if (!letter.apiId || (!operation && action !== "accept")) return;
 
     setError("");
+    setIsSubmitting(true);
     try {
-      await runLetterOperation(
-        letter.apiId,
-        operation,
-        {
-          comment: note,
-          files,
-          priority: letter.priority,
-          to: recipient ? operationTargetOf(recipient) : undefined,
-        },
-        role,
-      );
+      if (action === "accept") {
+        const activeFlow = letter.letterFlow?.find((step) =>
+          step.endDate === 0 &&
+          step.to?.type === "townDepartment" &&
+          Number(step.to?.data?.department) === departmentId,
+        );
+        const flowId = activeFlow?._id ?? activeFlow?.id;
+        if (!flowId) throw new Error("شناسه مرحله فعال نامه در پاسخ API وجود ندارد");
+        await acceptLetterFlow(letter.apiId, flowId, role);
+      } else {
+        await runLetterOperation(
+          letter.apiId,
+          operation!,
+          {
+            comment: note,
+            files,
+            priority: letter.priority,
+            to: recipient ? operationTargetOf(recipient) : undefined,
+          },
+          role,
+        );
+      }
       await queryClient.invalidateQueries({ queryKey: ["industry", "letter"] });
       await queryClient.invalidateQueries({ queryKey: ["industry", "letters"] });
       toast.success("عملیات با موفقیت انجام شد");
@@ -431,6 +487,8 @@ function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: 
     } catch (operationError) {
       const message = getErrorMessage(operationError, "انجام عملیات ممکن نشد");
       setError(message);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -469,12 +527,14 @@ function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: 
           <LetterFileDropzone files={files} onChange={setFiles} />
         </div>
       </div>
-      <ActionButtons onRun={handleAction} />
+      <ActionButtons actions={allowedActions} disabled={isSubmitting} onRun={handleAction} />
+      {error && !pending && <p role="alert" className="px-1 text-xs text-[#D92D20]">{error}</p>}
       {pending && (
         <SendToDialog
           isOpen
           hideSave
           error={error}
+          isSending={isSubmitting}
           sendLabel={pending === "refer" ? "ارجاع نامه" : "بازگردانی نامه"}
           onBack={() => setPending(null)}
           onOpenChange={(open) => !open && setPending(null)}
@@ -496,21 +556,60 @@ function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: 
 
 export function LetterDetailContent({
   letter,
-  onDownload,
-  onSendToCompany,
   onAction,
 }: {
   letter: LetterData;
-  onDownload?: (letter: LetterData) => void;
-  onSendToCompany?: (letter: LetterData) => void;
   onAction?: (letter: LetterData, payload: OperationPayload) => void;
 }) {
+  const { role } = useActiveRole();
   const pages = letter.pages?.length
     ? letter.pages
     : letter.apiId
       ? [letter.body ?? ""]
       : [letter.body ?? ""];
-  const attachments: FileItem[] = letter.attachments.map(toFileItem);
+  const attachments: FileItem[] = letter.attachments.map((file) => toFileItem(file));
+
+  const downloadFile = async (file: FileItem) => {
+    if (!letter.apiId || !file.fileId) {
+      toast.danger("شناسه فایل یافت نشد");
+      return;
+    }
+    try {
+      const url = await fetchLetterFileUrl(letter.apiId, file.fileId, role, file.flowId);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = file.name;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch (error) {
+      toast.danger(getErrorMessage(error, "دانلود فایل با خطا مواجه شد"));
+    }
+  };
+
+  const downloadLetter = async () => {
+    if (!letter.apiId) {
+      toast.danger("شناسه نامه یافت نشد");
+      return;
+    }
+    try {
+      const blob = await fetchLetterPrint(letter.apiId, role);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "نامه" + ".pdf";
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      toast.danger(getErrorMessage(error, "دانلود فایل با خطا مواجه شد"));
+    }
+  };
 
   return (
     <>
@@ -552,7 +651,7 @@ export function LetterDetailContent({
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
             <SectionTitle>محتوای نامه</SectionTitle>
-            <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-full bg-[#1D7BF2] px-3 text-[11px] text-white transition-opacity hover:opacity-90" type="button" onClick={() => onDownload?.(letter)}>
+            <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-full bg-[#1D7BF2] px-3 text-[11px] text-white transition-opacity hover:opacity-90" type="button" onClick={() => void downloadLetter()}>
               <DownloadIcon className="size-3" /> دانلود فایل
             </button>
           </div>
@@ -563,7 +662,7 @@ export function LetterDetailContent({
           <AttachmentsTitle variant="summary" />
           <div className="flex flex-wrap gap-2" dir="ltr">
             {attachments.length > 0 ? (
-              attachments.map((file) => <FileChip key={`${file.name}-${file.size}`} file={file} variant="summary" />)
+              attachments.map((file) => <FileChip key={`${file.name}-${file.size}`} file={file} variant="summary" onDownload={() => void downloadFile(file)} />)
             ) : (
               <span className="text-xs text-[#8A8A8A] ms-4">---</span>
             )}
@@ -572,15 +671,10 @@ export function LetterDetailContent({
       </div>
 
       {letter.apiId ? (
-        <LetterTimeline letter={letter} />
+        <LetterTimeline letter={letter} onDownloadFile={downloadFile} />
       ) : (
         <p className="mt-5 px-1 text-xs text-[#8A8A8A]">سابقه‌ای برای این نامه ثبت نشده است.</p>
       )}
-
-      <SendToCompanyButton
-        company={letter.company || "شرکت پیوست شده"}
-        onClick={() => onSendToCompany?.(letter)}
-      />
 
       <OperationsPanel letter={letter} onAction={(payload) => onAction?.(letter, payload)} />
     </>

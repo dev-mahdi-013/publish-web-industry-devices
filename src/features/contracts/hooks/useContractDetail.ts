@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSessionStore } from "@/features/auth/stores/session.store";
+import { type PageControl, usePagedTab, useServerList } from "@/shared/hooks/useServerPagination";
 import {
   companyRowsOf,
   fetchInvoices,
@@ -108,74 +109,54 @@ export function useLedger(landId: string | null, enabled = true) {
   };
 }
 
-/** The wastewater alerts of one land. */
-export function useWastewaterAlerts(landId: string | null, enabled = true) {
+/** The wastewater alerts of one land, read one page at a time. */
+export function useWastewaterAlerts(landId: string | null, enabled = true, control?: PageControl) {
   const roleId = useSessionStore((state) => state.activeRoleId);
 
-  const query = useQuery({
-    queryKey: ["industry", "wastewater-alerts", landId, roleId],
-    queryFn: () => fetchWastewaterAlertRows(landId as string),
-    enabled: Boolean(landId) && enabled,
-  });
+  const list = useServerList(
+    ["industry", "wastewater-alerts", landId, roleId],
+    (page) => fetchWastewaterAlertRows(landId as string, page),
+    Boolean(landId) && enabled,
+  );
 
-  return {
-    rows: query.data ?? [],
-    isLoading: query.isPending,
-    isError: query.isError,
-    error: query.error,
-  };
+  return usePagedTab(list, control);
 }
 
-/** The invoices issued for one land. */
-export function useInvoices(landId: string | null, enabled = true) {
+/** The invoices issued for one land, read one page at a time. */
+export function useInvoices(landId: string | null, enabled = true, control?: PageControl) {
   const roleId = useSessionStore((state) => state.activeRoleId);
 
-  const query = useQuery({
-    queryKey: ["industry", "invoices", landId, roleId],
-    queryFn: () => fetchInvoices(landId as string),
-    enabled: Boolean(landId) && enabled,
-  });
+  const list = useServerList(
+    ["industry", "invoices", landId, roleId],
+    (page) => fetchInvoices(landId as string, page),
+    Boolean(landId) && enabled,
+  );
 
-  return {
-    rows: query.data ?? [],
-    isLoading: query.isPending,
-    isError: query.isError,
-    error: query.error,
-  };
+  return usePagedTab(list, control);
 }
 
-/** The water meter readings of one land. */
-export function useWater(landId: string | null, enabled = true) {
+/** The water meter readings of one land, read one page at a time. */
+export function useWater(landId: string | null, enabled = true, control?: PageControl) {
   const roleId = useSessionStore((state) => state.activeRoleId);
 
-  const query = useQuery({
-    queryKey: ["industry", "water", landId, roleId],
-    queryFn: () => fetchWaterRows(landId as string),
-    enabled: Boolean(landId) && enabled,
-  });
+  const list = useServerList(
+    ["industry", "water", landId, roleId],
+    (page) => fetchWaterRows(landId as string, page),
+    Boolean(landId) && enabled,
+  );
 
-  return {
-    rows: query.data ?? [],
-    isLoading: query.isPending,
-    isError: query.isError,
-    error: query.error,
-  };
+  return usePagedTab(list, control);
 }
 
-/** The waste services of one land. */
-export function useWaste(landId: string | null, enabled = true) {
+/** The waste services of one land, read one page at a time. */
+export function useWaste(landId: string | null, enabled = true, control?: PageControl) {
   const roleId = useSessionStore((state) => state.activeRoleId);
 
-  const query = useQuery({
-    queryKey: ["industry", "waste", landId, roleId],
-    queryFn: () => fetchWasteRows(landId as string),
-    enabled: Boolean(landId) && enabled,
-  });
+  const list = useServerList(
+    ["industry", "waste", landId, roleId],
+    (page) => fetchWasteRows(landId as string, page),
+    Boolean(landId) && enabled,
+  );
 
-  return {
-    rows: query.data ?? [],
-    isLoading: query.isPending,
-    isError: query.isError,
-    error: query.error,
-  };
+  return usePagedTab(list, control);
 }

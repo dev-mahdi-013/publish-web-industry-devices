@@ -41,6 +41,9 @@ const inputClassName = "h-9 rounded-[14px] bg-(--field-muted) text-sm font-norma
 
 /** Turns one picker key into a send target; a typed name is looked up as a company. */
 async function targetOf(key: string, role: ReturnType<typeof useActiveRole>["role"]): Promise<LetterTarget> {
+  // The province company above the town, and the town itself for a company role.
+  if (key === "province") return { to: "Province" };
+  if (key === "town") return { to: "Town" };
   if (key.startsWith("dept:")) {
     return { to: "Department", data: { department: Number(key.slice("dept:".length)) } };
   }

@@ -354,6 +354,22 @@ export const invoiceRows: InvoiceRow[] = [
   },
 ];
 
+export type WaterStatus = "registered" | "approved" | "notApplied";
+
+/** «وضعیت» of a meter reading, taken from the reading's state (1 ثبت شده, 2 تایید شده, 3 اعمال شده). */
+export const waterStatusByState: Record<number, WaterStatus> = {
+  1: "registered",
+  2: "approved",
+  3: "notApplied",
+};
+
+/** «وضعیت» labels of the water readings, shared by the readings table and its dialog. */
+export const waterStatusStyles: Record<WaterStatus, { label: string; tone: StatusTone }> = {
+  registered: { label: "ثبت شده", tone: "accent" },
+  approved: { label: "تایید شده", tone: "success" },
+  notApplied: { label: "اعمال شده", tone: "neutral" },
+};
+
 export type WaterRow = {
   owner?: string;
   ownerNationalId?: string;
@@ -363,7 +379,7 @@ export type WaterRow = {
   consumption: number;
   excess: number;
   agent: string;
-  status: "registered";
+  status: WaterStatus;
   alerts: number;
   date: string;
   time: string;

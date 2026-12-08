@@ -1,10 +1,14 @@
 import { formatJalali } from "@/lib/date";
-import { fromEpoch, industryHttp, industryPage } from "@/lib/industry-http";
+import { fromEpoch, industryBlob, industryHttp, industryPage } from "@/lib/industry-http";
 import { appRoleOf, type AppRole } from "@/shared/profile/roles";
+import type { Paginated } from "@/shared/types/api";
+import { findProvince } from "@/shared/data/provinces";
+import { toPartyType } from "../utils/letterPermissions";
 import type { UserRole } from "@/shared/profile/types";
 import type {
   LetterAttachment,
   LetterPriority,
+  LetterSortId,
   LetterTimelineItem,
   LetterStatus,
   LetterTabId,
@@ -77,9 +81,11 @@ const PRIORITY_CODE: Record<LetterPriority, number> = {
   critical: 0x14,
 };
 
-const SORT_BY: Record<string, number> = {
-  newest: 1,
-  oldest: 3,
+/** Automation read letter sortBy orders: CreatedDateDesc, UpdatedDateDesc, UpdatedDateASC. */
+const SORT_BY: Record<LetterSortId, number> = {
+  newest: 0x01,
+  lastUpdated: 0x02,
+  oldest: 0x03,
 };
 
 type ApiParty =
@@ -90,6 +96,7 @@ type ApiParty =
       fullName?: string;
       companyName?: string;
       townName?: string;
+      type?: string;
       data?: ApiParty;
     }
   | null;
@@ -112,12 +119,18 @@ type ApiVersion = {
 /** One step of `letterFlow`: a state change (`flowType` 0x10) or a referral (0x11). */
 type ApiFlowParty = {
   type?: string;
-  data?: { userName?: string; userRoleId?: string; department?: number; townName?: string };
+  data?: {
+    userName?: string;
+    userRoleId?: string | null;
+    department?: number | string | null;
+    townName?: string;
+  };
 };
 
 type ApiFlow = {
   _id?: string;
   flowType?: number;
+  endDate?: number | null;
   from?: ApiFlowParty;
   to?: ApiFlowParty;
   toState?: number;
@@ -160,6 +173,10 @@ type ApiLetter = {
   files?: ApiFile[];
   attachments?: ApiFile[];
   letter?: ApiLetter;
+  endDate?: number | null;
+  linkedCompany?: unknown;
+  linkedCompanies?: unknown[];
+  company?: unknown;
 };
 
 const textOf = (...values: unknown[]) => {
@@ -178,11 +195,68 @@ const numberish = (value: unknown) => {
   return Number.isFinite(parsed) ? parsed : undefined;
 };
 
-/** The letters list names the town/company inside `from.data.townName` and `to.data.townName`. */
+/** Fetches the printed letter document (PDF) by its letter id. */
+export async function fetchLetterPrint(letterId: string, role?: UserRole): Promise<Blob> {
+  const prefix = automationPrefix(role);
+  return industryBlob(`/${prefix}/automation/letter/${encodeURIComponent(letterId)}/print`);
+}
+
+/** The payload of a LetterFromTo party, whichever shape the response uses. */
+function partyDataOf(value: ApiParty | undefined): Record<string, unknown> {
+  if (!value || typeof value === "string") return {};
+  return value.data && typeof value.data === "object" && !Array.isArray(value.data)
+    ? (value.data as Record<string, unknown>)
+    : (value as Record<string, unknown>);
+}
+
+/** The doc prints a Town party as «شهرک صنعتی {townName}». */
+function townPartyLabel(townName: string) {
+  if (!townName) return "شهرک صنعتی";
+  return townName.startsWith("شهرک صنعتی") ? townName : `شهرک صنعتی ${townName}`;
+}
+
+/** The town name of a party, used for the «داخلی» wording of a townSelf party. */
 function townNameOf(value: ApiParty | undefined): string {
   if (!value || typeof value === "string") return "";
-  const data = value.data;
-  return data && typeof data === "object" ? textOf(data.townName) : "";
+  return textOf(partyDataOf(value).townName);
+}
+
+/** Converts the tagged LetterFromTo enum into the wording used by the letter UI. */
+function partyLabelOf(value: ApiParty | undefined): string {
+  if (!value) return "";
+  if (typeof value === "string") return value;
+
+  const data = partyDataOf(value);
+  const type = textOf(value.type).replace(/[_-]/g, "").toLowerCase();
+  const townName = textOf(data.townName);
+  const companyName = textOf(data.companyName);
+  // Province data in LetterFromTo is identified by its numeric province id.
+  // Resolve that id against the project's canonical province list instead of
+  // rendering the numeric code as if it were the province name.
+  const provinceValue = data.provinceName ?? data.province ?? data.id;
+  const province = findProvince(
+    typeof provinceValue === "string" || typeof provinceValue === "number"
+      ? provinceValue
+      : undefined,
+  );
+  const provinceName = province?.name ?? (
+    typeof provinceValue === "string" && !/^\d+$/.test(provinceValue.trim())
+      ? provinceValue.trim()
+      : ""
+  );
+
+  if (type === "town") return townPartyLabel(townName);
+  // The doc shows an internal letter as «داخلی» + the town name, so it is not
+  // confused with a letter addressed to the town itself.
+  if (type === "townself") return `داخلی ${townPartyLabel(townName)}`;
+  if (type === "company") return companyName ? `واحد صنعتی ${companyName}` : "واحد صنعتی";
+  if (type === "province") {
+    return provinceName
+      ? `شرکت شهرک‌های صنعتی استان ${provinceName}`
+      : "شرکت شهرک‌های صنعتی استان";
+  }
+
+  return textOf(data.townName, data.companyName);
 }
 
 const stripHtml = (value: string) =>
@@ -213,7 +287,7 @@ function fileList(files: ApiFile[]): LetterAttachment[] {
   return files.flatMap((file, index) => {
     const name = textOf(file.name, file.fileId, file._id);
     if (!name) return [];
-    return [{ id: index, name, size: textOf(file.size) }];
+    return [{ id: index, name, size: textOf(file.size), fileId: textOf(file.fileId, file._id) || undefined }];
   });
 }
 
@@ -275,14 +349,26 @@ const tehranTime = new Intl.DateTimeFormat("en-GB", {
 });
 
 function timelineOf(flows: ApiFlow[]): LetterTimelineItem[] {
-  const items = flows.map((flow, index): LetterTimelineItem => {
+  // Show the history chronologically: the first event is the oldest and
+  // newly-created status changes/referrals are appended at the bottom.
+  const orderedFlows = flows
+    .map((flow, index) => ({ flow, index }))
+    .sort((a, b) => {
+      const aDate = a.flow.createdDate;
+      const bDate = b.flow.createdDate;
+      // Preserve the API order when either timestamp is missing.
+      if (aDate == null || bDate == null) return a.index - b.index;
+      return aDate - bDate || a.index - b.index;
+    });
+
+  const items = orderedFlows.map(({ flow, index }): LetterTimelineItem => {
     const when = flow.createdDate && flow.createdDate > 1e11 ? new Date(flow.createdDate) : undefined;
     const date = when ? formatJalali(when.toISOString()) : "---";
     const time = when ? tehranTime.format(when) : "";
     const actorName = textOf(flow.from?.data?.userName);
     const note = textOf(flow.note, flow.description, flow.content);
     const attachments = fileList(flow.attachedFiles ?? []);
-    const base = { id: index, date, time, note: note || undefined, attachments };
+    const base = { id: index, date, time, note: note || undefined, attachments, apiFlowId: textOf(flow._id) || undefined };
 
     // Referral: «از» the sender role «به» the target department.
     if (flow.flowType === 0x11 || flow.to) {
@@ -294,7 +380,7 @@ function timelineOf(flows: ApiFlow[]): LetterTimelineItem[] {
         tone: "info",
         from: FLOW_PARTY_TITLES[flow.from?.type ?? ""] ?? "",
         fromName: actorName,
-        to: (department !== undefined ? DEPARTMENT_NAMES[department] : undefined) ?? "",
+        to: (department != null ? DEPARTMENT_NAMES[Number(department)] : undefined) ?? "",
         toName: textOf(flow.to?.data?.userName),
       };
     }
@@ -309,8 +395,31 @@ function timelineOf(flows: ApiFlow[]): LetterTimelineItem[] {
     };
   });
 
-  // Newest step first; the server lists them oldest first.
-  return items.reverse();
+  return items;
+}
+
+/**
+ * «ارسال به». For an internal letter (townSelf) the active flow step tells which
+ * department of the town holds it, so the label shows that department plus the
+ * «داخلی» wording the doc uses for the town's own correspondence.
+ */
+function receiverLabelOf(item: ApiLetter, tab: LetterTabId): string {
+  const to = item.to ?? item.receiver;
+  const base = partyLabelOf(to);
+  const partyType = toPartyType(to);
+  // The «داخلی» tab (readType 4) is the town's own correspondence; the doc types
+  // its recipient as townSelf even when the API sends a plain Town party.
+  const isInternal = partyType === "townSelf" || (tab === "internal" && partyType === "town");
+  if (!isInternal) return base;
+
+  const activeStep = (item.letterFlow ?? []).find(
+    (step) => step.endDate === 0 && step.to?.data?.department != null,
+  );
+  const department = activeStep?.to?.data?.department;
+  const departmentName = department != null ? DEPARTMENT_NAMES[Number(department)] : undefined;
+  if (!departmentName) return base || `داخلی ${townPartyLabel(townNameOf(to))}`;
+
+  return `${departmentName} - داخلی`;
 }
 
 function toOfficeLetter(raw: ApiLetter, tab: LetterTabId, index: number): OfficeLetter {
@@ -324,8 +433,16 @@ function toOfficeLetter(raw: ApiLetter, tab: LetterTabId, index: number): Office
     apiId: textOf(item._id, item.id),
     tab,
     // Only the town name belongs in these two columns; company names and titles are not senders here.
-    sender: townNameOf(item.from) || "---",
-    receiver: townNameOf(item.to) || "---",
+    sender: partyLabelOf(item.from ?? item.sender) || "---",
+    receiver: receiverLabelOf(item, tab) || "---",
+    fromParty: (item.from ?? item.sender ?? null) as OfficeLetter["fromParty"],
+    toParty: (item.to ?? item.receiver ?? null) as OfficeLetter["toParty"],
+    letterFlow: (item.letterFlow ?? []) as NonNullable<OfficeLetter["letterFlow"]>,
+    hasLinkedCompany: Boolean(
+      item.linkedCompany ||
+      (Array.isArray(item.linkedCompanies) && item.linkedCompanies.length > 0) ||
+      item.company
+    ),
     title: textOf(item.title, item.subject, version?.subject) || "---",
     number: textOf(item.letterNum, item.number) || "---",
     status: statusOf(item, tab),
@@ -346,9 +463,10 @@ export type LetterQuery = {
   status?: LetterStatus | "all";
   priority?: LetterPriority | "all";
   sort?: string;
+  page?: number;
 };
 
-/** Every page of the role's letters for one tab and filter set. */
+/** One page of the role's letters for one tab and filter set. */
 export async function fetchLetters({
   role,
   tab,
@@ -356,29 +474,33 @@ export async function fetchLetters({
   status = "all",
   priority = "all",
   sort = "newest",
-}: LetterQuery): Promise<OfficeLetter[]> {
-  const rows: OfficeLetter[] = [];
+  page = 1,
+}: LetterQuery): Promise<Paginated<OfficeLetter>> {
   const prefix = automationPrefix(role);
-  let index = 0;
 
-  for (let page = 1; ; page += 1) {
-    const result = await industryPage<ApiLetter, OfficeLetter>(
-      `/${prefix}/automation/readLetters`,
-      {
-        page,
-        readType: READ_TYPE[tab],
-        searchKeyword: search.trim() || undefined,
-        state: status === "all" ? undefined : STATE_BY_STATUS[status],
-        priority: priority === "all" ? undefined : PRIORITY_CODE[priority],
-        sortBy: SORT_BY[sort],
-      },
-      (item) => toOfficeLetter(item, tab, index++),
-    );
-    rows.push(...result.items);
-    if (page >= result.totalPages) break;
-  }
+  const result = await industryPage<ApiLetter, Omit<OfficeLetter, "id">>(
+    `/${prefix}/automation/readLetters`,
+    {
+      page,
+      readType: READ_TYPE[tab],
+      searchKeyword: search.trim() || undefined,
+      state: status === "all" ? undefined : STATE_BY_STATUS[status],
+      priority: priority === "all" ? undefined : PRIORITY_CODE[priority],
+      sortBy: SORT_BY[sort as LetterSortId] ?? SORT_BY.newest,
+    },
+    (item) => {
+      const { id: _id, ...letter } = toOfficeLetter(item, tab, 0);
+      return letter;
+    },
+  );
 
-  return rows;
+  // The row id stays unique across the pages the pager and the mobile feed read.
+  const offset = (result.page - 1) * (result.pageSize || result.items.length);
+
+  return {
+    ...result,
+    items: result.items.map((letter, index) => ({ ...letter, id: offset + index })),
+  };
 }
 
 /** The full record of one letter for the details page. */
@@ -406,6 +528,10 @@ export type LetterDraftValues = {
 /** Send targets documented in the town docs (`letter/{id}/send`). */
 export type LetterTarget =
   | { to: "Company"; data: { companyId: string } }
+  /** A company of the town, as the automation doc sends it: `{ "to": "Town" }`. */
+  | { to: "Town" }
+  /** The province company above the town: `{ "to": "Province" }`. */
+  | { to: "Province" }
   | { to: "Department"; data: { department: number; userRoleId?: string } };
 
 const idOf = (value: unknown) => {
@@ -497,7 +623,13 @@ export async function sendLetter(letterId: string, target: LetterTarget, role?: 
 }
 
 /** The `operation/{name}` routes of a letter in the town docs. */
-export type LetterOperation = "cancel" | "archive" | "cancellationRequest" | "revive" | "referral";
+export type LetterOperation =
+  | "cancel"
+  | "archive"
+  | "cancellationRequest"
+  | "revive"
+  | "referral"
+  | "linkLetterToTarget";
 
 export type LetterOperationValues = {
   comment: string;
@@ -517,18 +649,34 @@ export function operationTargetOf(key: string): NonNullable<LetterOperationValue
   throw new Error("این عملیات فقط به واحدهای داخلی شهرک ممکن است");
 }
 
-/** Runs cancel / archive / cancellation request / revive / referral on one letter. */
+/** Runs one of the role-authorized letter operations. */
 export async function runLetterOperation(
   letterId: string,
   operation: LetterOperation,
   { comment, files, priority, to }: LetterOperationValues,
   role?: UserRole,
 ) {
-  const uploaded: LetterUpload[] = [];
-  for (const file of files) uploaded.push(await uploadLetterFile(file, role));
+  if (operation === "linkLetterToTarget") {
+    // The API collection documents this as a dedicated route (not operation/{name}).
+    // It is available to the town-boss role and has no request body.
+    await industryHttp<unknown>(
+      `/${automationPrefix(role)}/automation/letter/${encodeURIComponent(letterId)}/linkToTarget`,
+      {
+        method: "POST",
+        headers: { "Idempotency-Key": crypto.randomUUID() },
+      },
+    );
+    return;
+  }
 
   const needsTarget = operation === "referral" || operation === "revive";
   if (needsTarget && !to) throw new Error("گیرنده انتخاب نشده است");
+
+  // API examples accept files only for referral/revive. Other operations take comment only.
+  const uploaded: LetterUpload[] = [];
+  if (needsTarget) {
+    for (const file of files) uploaded.push(await uploadLetterFile(file, role));
+  }
 
   await industryHttp<unknown>(
     `/${automationPrefix(role)}/automation/letter/${encodeURIComponent(letterId)}/operation/${operation}`,
@@ -541,6 +689,22 @@ export async function runLetterOperation(
           : {}),
       },
     },
+  );
+}
+
+/**
+ * The API collection defines accept as /letter/{letter_id}/{letter_flow_id}/accept,
+ * not as an operation/{name} route. The active flow id is therefore required.
+ */
+export async function acceptLetterFlow(
+  letterId: string,
+  letterFlowId: string,
+  role?: UserRole,
+) {
+  if (!letterFlowId) throw new Error("شناسه مرحله فعال نامه پیدا نشد");
+  await industryHttp<unknown>(
+    `/${automationPrefix(role)}/automation/letter/${encodeURIComponent(letterId)}/${encodeURIComponent(letterFlowId)}/accept`,
+    { method: "POST" },
   );
 }
 
@@ -610,4 +774,27 @@ export async function findCompanyId(name: string, role?: UserRole): Promise<stri
   const match = (await searchCompanies(wanted, role)).find((company) => company.name === wanted);
   if (!match) throw new Error(`شرکتی با نام «${wanted}» پیدا نشد`);
   return match.id;
+}
+
+
+/** The signed URL of a letter attachment, fetched by its file id. */
+export async function fetchLetterFileUrl(
+  letterId: string,
+  fileId: string,
+  role?: UserRole,
+  flowId?: string,
+): Promise<string> {
+  const prefix = automationPrefix(role);
+  const path = flowId
+    ? `/${prefix}/automation/letter/${encodeURIComponent(letterId)}/${encodeURIComponent(flowId)}/getFile/${encodeURIComponent(fileId)}`
+    : `/${prefix}/automation/letter/${encodeURIComponent(letterId)}/getFile/${encodeURIComponent(fileId)}`;
+
+  const result = await industryHttp<unknown>(path);
+  if (typeof result === "string" && result.trim()) return result.trim();
+  if (result && typeof result === "object") {
+    const record = result as Record<string, unknown>;
+    const candidate = record.data ?? record.url ?? record.fileUrl ?? record.link;
+    if (typeof candidate === "string" && candidate.trim()) return candidate.trim();
+  }
+  throw new Error("آدرس فایل دریافت نشد");
 }

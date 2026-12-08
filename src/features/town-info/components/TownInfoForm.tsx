@@ -1,7 +1,8 @@
 
-import { Button, Form, Input, Label, Switch, TextField } from "@heroui/react";
+import { Button, Form, Input, Label, Spinner, Switch, TextField } from "@heroui/react";
 import { FormTextField } from "@/shared/components/FormTextField";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useTownInfo } from "../hooks/useTownInfo";
 import {
   updateCommWays,
@@ -113,6 +114,7 @@ function daysError(value: string) {
 
 export function TownInfoForm() {
   const { data: townInfo } = useTownInfo();
+  const queryClient = useQueryClient();
 
   const [identity, setIdentity] = useState<IdentityValues>({
     registrationNumber: "",
@@ -128,6 +130,8 @@ export function TownInfoForm() {
   const [days, setDays] = useState("");
   const [daysTouched, setDaysTouched] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  // The upload is two requests (file, then town), so the avatar shows a spinner meanwhile.
+  const [isUploadingLogo, setUploadingLogo] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -144,6 +148,8 @@ export function TownInfoForm() {
     });
     setAccessLimited(townInfo.companyRules?.exitPermit?.enabled ?? false);
     setDays(String(townInfo.companyRules?.exitPermit?.debtDaysThreshold ?? 60));
+    // The logo is a published file, so the saved one shows as soon as the town is read.
+    setAvatarUrl(townInfo.logoUrl ?? null);
   }, [townInfo]);
 
   const identityFields = useFieldErrors(IDENTITY_KEYS);
@@ -172,12 +178,18 @@ export function TownInfoForm() {
     event.target.value = "";
     if (!file || !file.type.startsWith("image/")) return;
     setAvatarUrl(URL.createObjectURL(file));
+    setUploadingLogo(true);
     try {
       const imageId = await uploadTownLogo(file);
       if (imageId) await updateTownLogo(imageId);
+      // Reading the town again brings the new logo (and its fresh `t`) into the avatar.
+      await queryClient.invalidateQueries({ queryKey: ["industry", "townInfo"] });
       toast.success("تصویر شرکت ذخیره شد");
     } catch (error) {
+      setAvatarUrl(townInfo?.logoUrl ?? null);
       toast.danger(getErrorMessage(error, "آپلود تصویر انجام نشد"));
+    } finally {
+      setUploadingLogo(false);
     }
   };
 
@@ -194,14 +206,25 @@ export function TownInfoForm() {
       <div className="relative size-24 self-end">
         <div className="size-full overflow-hidden rounded-full bg-[#D9D9D9]">
           {avatarUrl ? (
-            <img alt="تصویر پروفایل" className="size-full object-cover" src={avatarUrl} />
+            <img
+              alt="تصویر پروفایل"
+              className="size-full object-cover"
+              src={avatarUrl}
+              onError={() => setAvatarUrl(null)}
+            />
           ) : (
             <div className="size-full bg-[#D9D9D9]" />
           )}
         </div>
+        {isUploadingLogo && (
+          <div className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40 text-white">
+            <Spinner size="sm" color="current" />
+          </div>
+        )}
         <button
           aria-label="بارگذاری تصویر"
-          className="absolute bottom-0 start-0 flex size-7 cursor-pointer items-center justify-center rounded-full bg-[#474747] text-white shadow transition-colors hover:bg-[#3D3D3D]"
+          className="absolute bottom-0 start-0 flex size-7 cursor-pointer items-center justify-center rounded-full bg-[#474747] text-white shadow transition-colors hover:bg-[#3D3D3D] disabled:cursor-not-allowed disabled:opacity-60"
+          disabled={isUploadingLogo}
           type="button"
           onClick={() => avatarInputRef.current?.click()}
         >

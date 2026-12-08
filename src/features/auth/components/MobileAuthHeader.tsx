@@ -7,7 +7,7 @@ import logoUrl from "@/assets/images/brand/login-logo.svg";
  */
 export function MobileAuthHeader() {
   return (
-    <section className="relative flex h-[470px] w-full flex-col justify-between overflow-hidden bg-[#0485f7] px-5 pt-5 pb-[225px] text-white">
+    <section className="relative flex h-[470px] w-full flex-col justify-between overflow-hidden bg-[linear-gradient(148.99deg,#EA7D00_16.67%,#FA9251_99.36%)] px-5 pt-5 pb-[225px] text-white">
       <div className="flex flex-col">
           <img
             alt=""
@@ -21,8 +21,8 @@ export function MobileAuthHeader() {
           {/* Like the Figma frame, the wordmark and the texts under it sit on the left; the star stays right. */}
           <div className="relative z-10 w-full text-left mt-3">
             <p className="text-sm ">در حال ورود به</p>
-            <p className="text-sm font-bold ">درگاه اتاق بازرگانی</p>
-            <p className="mt-2.5 text-sm text-white/75">هدهد ۱۴۰۵ — نسخه ۲.۱.۴</p>
+            <p className="text-sm font-bold ">درگاه صنعت</p>
+            <p className="mt-2.5 text-sm text-white">هدهد ۱۴۰۵ — نسخه ۲.۱</p>
           </div>
       </div>
     </section>

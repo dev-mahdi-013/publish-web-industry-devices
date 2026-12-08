@@ -2,14 +2,13 @@ import calendarIconUrl from "@/assets/images/icons/calendar.svg";
 import clockIconUrl from "@/assets/images/icons/clock.svg";
 import eyeIconUrl from "@/assets/images/icons/eye.svg";
 import { useState } from "react";
-import { waterRows, type Contract, type WaterRow } from "../data";
+import { waterRows, waterStatusStyles, type Contract, type WaterRow } from "../data";
 import { ActionIconButton } from "@/shared/components/ActionIconButton";
 import { DataTable } from "@/shared/components/DataTable";
 import { SimplePagination } from "@/shared/components/SimplePagination";
 import { StatusChip } from "@/shared/components/StatusChip";
+import type { TablePager } from "@/shared/types/api";
 import { WaterMeterDialog } from "./WaterMeterDialog";
-
-const PAGE_SIZE = 7;
 
 const badgeClassName =
   "inline-flex items-center gap-1 rounded-full bg-(--dash-meta-chip) px-2 pt-1.5 pb-1 text-xs text-(--dash-muted)";
@@ -19,23 +18,22 @@ type WaterTableProps = {
   isLoading?: boolean;
   /** The contract the meter readings belong to; its owner and branches fill the dialog. */
   contract?: Contract;
+  /** Page the service was asked for; the rows above are already that page. */
+  pager: TablePager;
 };
 
 /** «آب و فاضلاب»: the meter readings recorded for the contract. */
-export function WaterTable({ rows: rowsProp, isLoading, contract }: WaterTableProps = {}) {
-  const [page, setPage] = useState(1);
+export function WaterTable({ rows: source = waterRows, isLoading, contract, pager }: WaterTableProps) {
   const [meterRow, setMeterRow] = useState<WaterRow | null>(null);
-  const source = rowsProp ?? waterRows;
-  const totalPages = Math.max(1, Math.ceil(source.length / PAGE_SIZE));
 
-  const rows = source.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((row) => [
+  const rows = source.map((row) => [
     <span className="whitespace-nowrap">{row.previous}</span>,
     <span className="whitespace-nowrap">{row.current}</span>,
     <span className="whitespace-nowrap">{row.consumption}</span>,
     <span className="whitespace-nowrap">{row.excess}</span>,
     <span className="whitespace-nowrap">{row.agent}</span>,
-    <StatusChip className="h-5 w-20" tone="accent">
-      ثبت شده
+    <StatusChip className="h-5 w-20" tone={waterStatusStyles[row.status].tone}>
+      {waterStatusStyles[row.status].label}
     </StatusChip>,
     <span className="font-bold whitespace-nowrap text-(--dash-danger)">{row.alerts}</span>,
     <span className="flex items-center gap-2 whitespace-nowrap">
@@ -55,7 +53,8 @@ export function WaterTable({ rows: rowsProp, isLoading, contract }: WaterTablePr
 
   return (
     <div className="flex flex-col gap-3">
-      <DataTable isLoading={isLoading}
+      <DataTable
+        isLoading={isLoading}
         columns={[
           "کارکرد قبلی",
           "کارکرد فعلی",
@@ -73,7 +72,7 @@ export function WaterTable({ rows: rowsProp, isLoading, contract }: WaterTablePr
       />
 
       <div className="px-2">
-        <SimplePagination page={page} totalPages={totalPages} onPageChange={setPage} />
+        <SimplePagination {...pager} />
       </div>
 
       <WaterMeterDialog

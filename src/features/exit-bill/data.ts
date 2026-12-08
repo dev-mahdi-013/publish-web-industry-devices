@@ -123,15 +123,42 @@ export type ExitBillRow = {
   loadDescription: string;
   date: string;
   time: string;
+  /** Raw epoch values the «وضعیت» is derived from. */
+  createdDate?: number;
+  acceptedDate?: number;
   driverName: string;
   driverPhone: string;
   approvedBy: string;
   status: { label: string; tone: StatusTone };
 };
 
-/** «وضعیت» of an exit bill, read from its `state` field. */
-export const exitBillStatusByState: Record<number, { label: string; tone: StatusTone }> = {
-  1: { label: "ثبت شده", tone: "accent" },
-  2: { label: "تایید شده", tone: "success" },
-  3: { label: "لغو شده", tone: "danger" },
+/** The three possible states of an exit bill, derived from its created and accepted dates. */
+export type ExitBillStatusKey = "awaitingExit" | "approved" | "expired";
+
+export const exitBillStatusLabels: Record<ExitBillStatusKey, { label: string; tone: StatusTone }> = {
+  awaitingExit: { label: "در انتظار خروج", tone: "warning" },
+  approved: { label: "تایید شده", tone: "success" },
+  expired: { label: "منقضی شده", tone: "danger" },
 };
+
+const EXIT_BILL_VALIDITY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * «وضعیت» of an exit bill, shared by the table, the mobile card and the details dialog:
+ * - acceptedDate ≠ 0 → approved
+ * - acceptedDate = 0 and created less than 24 hours ago → awaiting exit
+ * - acceptedDate = 0 and created more than 24 hours ago → expired
+ */
+export function exitBillStatusOf(
+  createdDate?: number,
+  acceptedDate?: number,
+): { label: string; tone: StatusTone } {
+  const accepted = Number(acceptedDate ?? 0);
+  if (Number.isFinite(accepted) && accepted !== 0) return exitBillStatusLabels.approved;
+
+  const created = Number(createdDate ?? 0);
+  const within24h =
+    Number.isFinite(created) && created !== 0 && Date.now() - created < EXIT_BILL_VALIDITY_MS;
+
+  return within24h ? exitBillStatusLabels.awaitingExit : exitBillStatusLabels.expired;
+}

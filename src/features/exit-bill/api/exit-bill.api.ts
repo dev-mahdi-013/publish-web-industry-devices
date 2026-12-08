@@ -1,9 +1,10 @@
 import { formatJalali } from "@/lib/date";
 import { fromEpoch, industryHttp, industryPage } from "@/lib/industry-http";
+import type { Paginated } from "@/shared/types/api";
 import {
   cargoLabels,
   carModelLabels,
-  exitBillStatusByState,
+  exitBillStatusOf,
   type ExitBillRow,
   type PlateValue,
 } from "../data";
@@ -54,7 +55,6 @@ type ApiExitBill = {
   state?: number;
 };
 
-const MAX_PAGES = 20;
 const EMPTY = "——";
 
 const clockOf = (value: number | undefined) => {
@@ -110,36 +110,38 @@ const toRow = (item: ApiExitBill, index: number): ExitBillRow => {
   loadDescription: item.cargoDetail || EMPTY,
   date: dateOf(item.createdDate),
   time: clockOf(item.createdDate),
+  createdDate: item.createdDate,
+  acceptedDate: item.acceptedDate,
   driverName: item.driverName || EMPTY,
   driverPhone: item.driverPhone || EMPTY,
   approvedBy: item.acceptedByName ?? item.approvedByName ?? item.approvedBy ?? EMPTY,
-    status: item.accepted || item.acceptedDate
-      ? { label: "تایید شده", tone: "success" }
-      : (exitBillStatusByState[item.state ?? 1] ?? {
-          label: item.state === undefined ? "ثبت شده" : String(item.state),
-          tone: "neutral",
-        }),
+    status: exitBillStatusOf(item.createdDate, item.acceptedDate),
   };
 };
 
 /**
- * Every exit bill of the town, read page by page so the pager of the table stays client-side.
- * The search runs on the server through `searchKeyword`.
+ * One page of the exit bills of the town; the search runs on the server through `searchKeyword`.
  */
-export async function fetchExitBills(searchKeyword = ""): Promise<ExitBillRow[]> {
-  const items: ApiExitBill[] = [];
+export async function fetchExitBills(
+  page = 1,
+  searchKeyword = "",
+): Promise<Paginated<ExitBillRow>> {
+  const result = await industryPage<ApiExitBill, Omit<ExitBillRow, "id">>(
+    "/tb/exitBills/read",
+    { page, searchKeyword: searchKeyword.trim() || undefined },
+    (item) => {
+      const { id: _id, ...row } = toRow(item, 0);
+      return row;
+    },
+  );
 
-  for (let page = 1; page <= MAX_PAGES; page += 1) {
-    const result = await industryPage<ApiExitBill, ApiExitBill>(
-      "/tb/exitBills/read",
-      { page, searchKeyword: searchKeyword.trim() || undefined },
-      (item) => item,
-    );
-    items.push(...result.items);
-    if (page >= result.totalPages) break;
-  }
+  // The row id stays unique across the pages the pager and the mobile feed read.
+  const offset = (result.page - 1) * (result.pageSize || result.items.length);
 
-  return items.map(toRow);
+  return {
+    ...result,
+    items: result.items.map((row, index) => ({ ...row, id: offset + index })),
+  };
 }
 
 /** `GET /tb/exitBills/:id/readInfo`: the full record of one bill, for the details dialog. */
@@ -162,6 +164,8 @@ export async function fetchExitBillInfo(row: ExitBillRow): Promise<ExitBillRow> 
     loadDescription: pick("loadDescription"),
     date: pick("date"),
     time: pick("time"),
+    createdDate: info.createdDate ?? row.createdDate,
+    acceptedDate: info.acceptedDate ?? row.acceptedDate,
     driverName: pick("driverName"),
     driverPhone: pick("driverPhone"),
     approvedBy: pick("approvedBy"),

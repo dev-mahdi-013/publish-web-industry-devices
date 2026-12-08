@@ -1,25 +1,18 @@
 import { toast } from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSessionStore } from "@/features/auth/stores/session.store";
+import { useServerList } from "@/shared/hooks/useServerPagination";
 import { getErrorMessage } from "@/lib/http";
 import { fetchSafetyDetail, fetchSafetyRows, submitSafetyState } from "../api/safety.api";
 import type { SafetyFormValues } from "../data";
 
-/** The safety inspections of the town; a role switch or a new search reads them again. */
+/** The safety inspections of the town, read one page at a time from the service. */
 export function useSafetyStatus(search = "") {
   const roleId = useSessionStore((state) => state.activeRoleId);
 
-  const query = useQuery({
-    queryKey: ["industry", "safety", roleId, search],
-    queryFn: () => fetchSafetyRows(search),
-  });
-
-  return {
-    rows: query.data ?? [],
-    isLoading: query.isPending,
-    isError: query.isError,
-    error: query.error,
-  };
+  return useServerList(["industry", "safety", roleId, search], (page) =>
+    fetchSafetyRows(page, search),
+  );
 }
 
 /** The full safety record of one company/land, read only when its ids are known. */

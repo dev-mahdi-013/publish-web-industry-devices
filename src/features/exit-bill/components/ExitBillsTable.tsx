@@ -3,8 +3,8 @@ import clockIconUrl from "@/assets/images/icons/clock.svg";
 import informationIconUrl from "@/assets/images/icons/information.svg";
 import { DataTable } from "@/shared/components/DataTable";
 import { MobileField } from "@/shared/components/MobileFeed";
-import { StatusChip } from "@/shared/components/StatusChip";
 import type { ExitBillRow } from "../data";
+import { ExitBillStatusChip } from "./ExitBillStatusChip";
 import { PlateBadge } from "./PlateBadge";
 
 // The issue date reads bigger on the mobile card and keeps the small table size from lg up.
@@ -61,7 +61,7 @@ export function ExitBillsTable({ rows, onView }: ExitBillsTableProps) {
     <span className="whitespace-nowrap">{row.vehicleType}</span>,
     <span className="whitespace-nowrap">{row.loadType}</span>,
     <DateBadges row={row} />,
-    <StatusChip tone={row.status.tone}>{row.status.label}</StatusChip>,
+    <ExitBillStatusChip acceptedDate={row.acceptedDate} createdDate={row.createdDate} />,
     <ViewButton onClick={() => onView(row)} row={row} />,
   ]);
 
@@ -101,7 +101,7 @@ export function ExitBillCard({ row, onView }: { row: ExitBillRow; onView: (row: 
 
       <div className="flex items-center justify-between gap-3">
         <DateBadges row={row} />
-        <StatusChip tone={row.status.tone}>{row.status.label}</StatusChip>
+        <ExitBillStatusChip acceptedDate={row.acceptedDate} createdDate={row.createdDate} />
       </div>
 
       <ViewButton onClick={() => onView(row)} row={row} />

@@ -1,12 +1,11 @@
 import { useLocation, useNavigate, useParams } from "react-router";
 import { Spinner } from "@heroui/react";
 import { getErrorMessage } from "@/lib/http";
-import { toast } from "@heroui/react";
 import { BackToListButton } from "@/shared/components/BackToListButton";
 import { LetterDetailContent, type LetterData } from "../components/LetterDetailContent";
 import { useLetterInfo } from "../hooks/useOfficeLetters";
 
-/** «جزئیات نامه»: the full page of one letter, opened from the letters list. */
+/** The full page of one letter, opened from the letters list. */
 export function LetterDetailPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
@@ -47,7 +46,6 @@ export function LetterDetailPage() {
              <LetterDetailContent
                key={letter.apiId ?? letter.id}
                letter={letter}
-               onSendToCompany={() => toast.success("نامه به شرکت پیوست شده ارسال شد")}
              />
           </div>
         </div>

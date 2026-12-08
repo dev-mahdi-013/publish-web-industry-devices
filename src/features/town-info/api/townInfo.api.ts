@@ -1,3 +1,4 @@
+import { env } from "@/config/env";
 import { industryHttp } from "@/lib/industry-http";
 import { useSessionStore } from "@/features/auth/stores/session.store";
 
@@ -20,7 +21,18 @@ export type ApiTownInfo = {
       debtDaysThreshold?: number;
     } | null;
   } | null;
+  /**
+   * Address of the stored logo, built from the town id and its province code. The service has no
+   * read route for it: the file is published as `…/public/{province}/townLogo/{townId}`.
+   */
+  logoUrl?: string | null;
 };
+
+/** `t` busts the browser cache, so a newly uploaded logo replaces the old picture at once. */
+export function townLogoUrl(province: string | number | undefined, townId: string | undefined) {
+  if (!env.publicFilesUrl || !province || !townId) return null;
+  return `${env.publicFilesUrl}/${province}/townLogo/${townId}?t=${Date.now()}`;
+}
 
 type TownList = { data?: ApiTownInfo[] } | ApiTownInfo[];
 
@@ -86,9 +98,7 @@ export async function fetchTownInfo(): Promise<ApiTownInfo | null> {
   const session = useSessionStore.getState().session;
   const role = session?.user.roles.find((item) => item.id === activeRoleId);
   const townId = (role as { townId?: string } | undefined)?.townId;
-  if (townId) {
-    const match = towns.find((town) => town._id === townId);
-    if (match) return match;
-  }
-  return towns[0] ?? null;
+  const town = (townId ? towns.find((item) => item._id === townId) : null) ?? towns[0] ?? null;
+  if (!town) return null;
+  return { ...town, logoUrl: townLogoUrl(role?.province, town._id) };
 }

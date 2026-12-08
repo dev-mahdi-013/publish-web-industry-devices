@@ -8,6 +8,7 @@ import { cn } from "@/lib/cn";
 import { getErrorMessage } from "@/lib/http";
 import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
 import { SelectionCircle } from "@/features/fee/components/SelectionCircle";
+import { findProvince } from "@/shared/data/provinces";
 import { listLetterDepartments, searchCompanies, type LetterDepartment } from "../api/letters.api";
 import { useActiveRole } from "../hooks/useOfficeLetters";
 
@@ -96,6 +97,8 @@ function PickerRow({
 const departmentKey = (code: number) => `dept:${code}`;
 const companyKey = (id: string) => `company:${id}`;
 const userKey = (code: number, userRoleId: string) => `user:${code}:${userRoleId}`;
+/** The province company above the town; the doc sends it as `{ "to": "Province" }`. */
+const PROVINCE_KEY = "province";
 
 type SendToDialogProps = {
   isOpen: boolean;
@@ -128,6 +131,14 @@ export function SendToDialog({
 
   const { role } = useActiveRole();
   const debouncedQuery = useDebouncedValue(query.trim());
+  const provinceName = findProvince(
+    typeof role?.province === "string" || typeof role?.province === "number"
+      ? role.province
+      : undefined,
+  )?.name;
+  const provinceLabel = provinceName
+    ? `شرکت شهرک‌های صنعتی استان ${provinceName}`
+    : "شرکت شهرک‌های صنعتی استان";
 
   // Departments of the internal list, read from the town API.
   const departmentsQuery = useQuery({
@@ -241,6 +252,13 @@ export function SendToDialog({
                 <ChevronLeftIcon className="size-3.5 text-[#9CA3AF]" />
               )}
             </button>
+
+            <PickerRow
+              className="w-full"
+              isChecked={selectedIds.includes(PROVINCE_KEY)}
+              label={provinceLabel}
+              onToggle={() => handleToggle(PROVINCE_KEY)}
+            />
 
             {/* فیلد جستجو */}
             <div className="relative flex h-9 w-[396px] items-center rounded-[10px] bg-[#EBEBEC] px-3.5">

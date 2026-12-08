@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { getErrorMessage } from "@/lib/http";
 import { SegmentedTabs } from "@/shared/components/SegmentedTabs";
 import { SimplePagination } from "@/shared/components/SimplePagination";
+import { useUrlPage, useUrlTab } from "@/shared/hooks/useUrlState";
 import {
   AGENT_PAGE_SIZE,
   AGENT_ROLE_TYPES,
@@ -25,16 +26,19 @@ function AgentField({ label, value }: { label: string; value: string }) {
   );
 }
 
+const AGENT_TABS: readonly { id: AgentRole }[] = agentRoles.map((role) => ({ id: role }));
+
 /** «مدیریت منابع انسانی»: the people assigned to every role of the organization. */
 export function AgentsPanel() {
-  const [role, setRole] = useState<AgentRole>(agentRoles[0]);
+  // The role tab and the page live in the URL, so Back returns to the same tab and page.
+  const [role, setRole] = useUrlTab("role", AGENT_TABS);
   const townRole = AGENT_ROLE_TYPES[role];
   const { agents, isLoading, isError, error } = useAgents(role, townRole);
   const addAgentMutation = useAddAgent(townRole);
   const removeAgentMutation = useRemoveAgent(townRole);
   const accessMutation = useChangeDeputyAccess();
   const [isAddOpen, setAddOpen] = useState(false);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useUrlPage();
   /** How many cards the mobile feed has revealed so far. */
   const [mobileCount, setMobileCount] = useState(AGENT_PAGE_SIZE);
   const [isLoadingMore, setLoadingMore] = useState(false);
@@ -104,8 +108,8 @@ export function AgentsPanel() {
           items={agentRoles.map((item) => ({ id: item, label: item }))}
           value={role}
           onChange={(next) => {
+            // The tab change already drops `?page` from the URL.
             setRole(next);
-            setPage(1);
             setMobileCount(AGENT_PAGE_SIZE);
           }}
         />

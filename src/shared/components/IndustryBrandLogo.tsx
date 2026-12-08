@@ -6,11 +6,17 @@ type IndustryBrandLogoProps = {
   className?: string;
   variant?: "orange" | "white";
   logoClassName?: string;
+  /** Line under the mark; the sidebar names the product, the auth panel keeps the brand line. */
+  label?: string;
 };
 
 /** The "Hodhod Industry services" lockup used in the sidebar footer and on the login screen. */
-export function IndustryBrandLogo({ className, variant = "orange", logoClassName }: IndustryBrandLogoProps) {
+const BRAND_LABEL = "Industry services";
+
+export function IndustryBrandLogo({ className, variant = "orange", logoClassName, label }: IndustryBrandLogoProps) {
   const isWhite = variant === "white";
+  // An empty `label` drops the line entirely, leaving only the mark.
+  const shownLabel = label ?? BRAND_LABEL;
 
   return (
     <div className={cn("flex flex-col items-center gap-1.5", className)}>
@@ -20,14 +26,17 @@ export function IndustryBrandLogo({ className, variant = "orange", logoClassName
         draggable={false}
         src={isWhite ? whiteLogoUrl : logoUrl}
       />
-      <span
-        className={cn(
-          "text-[10px] leading-none tracking-[0.14em]",
-          isWhite ? "text-white/85" : "text-[#FF8000]",
-        )}
-      >
-        Industry services
-      </span>
+      {shownLabel ? (
+        <span
+          className={cn(
+            "text-center text-[10px] leading-none",
+            label ? "tracking-normal" : "tracking-[0.14em]",
+            isWhite ? "text-white/85" : "text-[#FF8000]",
+          )}
+        >
+          {shownLabel}
+        </span>
+      ) : null}
     </div>
   );
 }

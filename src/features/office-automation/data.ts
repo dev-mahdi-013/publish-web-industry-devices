@@ -13,10 +13,15 @@ export type LetterTabId = (typeof letterTabs)[number]["id"];
 /** Rows per page of the letters table. */
 export const LETTER_PAGE_SIZE = 8;
 
-export type LetterSortId = "newest" | "oldest";
+/** `sortBy` orders of the automation doc. */
+export type LetterSortId = "newest" | "lastUpdated" | "oldest";
 
 export const letterSortOptions = [
+  // 0x01 CreatedDateDesc
   { id: "newest", label: "جدیدترین" },
+  // 0x02 UpdatedDateDesc
+  { id: "lastUpdated", label: "آخرین ویرایش" },
+  // 0x03 UpdatedDateASC
   { id: "oldest", label: "قدیمی‌ترین" },
 ] as const;
 
@@ -36,9 +41,9 @@ export const letterStatusStyles: Record<LetterStatus, { label: string; tone: Sta
   waiting: { label: "در انتظار", tone: "neutral" },
   submitted: { label: "ارسال شده", tone: "info" },
   underReview: { label: "در حال بررسی", tone: "warning" },
-  cancellationRequested: { label: "درخواست لغو", tone: "warning" },
-  cancelled: { label: "لغو شده", tone: "danger" },
-  archived: { label: "آرشیو شده", tone: "neutral" },
+  cancellationRequested: { label: "درخواست ابطال", tone: "warning" },
+  cancelled: { label: "ابطال شده", tone: "danger" },
+  archived: { label: "بایگانی شده", tone: "neutral" },
 };
 
 // Priority and classification reuse the tones of the status pill, so every chip of the table is
@@ -88,6 +93,7 @@ export type LetterAttachment = {
   id: number;
   name: string;
   size: string;
+  fileId?: string;
 };
 
 export type LetterTimelineTone = "neutral" | "info" | "success" | "warning" | "accent";
@@ -113,6 +119,20 @@ export type LetterTimelineItem = {
   priority?: LetterPriority;
   classification?: LetterClassification;
   attachments?: LetterAttachment[];
+  /** Server id of the flow step, used to download its attachments. */
+  apiFlowId?: string;
+};
+
+export type LetterFromTo = {
+  type?: string;
+  data?: {
+    id?: string | number;
+    province?: number;
+    townName?: string;
+    companyName?: string;
+    department?: number | string | null;
+    userRoleId?: number | string | null;
+  };
 };
 
 export type OfficeLetter = {
@@ -124,6 +144,17 @@ export type OfficeLetter = {
   sender: string;
   /** ارسال به */
   receiver: string;
+  /** Raw parties and flow are retained for role-aware operation permissions. */
+  fromParty?: LetterFromTo | null;
+  toParty?: LetterFromTo | null;
+  letterFlow?: Array<{
+    _id?: string;
+    id?: string;
+    from?: LetterFromTo | null;
+    to?: LetterFromTo | null;
+    endDate?: number | null;
+  }>;
+  hasLinkedCompany?: boolean;
   /** تیتر */
   title: string;
   /** شماره */

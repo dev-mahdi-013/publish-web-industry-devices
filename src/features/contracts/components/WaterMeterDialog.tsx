@@ -3,18 +3,13 @@ import { getErrorMessage } from "@/lib/http";
 import { industryHttp } from "@/lib/industry-http";
 import { Modal, Spinner } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
-import { formatAmount, type Contract, type WaterRow } from "../data";
+import { StatusChip } from "@/shared/components/StatusChip";
+import { formatAmount, waterStatusByState, waterStatusStyles, type Contract, type WaterRow } from "../data";
 
 type WaterMeterDialogProps = {
   row: WaterRow | null;
   contract?: Contract;
   onOpenChange: (isOpen: boolean) => void;
-};
-
-const stateLabels: Record<number, string> = {
-  1: "تایید شده",
-  2: "ثبت شده",
-  3: "ثبت نشده",
 };
 
 /** The signed url of a meter photo, fetched by the file name the reading stores. */
@@ -146,6 +141,8 @@ export function WaterMeterDialog({ row, contract, onOpenChange }: WaterMeterDial
       ]
     : [];
 
+  const waterStatus = row?.state !== undefined ? waterStatusByState[row.state] : undefined;
+
   return (
     <Modal.Backdrop
       isOpen={row !== null}
@@ -175,9 +172,13 @@ export function WaterMeterDialog({ row, contract, onOpenChange }: WaterMeterDial
                       <span className="text-lg font-bold">{contract?.owner ?? row?.owner ?? "——"}</span>
                     </Field>
                     <Field align="center" label="وضعیت">
-                      <Chip className="h-5 w-20 rounded-full border-[#FF8000] bg-[#FFF6ED] px-0 py-0 text-[#FF8000]">
-                        {row?.state !== undefined ? (stateLabels[row.state] ?? "——") : "——"}
-                      </Chip>
+                      {/* Same pill as the «وضعیت» column of the readings table. */}
+                      <StatusChip
+                        className="h-5 w-20 px-0 py-0"
+                        tone={waterStatus ? waterStatusStyles[waterStatus].tone : "neutral"}
+                      >
+                        {waterStatus ? waterStatusStyles[waterStatus].label : "——"}
+                      </StatusChip>
                     </Field>
                     <Field className="col-span-2 min-[640px]:col-span-1" label="شماره / کد ملی">
                       <span className="text-lg font-bold" dir="ltr">

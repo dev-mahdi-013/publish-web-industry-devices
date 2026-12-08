@@ -1,20 +1,12 @@
-import { useQuery } from "@tanstack/react-query";
 import { useSessionStore } from "@/features/auth/stores/session.store";
+import { useServerList } from "@/shared/hooks/useServerPagination";
 import { fetchIndustrialUnits } from "../api/units.api";
 
-/** The companies of the town and their lands; a role switch or a new search reads them again. */
+/** The companies of the town with their units, read one page at a time from the service. */
 export function useIndustrialUnits(search = "") {
   const roleId = useSessionStore((state) => state.activeRoleId);
 
-  const query = useQuery({
-    queryKey: ["industry", "companies", roleId, search],
-    queryFn: () => fetchIndustrialUnits(search),
-  });
-
-  return {
-    rows: query.data ?? [],
-    isLoading: query.isPending,
-    isError: query.isError,
-    error: query.error,
-  };
+  return useServerList(["industry", "units", roleId, search], (page) =>
+    fetchIndustrialUnits(page, search),
+  );
 }

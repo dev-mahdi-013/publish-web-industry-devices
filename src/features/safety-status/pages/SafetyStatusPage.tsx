@@ -1,44 +1,38 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Spinner } from "@heroui/react";
 import { getErrorMessage } from "@/lib/http";
 import { FeedLoader } from "@/shared/components/MobileFeed";
 import { SearchField } from "@/shared/components/SearchField";
 import { SimplePagination } from "@/shared/components/SimplePagination";
 import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
-import { useMobileFeed } from "@/shared/hooks/useMobileFeed";
+import { useUrlPage } from "@/shared/hooks/useUrlState";
+import {
+  pageRowsOf,
+  useServerFeed,
+  useServerPager,
+} from "@/shared/hooks/useServerPagination";
 import { SafetyStatusDetailDialog } from "../components/SafetyStatusDetailDialog";
 import { SafetyStatusCard, SafetyStatusTable } from "../components/SafetyStatusTable";
-import { SAFETY_PAGE_SIZE, type SafetyRow } from "../data";
+import { type SafetyRow } from "../data";
 import { useSafetyStatus } from "../hooks/useSafetyStatus";
 
 /** «وضعیت ایمنی»: the safety inspection of every company in the industrial town. */
 export function SafetyStatusPage() {
   const [query, setQuery] = useState("");
-  const [page, setPage] = useState(1);
+  // The page lives in the URL, so the browser's back button restores it.
+  const [page, setPage] = useUrlPage();
   const [selected, setSelected] = useState<SafetyRow | null>(null);
   // The search goes to the server after a short pause, so typing does not send a request per key.
   const trimmedQuery = query.trim();
   const delayedQuery = useDebouncedValue(trimmedQuery);
   const debouncedQuery = trimmedQuery === "" ? "" : delayedQuery;
-  const { rows: safetyRows, isLoading, isError, error } = useSafetyStatus(debouncedQuery);
 
-  // The search runs on the server, so the rows are already the matching ones.
-  const filtered = safetyRows;
+  const list = useSafetyStatus(debouncedQuery);
+  const pager = useServerPager(list, page, setPage);
+  const feed = useServerFeed(list);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / SAFETY_PAGE_SIZE));
-  const pageRows = filtered.slice((page - 1) * SAFETY_PAGE_SIZE, page * SAFETY_PAGE_SIZE);
-
-  // Mobile scrolls through cards instead of paging, like the other lists.
-  const { count, hasMore, isLoadingMore, sentinelRef } = useMobileFeed(
-    filtered.length,
-    SAFETY_PAGE_SIZE,
-    debouncedQuery,
-  );
-  const mobileRows = filtered.slice(0, count);
-
-  useEffect(() => {
-    if (page > totalPages) setPage(totalPages);
-  }, [page, totalPages]);
+  // The page the pager asked the service for; mobile keeps its endless feed.
+  const pageRows = pageRowsOf(list, page);
 
   return (
     <div className="flex flex-col gap-5 pb-6">
@@ -48,7 +42,7 @@ export function SafetyStatusPage() {
             <h1 className="text-body font-medium text-(--dash-ink)">وضعیت ایمنی</h1>
 
             <SearchField
-              className="w-full lg:w-[260px]"
+              className="w-full sm:w-[300px] 2xl:w-[340px]"
               isCompactText
               isSoft
               placeholder="جست و جو"
@@ -60,16 +54,16 @@ export function SafetyStatusPage() {
             />
           </div>
 
-          {isLoading ? (
+          {list.isLoading ? (
             <div className="flex items-center justify-center gap-2 rounded-2xl bg-(--dash-track) px-4 py-10 text-label text-(--dash-muted)">
               <Spinner size="sm" />
               در حال دریافت وضعیت ایمنی...
             </div>
-          ) : isError ? (
+          ) : list.isError ? (
             <p className="rounded-2xl bg-(--dash-track) px-4 py-10 text-center text-label text-(--dash-muted)">
-              {getErrorMessage(error, "دریافت وضعیت ایمنی انجام نشد")}
+              {getErrorMessage(list.error, "دریافت وضعیت ایمنی انجام نشد")}
             </p>
-          ) : pageRows.length === 0 ? (
+          ) : list.total === 0 ? (
             <p className="rounded-2xl bg-(--dash-track) px-4 py-10 text-center text-label text-(--dash-muted)">
               موردی با این مشخصات پیدا نشد.
             </p>
@@ -80,17 +74,19 @@ export function SafetyStatusPage() {
               </div>
 
               <div className="flex flex-col gap-3 lg:hidden">
-                {mobileRows.map((row) => (
+                {list.rows.map((row) => (
                   <SafetyStatusCard key={row.id} row={row} onView={setSelected} />
                 ))}
 
-                {hasMore && <FeedLoader sentinelRef={sentinelRef} isLoading={isLoadingMore} />}
+                {feed.hasMore && (
+                  <FeedLoader isLoading={feed.isLoadingMore} sentinelRef={feed.sentinelRef} />
+                )}
               </div>
             </>
           )}
 
           <div className="hidden px-2 lg:block">
-            <SimplePagination page={page} totalPages={totalPages} onPageChange={setPage} />
+            <SimplePagination {...pager} />
           </div>
         </div>
       </section>

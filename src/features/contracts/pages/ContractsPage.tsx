@@ -1,58 +1,40 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useState } from "react";
 import { Spinner } from "@heroui/react";
 import { useNavigate } from "react-router";
 import { getErrorMessage } from "@/lib/http";
+import { FeedLoader } from "@/shared/components/MobileFeed";
 import { SearchField } from "@/shared/components/SearchField";
 import { SimplePagination } from "@/shared/components/SimplePagination";
+import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
+import { useUrlPage } from "@/shared/hooks/useUrlState";
+import {
+  pageRowsOf,
+  useServerFeed,
+  useServerPager,
+} from "@/shared/hooks/useServerPagination";
 import { ContractCard } from "../components/ContractCard";
 import { ContractsTable } from "../components/ContractsTable";
-import { CONTRACT_PAGE_SIZE, type Contract } from "../data";
+import { type Contract } from "../data";
 import { useContracts } from "../hooks/useContracts";
 
 export function ContractsPage() {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
-  const [page, setPage] = useState(1);
-  /** How many rows the stacked mobile feed has revealed so far. */
-  const [mobileCount, setMobileCount] = useState(CONTRACT_PAGE_SIZE);
-  const sentinelRef = useRef<HTMLDivElement>(null);
-  const { rows, isLoading, isError, error } = useContracts();
+  // The page lives in the URL, so coming back from a contract opens the same page of the list.
+  const [page, setPage] = useUrlPage();
 
-  const filtered = useMemo(() => {
-    const term = query.trim();
-    if (!term) return rows;
-    return rows.filter(
-      (contract) => contract.code.includes(term) || contract.owner.includes(term),
-    );
-  }, [rows, query]);
+  // The search runs on the server, so typing waits for a short pause before the request.
+  const trimmedQuery = query.trim();
+  const delayedQuery = useDebouncedValue(trimmedQuery);
+  // An emptied search applies at once instead of lingering on the previous text.
+  const debouncedQuery = trimmedQuery === "" ? "" : delayedQuery;
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / CONTRACT_PAGE_SIZE));
-  const pageItems = filtered.slice((page - 1) * CONTRACT_PAGE_SIZE, page * CONTRACT_PAGE_SIZE);
-  const mobileItems = filtered.slice(0, mobileCount);
-  const hasMoreOnMobile = mobileCount < filtered.length;
+  const list = useContracts(debouncedQuery);
+  const pager = useServerPager(list, page, setPage);
+  const feed = useServerFeed(list);
 
-  useEffect(() => {
-    if (page > totalPages) setPage(totalPages);
-  }, [page, totalPages]);
-
-  // Mobile uses an endless feed instead of the pager: each time the list end comes into view,
-  // another page of contracts is appended.
-  useEffect(() => {
-    if (!hasMoreOnMobile) return;
-    const node = sentinelRef.current;
-    if (!node) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setMobileCount((count) => Math.min(count + CONTRACT_PAGE_SIZE, filtered.length));
-        }
-      },
-      { rootMargin: "240px" },
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [hasMoreOnMobile, filtered.length, mobileCount]);
+  // The page the pager asked the service for; mobile keeps its endless feed.
+  const pageItems = pageRowsOf(list, page);
 
   const openContract = (contract: Contract) => navigate(`/financial/${contract.code}`);
 
@@ -62,27 +44,29 @@ export function ContractsPage() {
         <header className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <h1 className="text-body font-bold text-(--dash-ink)">لیست قراردادها</h1>
           <SearchField
-            className="w-full lg:max-w-[520px]"
+            className="w-full sm:w-[300px] 2xl:w-[340px]"
+            isCompactText
+            isSoft
+            placeholder="جست و جو"
             value={query}
             onChange={(value) => {
               setQuery(value);
               setPage(1);
-              setMobileCount(CONTRACT_PAGE_SIZE);
             }}
           />
         </header>
 
         <div className="mt-4">
-          {isLoading ? (
+          {list.isLoading ? (
             <div className="flex items-center justify-center gap-2 rounded-2xl bg-(--dash-track) px-4 py-10 text-label text-(--dash-muted)">
               <Spinner size="sm" />
               در حال دریافت قراردادها...
             </div>
-          ) : isError ? (
+          ) : list.isError ? (
             <p className="rounded-2xl bg-(--dash-track) px-4 py-10 text-center text-label text-(--dash-muted)">
-              {getErrorMessage(error, "دریافت قراردادها انجام نشد")}
+              {getErrorMessage(list.error, "دریافت قراردادها انجام نشد")}
             </p>
-          ) : filtered.length === 0 ? (
+          ) : list.total === 0 ? (
             <p className="rounded-2xl bg-(--dash-track) px-4 py-10 text-center text-label text-(--dash-muted)">
               قراردادی با این مشخصات پیدا نشد.
             </p>
@@ -93,7 +77,7 @@ export function ContractsPage() {
               </div>
 
               <div className="flex flex-col gap-3 lg:hidden">
-                {mobileItems.map((contract, index) => (
+                {list.rows.map((contract, index) => (
                   <ContractCard
                     key={`${contract.code}-${index}`}
                     contract={contract}
@@ -101,17 +85,18 @@ export function ContractsPage() {
                   />
                 ))}
 
-                <div aria-hidden className="h-1" ref={sentinelRef} />
+                {feed.hasMore && (
+                  <FeedLoader isLoading={feed.isLoadingMore} sentinelRef={feed.sentinelRef} />
+                )}
               </div>
             </>
           )}
 
           <div className="mt-4 hidden px-2 lg:block">
-            <SimplePagination page={page} totalPages={totalPages} onPageChange={setPage} />
+            <SimplePagination {...pager} />
           </div>
         </div>
       </section>
-
     </div>
   );
 }
