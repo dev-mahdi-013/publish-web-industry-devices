@@ -1,13 +1,14 @@
 import { PaperclipIcon } from "@solar-icons/react/linear/paperclip";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  useRef,
   useState,
   type ComponentType,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
 import { getErrorMessage } from "@/lib/http";
-import { toast } from "@heroui/react";
+import { Spinner, toast } from "@heroui/react";
 import { cn } from "@/lib/cn";
 import { DateTimeBadges, splitDateTime } from "@/shared/components/DateTimeBadges";
 import {
@@ -16,7 +17,9 @@ import {
   fetchLetterPrint,
   operationTargetOf,
   runLetterOperation,
+  uploadLetterFile,
   type LetterOperation,
+  type LetterUpload,
 } from "../api/letters.api";
 import { useActiveRole } from "../hooks/useOfficeLetters";
 import { appRoleOf } from "@/shared/profile/roles";
@@ -225,7 +228,7 @@ function Party({ title, name, dot = false }: { title: string; name?: string; dot
   );
 }
 
-function ReferralCard({ header, note, files, priority, date = "1405/08/17", time = "13:51", onDownloadFile }: { header: ReactNode; note?: string; files: FileItem[]; priority?: ReactNode; date?: string; time?: string; onDownloadFile?: (file: FileItem) => void }) {
+function ReferralCard({ header, note, files, priority, date = "1405/08/17", time = "13:51", onDownloadFile, downloadingKey }: { header: ReactNode; note?: string; files: FileItem[]; priority?: ReactNode; date?: string; time?: string; onDownloadFile?: (file: FileItem) => void; downloadingKey?: string | null }) {
   return (
     <div className="flex flex-col gap-4 rounded-[20px] border border-black/[0.04] bg-white p-3.5 md:p-4">
       <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-2">
@@ -243,7 +246,14 @@ function ReferralCard({ header, note, files, priority, date = "1405/08/17", time
           <AttachmentsTitle variant="card" />
           <div className="flex flex-wrap gap-2" dir="ltr">
             {files.length > 0 ? (
-              files.map((file) => <FileChip key={`${file.name}-${file.size}`} file={file} onDownload={onDownloadFile ? () => onDownloadFile(file) : undefined} />)
+              files.map((file) => (
+                <FileChip
+                  key={`${file.name}-${file.size}`}
+                  file={file}
+                  isLoading={downloadingKey === `${file.name}-${file.size}-${file.flowId ?? ""}`}
+                  onDownload={onDownloadFile ? () => onDownloadFile(file) : undefined}
+                />
+              ))
             ) : (
               <span className="text-xs text-[#8A8A8A] ms-4">---</span>
             )}
@@ -280,7 +290,7 @@ const TYPE_LABELS: Record<string, string> = {
   user: "کاربر",
 };
 
-function LetterTimeline({ letter, onDownloadFile }: { letter: LetterData; onDownloadFile?: (file: FileItem) => void }) {
+function LetterTimeline({ letter, onDownloadFile, downloadingKey }: { letter: LetterData; onDownloadFile?: (file: FileItem) => void; downloadingKey?: string | null }) {
   const steps: LetterTimelineItem[] = letter.timeline;
 
   if (steps.length === 0) {
@@ -308,6 +318,7 @@ function LetterTimeline({ letter, onDownloadFile }: { letter: LetterData; onDown
                 date={step.date}
                 files={(step.attachments ?? []).map((file) => toFileItem(file, step.apiFlowId))}
                 onDownloadFile={onDownloadFile}
+                downloadingKey={downloadingKey}
                 header={
                   <>
                     <Party dot title={fromTypeLabel ? `از ${fromTypeLabel}` : "از ---"} name={step.fromName} />
@@ -393,6 +404,7 @@ const keepTypingLocal = (event: ReactKeyboardEvent<HTMLElement>) => {
 function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: (payload: OperationPayload) => void; }) {
   const [note, setNote] = useState("");
   const [files, setFiles] = useState<File[]>([]);
+  const uploadsRef = useRef(new Map<File, LetterUpload>());
   const [pending, setPending] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -446,6 +458,7 @@ function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: 
   const reset = () => {
     setNote("");
     setFiles([]);
+    uploadsRef.current = new Map();
     setPending(null);
     setIsSubmitting(false);
     setError("");
@@ -474,6 +487,9 @@ function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: 
           {
             comment: note,
             files,
+            uploadedFiles: files
+              .map((file) => uploadsRef.current.get(file))
+              .filter((upload): upload is LetterUpload => upload !== undefined),
             priority: letter.priority,
             to: recipient ? operationTargetOf(recipient) : undefined,
           },
@@ -524,7 +540,13 @@ function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: 
             onKeyDown={keepTypingLocal}
             onKeyUp={keepTypingLocal}
           />
-          <LetterFileDropzone files={files} onChange={setFiles} />
+          <LetterFileDropzone
+            files={files}
+            onChange={setFiles}
+            uploader={(file) => uploadLetterFile(file, role)}
+            onUploaded={(file, result) => uploadsRef.current.set(file, result as LetterUpload)}
+            onRemoved={(file) => uploadsRef.current.delete(file)}
+          />
         </div>
       </div>
       <ActionButtons actions={allowedActions} disabled={isSubmitting} onRun={handleAction} />
@@ -562,6 +584,8 @@ export function LetterDetailContent({
   onAction?: (letter: LetterData, payload: OperationPayload) => void;
 }) {
   const { role } = useActiveRole();
+  const [downloadingKey, setDownloadingKey] = useState<string | null>(null);
+  const [isDownloadingLetter, setIsDownloadingLetter] = useState(false);
   const pages = letter.pages?.length
     ? letter.pages
     : letter.apiId
@@ -574,6 +598,8 @@ export function LetterDetailContent({
       toast.danger("شناسه فایل یافت نشد");
       return;
     }
+    const key = `${file.name}-${file.size}-${file.flowId ?? ""}`;
+    setDownloadingKey(key);
     try {
       const url = await fetchLetterFileUrl(letter.apiId, file.fileId, role, file.flowId);
       const link = document.createElement("a");
@@ -586,6 +612,8 @@ export function LetterDetailContent({
       link.remove();
     } catch (error) {
       toast.danger(getErrorMessage(error, "دانلود فایل با خطا مواجه شد"));
+    } finally {
+      setDownloadingKey(null);
     }
   };
 
@@ -594,6 +622,7 @@ export function LetterDetailContent({
       toast.danger("شناسه نامه یافت نشد");
       return;
     }
+    setIsDownloadingLetter(true);
     try {
       const blob = await fetchLetterPrint(letter.apiId, role);
       const url = URL.createObjectURL(blob);
@@ -608,6 +637,8 @@ export function LetterDetailContent({
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) {
       toast.danger(getErrorMessage(error, "دانلود فایل با خطا مواجه شد"));
+    } finally {
+      setIsDownloadingLetter(false);
     }
   };
 
@@ -651,8 +682,8 @@ export function LetterDetailContent({
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
             <SectionTitle>محتوای نامه</SectionTitle>
-            <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-full bg-[#1D7BF2] px-3 text-[11px] text-white transition-opacity hover:opacity-90" type="button" onClick={() => void downloadLetter()}>
-              <DownloadIcon className="size-3" /> دانلود فایل
+            <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-full bg-[#1D7BF2] px-3 text-[11px] text-white transition-opacity hover:opacity-90 disabled:opacity-60" type="button" onClick={() => void downloadLetter()} disabled={isDownloadingLetter}>
+              {isDownloadingLetter ? <Spinner size="sm" color="current" /> : <DownloadIcon className="size-3" />} دانلود فایل
             </button>
           </div>
           <LetterBodyViewer pages={pages} />
@@ -662,7 +693,15 @@ export function LetterDetailContent({
           <AttachmentsTitle variant="summary" />
           <div className="flex flex-wrap gap-2" dir="ltr">
             {attachments.length > 0 ? (
-              attachments.map((file) => <FileChip key={`${file.name}-${file.size}`} file={file} variant="summary" onDownload={() => void downloadFile(file)} />)
+              attachments.map((file) => (
+                <FileChip
+                  key={`${file.name}-${file.size}`}
+                  file={file}
+                  variant="summary"
+                  isLoading={downloadingKey === `${file.name}-${file.size}-${file.flowId ?? ""}`}
+                  onDownload={() => void downloadFile(file)}
+                />
+              ))
             ) : (
               <span className="text-xs text-[#8A8A8A] ms-4">---</span>
             )}
@@ -671,7 +710,7 @@ export function LetterDetailContent({
       </div>
 
       {letter.apiId ? (
-        <LetterTimeline letter={letter} onDownloadFile={downloadFile} />
+        <LetterTimeline letter={letter} onDownloadFile={downloadFile} downloadingKey={downloadingKey} />
       ) : (
         <p className="mt-5 px-1 text-xs text-[#8A8A8A]">سابقه‌ای برای این نامه ثبت نشده است.</p>
       )}

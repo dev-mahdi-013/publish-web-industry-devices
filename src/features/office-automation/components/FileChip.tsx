@@ -41,16 +41,20 @@ export function toFileExt(name: string): FileExt {
 }
 
 /** A single attachment card: type icon, file name, size and an optional remove button. */
+import { Spinner } from "@heroui/react";
+
 export function FileChip({
   file,
   variant = "card",
   onRemove,
   onDownload,
+  isLoading = false,
 }: {
   file: FileItem;
   variant?: "card" | "summary";
   onRemove?: () => void;
   onDownload?: () => void;
+  isLoading?: boolean;
 }) {
   const { label, Icon } = FILE_META[file.ext];
 
@@ -96,6 +100,12 @@ export function FileChip({
         >
           <CloseIcon className="size-2.5" />
         </button>
+      )}
+
+      {isLoading && (
+        <div className="absolute inset-0 flex items-center justify-center rounded-[14px] bg-white/70">
+          <Spinner size="sm" color="current" />
+        </div>
       )}
     </div>
   );

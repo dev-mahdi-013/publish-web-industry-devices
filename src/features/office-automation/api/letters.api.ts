@@ -634,6 +634,7 @@ export type LetterOperation =
 export type LetterOperationValues = {
   comment: string;
   files: File[];
+  uploadedFiles?: LetterUpload[];
   priority?: LetterPriority;
   /** Required by `revive` and `referral`. */
   to?: { department: number; userRoleId?: string };
@@ -653,7 +654,7 @@ export function operationTargetOf(key: string): NonNullable<LetterOperationValue
 export async function runLetterOperation(
   letterId: string,
   operation: LetterOperation,
-  { comment, files, priority, to }: LetterOperationValues,
+  { comment, files, priority, to, uploadedFiles }: LetterOperationValues,
   role?: UserRole,
 ) {
   if (operation === "linkLetterToTarget") {
@@ -673,8 +674,11 @@ export async function runLetterOperation(
   if (needsTarget && !to) throw new Error("گیرنده انتخاب نشده است");
 
   // API examples accept files only for referral/revive. Other operations take comment only.
-  const uploaded: LetterUpload[] = [];
-  if (needsTarget) {
+  const uploaded: LetterUpload[] =
+    needsTarget && uploadedFiles && uploadedFiles.length > 0
+      ? uploadedFiles
+      : [];
+  if (needsTarget && uploaded.length === 0) {
     for (const file of files) uploaded.push(await uploadLetterFile(file, role));
   }
 

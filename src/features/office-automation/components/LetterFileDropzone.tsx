@@ -1,12 +1,14 @@
 import { useRef, useState } from "react";
 import { cn } from "@/lib/cn";
+import { getErrorMessage } from "@/lib/http";
+import { toast } from "@heroui/react";
+import { Spinner } from "@heroui/react";
 import { FileChip, FILE_META, formatSize, getExt, toFileExt } from "./FileChip";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 const ALLOWED_EXT = ["xlsx", "xls", "docx", "doc", "pdf", "png", "jpg", "jpeg"];
 const ACCEPT = ALLOWED_EXT.map((ext) => `.${ext}`).join(",");
 const UPLOAD_TYPES = ["xlsx", "docx", "pdf", "png", "jpg"] as const;
-
 
 const DROPZONE_BOX =
   "rounded-xl shadow-[0_0_1px_0_rgba(0,0,0,0.06),0_1px_2px_0_rgba(0,0,0,0.06),0_2px_4px_0_rgba(0,0,0,0.04)]";
@@ -24,7 +26,7 @@ function PlusIcon({ className }: { className?: string }) {
       stroke="currentColor"
       strokeLinecap="round"
       strokeLinejoin="round"
-      strokeWidth="1.8"
+      strokeWidth={1.8}
       viewBox="0 0 24 24"
     >
       <path d="M12 5v14M5 12h14" />
@@ -37,6 +39,9 @@ type LetterFileDropzoneProps = {
   onChange: (files: File[]) => void;
   surfaceClassName?: string;
   tileClassName?: string;
+  uploader?: (file: File) => Promise<unknown>;
+  onUploaded?: (file: File, result: unknown) => void;
+  onRemoved?: (file: File) => void;
 };
 
 export function LetterFileDropzone({
@@ -44,9 +49,13 @@ export function LetterFileDropzone({
   onChange,
   surfaceClassName = "bg-white",
   tileClassName = "bg-[#F4F4F4]",
+  uploader,
+  onUploaded,
+  onRemoved,
 }: LetterFileDropzoneProps) {
   const [errors, setErrors] = useState<string[]>([]);
   const [dragging, setDragging] = useState(false);
+  const [uploading, setUploading] = useState<Set<string>>(new Set());
   const inputRef = useRef<HTMLInputElement>(null);
 
   const openPicker = () => inputRef.current?.click();
@@ -72,12 +81,42 @@ export function LetterFileDropzone({
     }
 
     setErrors(messages);
-    if (accepted.length) onChange([...files, ...accepted]);
+    if (!accepted.length) {
+      if (inputRef.current) inputRef.current.value = "";
+      return;
+    }
+
+    onChange([...files, ...accepted]);
     if (inputRef.current) inputRef.current.value = "";
+
+    if (!uploader) return;
+
+    // Upload each accepted file one by one, showing loading per file.
+    (async () => {
+      for (const file of accepted) {
+        const key = fileKey(file);
+        setUploading((prev) => new Set(prev).add(key));
+        try {
+          const result = await uploader(file);
+          onUploaded?.(file, result);
+          toast.success(`فایل «${file.name}» آپلود شد`);
+        } catch (uploadError) {
+          toast.danger(getErrorMessage(uploadError, `آپلود فایل «${file.name}» انجام نشد`));
+        } finally {
+          setUploading((prev) => {
+            const next = new Set(prev);
+            next.delete(key);
+            return next;
+          });
+        }
+      }
+    })();
   };
 
-  const removeFile = (target: File) =>
+  const removeFile = (target: File) => {
+    onRemoved?.(target);
     onChange(files.filter((file) => fileKey(file) !== fileKey(target)));
+  };
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-2">
@@ -170,14 +209,24 @@ export function LetterFileDropzone({
 
       {files.length > 0 && (
         <div className="flex flex-wrap gap-2 pt-1" dir="ltr">
-          {files.map((file) => (
-            <FileChip
-              key={fileKey(file)}
-              file={{ name: file.name, size: formatSize(file.size), ext: toFileExt(file.name) }}
-              variant="summary"
-              onRemove={() => removeFile(file)}
-            />
-          ))}
+          {files.map((file) => {
+            const key = fileKey(file);
+            const isUploading = uploading.has(key);
+            return (
+              <div key={key} className="relative">
+                <FileChip
+                  file={{ name: file.name, size: formatSize(file.size), ext: toFileExt(file.name) }}
+                  variant="summary"
+                  onRemove={isUploading ? undefined : () => removeFile(file)}
+                />
+                {isUploading && (
+                  <div className="absolute inset-0 flex items-center justify-center rounded-[14px] bg-white/70">
+                    <Spinner size="sm" color="current" />
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

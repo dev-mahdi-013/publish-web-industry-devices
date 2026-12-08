@@ -292,6 +292,11 @@ export function ComposeLetterDialog({ isOpen, onOpenChange }: ComposeLetterDialo
                         surfaceClassName="!bg-[#F4F4F4]"
                         tileClassName="bg-[#EFEFF0]"
                         onChange={setAttachments}
+                        uploader={(file) => uploadLetterFile(file, role)}
+                        onUploaded={(file, result) => {
+                          uploadsRef.current.set(file, result as LetterUpload);
+                        }}
+                        onRemoved={(file) => uploadsRef.current.delete(file)}
                       />
                   </div>
 
