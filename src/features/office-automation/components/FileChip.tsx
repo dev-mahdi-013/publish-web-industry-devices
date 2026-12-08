@@ -48,12 +48,14 @@ export function FileChip({
   variant = "card",
   onRemove,
   onDownload,
+  onPreview,
   isLoading = false,
 }: {
   file: FileItem;
   variant?: "card" | "summary";
   onRemove?: () => void;
   onDownload?: () => void;
+  onPreview?: () => void;
   isLoading?: boolean;
 }) {
   const { label, Icon } = FILE_META[file.ext];
@@ -67,7 +69,17 @@ export function FileChip({
       dir="ltr"
       title={file.name}
     >
-      {onDownload ? (
+      {onPreview ? (
+        <button
+          aria-label={`مشاهده ${file.name}`}
+          className="flex h-10 w-8 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[9px] bg-[#EFEFF0] transition-colors hover:bg-[#E3E3E3]"
+          type="button"
+          onClick={onPreview}
+        >
+          <Icon className="size-4 text-[#222222]" />
+          <span className="mt-1 text-[9px] leading-none font-medium text-black">{label}</span>
+        </button>
+      ) : onDownload ? (
         <button
           aria-label={`دانلود ${file.name}`}
           className="flex h-10 w-8 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[9px] bg-[#EFEFF0] transition-colors hover:bg-[#E3E3E3]"

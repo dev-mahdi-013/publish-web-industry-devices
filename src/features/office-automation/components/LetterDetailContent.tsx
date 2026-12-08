@@ -32,7 +32,7 @@ import {
   toPartyType,
 } from "../utils/letterPermissions";
 import type { LetterTimelineItem, LetterTimelineTone, OfficeLetter } from "../data";
-import { FileChip, toFileExt, type FileItem } from "./FileChip";
+import { FileChip, getExt, toFileExt, type FileItem } from "./FileChip";
 import { ClassificationChip, LetterStatusChip, PriorityChip } from "./LetterChip";
 import { LetterFileDropzone } from "./LetterFileDropzone";
 import { SendToDialog } from "./SendToDialog";
@@ -228,7 +228,7 @@ function Party({ title, name, dot = false }: { title: string; name?: string; dot
   );
 }
 
-function ReferralCard({ header, note, files, priority, date = "1405/08/17", time = "13:51", onDownloadFile, downloadingKey }: { header: ReactNode; note?: string; files: FileItem[]; priority?: ReactNode; date?: string; time?: string; onDownloadFile?: (file: FileItem) => void; downloadingKey?: string | null }) {
+function ReferralCard({ header, note, files, priority, date = "1405/08/17", time = "13:51", onDownloadFile, onPreviewFile, downloadingKey }: { header: ReactNode; note?: string; files: FileItem[]; priority?: ReactNode; date?: string; time?: string; onDownloadFile?: (file: FileItem) => void; onPreviewFile?: (file: FileItem) => void; downloadingKey?: string | null }) {
   return (
     <div className="flex flex-col gap-4 rounded-[20px] border border-black/[0.04] bg-white p-3.5 md:p-4">
       <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-2">
@@ -252,6 +252,11 @@ function ReferralCard({ header, note, files, priority, date = "1405/08/17", time
                   file={file}
                   isLoading={downloadingKey === `${file.name}-${file.size}-${file.flowId ?? ""}`}
                   onDownload={onDownloadFile ? () => onDownloadFile(file) : undefined}
+                  onPreview={
+                    onPreviewFile && (getExt(file.name) === "png" || getExt(file.name) === "jpg" || getExt(file.name) === "jpeg")
+                      ? () => onPreviewFile(file)
+                      : undefined
+                  }
                 />
               ))
             ) : (
@@ -290,7 +295,7 @@ const TYPE_LABELS: Record<string, string> = {
   user: "کاربر",
 };
 
-function LetterTimeline({ letter, onDownloadFile, downloadingKey }: { letter: LetterData; onDownloadFile?: (file: FileItem) => void; downloadingKey?: string | null }) {
+function LetterTimeline({ letter, onDownloadFile, onPreviewFile, downloadingKey }: { letter: LetterData; onDownloadFile?: (file: FileItem) => void; onPreviewFile?: (file: FileItem) => void; downloadingKey?: string | null }) {
   const steps: LetterTimelineItem[] = letter.timeline;
 
   if (steps.length === 0) {
@@ -318,6 +323,7 @@ function LetterTimeline({ letter, onDownloadFile, downloadingKey }: { letter: Le
                 date={step.date}
                 files={(step.attachments ?? []).map((file) => toFileItem(file, step.apiFlowId))}
                 onDownloadFile={onDownloadFile}
+                onPreviewFile={onPreviewFile}
                 downloadingKey={downloadingKey}
                 header={
                   <>
@@ -586,6 +592,7 @@ export function LetterDetailContent({
   const { role } = useActiveRole();
   const [downloadingKey, setDownloadingKey] = useState<string | null>(null);
   const [isDownloadingLetter, setIsDownloadingLetter] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const pages = letter.pages?.length
     ? letter.pages
     : letter.apiId
@@ -616,6 +623,21 @@ export function LetterDetailContent({
       setDownloadingKey(null);
     }
   };
+
+  const previewFile = async (file: FileItem) => {
+    if (!letter.apiId || !file.fileId) {
+      toast.danger("شناسه فایل یافت نشد");
+      return;
+    }
+    try {
+      const url = await fetchLetterFileUrl(letter.apiId, file.fileId, role, file.flowId);
+      setPreviewUrl(url);
+    } catch (error) {
+      toast.danger(getErrorMessage(error, "مشاهده فایل با خطا مواجه شد"));
+    }
+  };
+
+  const closePreview = () => setPreviewUrl(null);
 
   const downloadLetter = async () => {
     if (!letter.apiId) {
@@ -700,6 +722,11 @@ export function LetterDetailContent({
                   variant="summary"
                   isLoading={downloadingKey === `${file.name}-${file.size}-${file.flowId ?? ""}`}
                   onDownload={() => void downloadFile(file)}
+                  onPreview={
+                    getExt(file.name) === "png" || getExt(file.name) === "jpg" || getExt(file.name) === "jpeg"
+                      ? () => void previewFile(file)
+                      : undefined
+                  }
                 />
               ))
             ) : (
@@ -710,12 +737,33 @@ export function LetterDetailContent({
       </div>
 
       {letter.apiId ? (
-        <LetterTimeline letter={letter} onDownloadFile={downloadFile} downloadingKey={downloadingKey} />
+        <LetterTimeline letter={letter} onDownloadFile={downloadFile} onPreviewFile={previewFile} downloadingKey={downloadingKey} />
       ) : (
         <p className="mt-5 px-1 text-xs text-[#8A8A8A]">سابقه‌ای برای این نامه ثبت نشده است.</p>
       )}
 
       <OperationsPanel letter={letter} onAction={(payload) => onAction?.(letter, payload)} />
+
+      {previewUrl && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          onClick={closePreview}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="relative max-h-[90vh] max-w-[90vw]" onClick={(e) => e.stopPropagation()}>
+            <button
+              aria-label="بستن"
+              className="absolute -top-3 -right-3 flex size-8 items-center justify-center rounded-full bg-white text-black shadow"
+              type="button"
+              onClick={closePreview}
+            >
+              ×
+            </button>
+            <img alt="پیش‌نمایش" className="max-h-[90vh] max-w-[90vw] rounded-lg" src={previewUrl} />
+          </div>
+        </div>
+      )}
     </>
   );
 }

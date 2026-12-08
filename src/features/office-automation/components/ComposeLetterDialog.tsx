@@ -12,12 +12,13 @@ import {
   saveLetterDraft,
   sendLetter,
   uploadLetterFile,
+  fetchLetterFileUrl,
   type LetterTarget,
   type LetterUpload,
 } from "../api/letters.api";
 import { useActiveRole } from "../hooks/useOfficeLetters";
 import { letterPriorityStyles, type LetterAttachment, type LetterClassification, type LetterPriority, type OfficeLetter } from "../data";
-import { FileChip, toFileExt } from "./FileChip";
+import { FileChip, getExt, toFileExt } from "./FileChip";
 import { LetterFileDropzone } from "./LetterFileDropzone";
 import { LetterEditor } from "./LetterEditor";
 import { SendToDialog } from "./SendToDialog";
@@ -72,6 +73,7 @@ export function ComposeLetterDialog({ isOpen, onOpenChange, letter = null }: Com
   const selectionRef = useRef(0);
   const [attachments, setAttachments] = useState<File[]>([]);
   const [existingAttachments, setExistingAttachments] = useState<LetterAttachment[]>([]);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isSendOpen, setSendOpen] = useState(false);
   const [draftId, setDraftId] = useState<string | null>(null);
   const [isSaving, setSaving] = useState(false);
@@ -84,6 +86,19 @@ export function ComposeLetterDialog({ isOpen, onOpenChange, letter = null }: Com
 
   const { role } = useActiveRole();
   const queryClient = useQueryClient();
+
+  const previewExistingAttachment = async (file: LetterAttachment) => {
+    if (!letter?.apiId || !file.fileId) {
+      toast.danger("شناسه فایل یافت نشد");
+      return;
+    }
+    try {
+      const url = await fetchLetterFileUrl(letter.apiId, file.fileId, role);
+      setPreviewUrl(url);
+    } catch (error) {
+      toast.danger(getErrorMessage(error, "مشاهده فایل با خطا مواجه شد"));
+    }
+  };
   // Files already sent to the server, so saving again does not upload them twice.
   const uploadsRef = useRef(new Map<File, LetterUpload>());
   // Reused by a retried create, so the server does not make a second draft.
@@ -349,6 +364,11 @@ export function ComposeLetterDialog({ isOpen, onOpenChange, letter = null }: Com
                                   prev.filter((_, itemIndex) => itemIndex !== index),
                                 )
                               }
+                              onPreview={
+                                (getExt(file.name) === "png" || getExt(file.name) === "jpg" || getExt(file.name) === "jpeg") && letter?.apiId && file.fileId
+                                  ? () => void previewExistingAttachment(file)
+                                  : undefined
+                              }
                             />
                           ))}
                         </div>
@@ -415,6 +435,27 @@ export function ComposeLetterDialog({ isOpen, onOpenChange, letter = null }: Com
         </Modal.Dialog>
       </Modal.Container>
       </Modal.Backdrop>
+      )}
+
+      {previewUrl && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4"
+          onClick={() => setPreviewUrl(null)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="relative max-h-[90vh] max-w-[90vw]" onClick={(e) => e.stopPropagation()}>
+            <button
+              aria-label="بستن"
+              className="absolute -top-3 -right-3 flex size-8 items-center justify-center rounded-full bg-white text-black shadow"
+              type="button"
+              onClick={() => setPreviewUrl(null)}
+            >
+              ×
+            </button>
+            <img alt="پیش‌نمایش" className="max-h-[90vh] max-w-[90vw] rounded-lg" src={previewUrl} />
+          </div>
+        </div>
       )}
 
     </>

@@ -56,6 +56,7 @@ export function LetterFileDropzone({
   const [errors, setErrors] = useState<string[]>([]);
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState<Set<string>>(new Set());
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const openPicker = () => inputRef.current?.click();
@@ -116,6 +117,11 @@ export function LetterFileDropzone({
   const removeFile = (target: File) => {
     onRemoved?.(target);
     onChange(files.filter((file) => fileKey(file) !== fileKey(target)));
+  };
+
+  const closePreview = () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setPreviewUrl(null);
   };
 
   return (
@@ -218,6 +224,11 @@ export function LetterFileDropzone({
                   file={{ name: file.name, size: formatSize(file.size), ext: toFileExt(file.name) }}
                   variant="summary"
                   onRemove={isUploading ? undefined : () => removeFile(file)}
+                  onPreview={
+                    !isUploading && (getExt(file.name) === "png" || getExt(file.name) === "jpg" || getExt(file.name) === "jpeg")
+                      ? () => setPreviewUrl(URL.createObjectURL(file))
+                      : undefined
+                  }
                 />
                 {isUploading && (
                   <div className="absolute inset-0 flex items-center justify-center rounded-[14px] bg-white/70">
@@ -227,6 +238,27 @@ export function LetterFileDropzone({
               </div>
             );
           })}
+        </div>
+      )}
+
+      {previewUrl && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          onClick={closePreview}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="relative max-h-[90vh] max-w-[90vw]" onClick={(e) => e.stopPropagation()}>
+            <button
+              aria-label="بستن"
+              className="absolute -top-3 -right-3 flex size-8 items-center justify-center rounded-full bg-white text-black shadow"
+              type="button"
+              onClick={closePreview}
+            >
+              ×
+            </button>
+            <img alt="پیش‌نمایش" className="max-h-[90vh] max-w-[90vw] rounded-lg" src={previewUrl} />
+          </div>
         </div>
       )}
     </div>
