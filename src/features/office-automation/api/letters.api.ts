@@ -172,6 +172,7 @@ type ApiLetter = {
   date?: number | string;
   files?: ApiFile[];
   attachments?: ApiFile[];
+  attachedFiles?: ApiFile[];
   letter?: ApiLetter;
   endDate?: number | null;
   linkedCompany?: unknown;
@@ -279,7 +280,8 @@ function letterDate(item: ApiLetter) {
 }
 
 function filesOf(item: ApiLetter): LetterAttachment[] {
-  const files = item.files ?? item.attachments ?? latestVersion(item)?.attachedFiles ?? [];
+  const files =
+    item.files ?? item.attachments ?? item.attachedFiles ?? latestVersion(item)?.attachedFiles ?? [];
   return fileList(files);
 }
 

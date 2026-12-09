@@ -23,6 +23,12 @@ const messages: Record<string, string> = {
   "letter not found or you not access to modify it": "نامه پیدا نشد یا اجازهٔ ویرایش آن را ندارید",
   "operation not allowed in this time": "انجام این عملیات در این زمان مجاز نیست",
   "this user already have the role": "این شخص در حال حاضر همین سمت را دارد",
+  "file not found or you not access to get file in this letter":
+    "فایل پیدا نشد یا دسترسی به آن ندارید",
+  "draft letter does not exist or you not access to it":
+    "پیش‌نویس پیدا نشد یا دسترسی به آن ندارید",
+  "draft letter not found or you not access to it":
+    "پیش‌نویس پیدا نشد یا دسترسی به آن ندارید",
 };
 
 /** Authorization is the session token joined to the role the user is acting as, like the commerce service. */

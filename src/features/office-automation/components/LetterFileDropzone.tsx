@@ -138,7 +138,7 @@ export function LetterFileDropzone({
 
       <div
         className={cn(
-          "flex !h-[102px] w-full shrink-0 cursor-pointer items-center justify-between gap-3 p-3.5 outline-none transition-all focus-visible:ring-2 focus-visible:ring-[#1D7BF2]/40",
+          "flex !h-auto w-full shrink-0 cursor-pointer flex-col items-start justify-center gap-3 p-3.5 outline-none transition-all focus-visible:ring-2 focus-visible:ring-[#1D7BF2]/40 sm:!h-[102px] sm:flex-row sm:items-center sm:justify-between",
           DROPZONE_BOX,
           surfaceClassName,
           dragging && "bg-[#F3F8FF] ring-2 ring-[#1D7BF2]/30",
@@ -184,7 +184,7 @@ export function LetterFileDropzone({
           <span className="text-xs text-[#9A9A9A]">حداکثر ۵ مگابایت حجم فایل باشد</span>
         </div>
 
-        <div className="flex shrink-0 gap-1.5" dir="ltr">
+        <div className="flex w-full shrink-0 justify-center gap-1.5 sm:w-auto sm:justify-start" dir="ltr">
           {UPLOAD_TYPES.map((ext) => {
             const { label, Icon } = FILE_META[ext];
             return (

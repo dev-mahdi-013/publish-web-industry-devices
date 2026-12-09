@@ -632,8 +632,8 @@ export function LetterDetailContent({
     try {
       const url = await fetchLetterFileUrl(letter.apiId, file.fileId, role, file.flowId);
       setPreviewUrl(url);
-    } catch (error) {
-      toast.danger(getErrorMessage(error, "مشاهده فایل با خطا مواجه شد"));
+    } catch {
+      toast.danger("این فایل فعلاً قابل نمایش نیست");
     }
   };
 

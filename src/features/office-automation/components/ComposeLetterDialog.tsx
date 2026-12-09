@@ -1,6 +1,7 @@
 import { Button, Checkbox, FieldError, Input, Label, Modal, TextField } from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { CloseIcon } from "@solar-icons/react/linear/close";
+import { PaperclipIcon } from "@solar-icons/react/linear/paperclip";
 import { useEffect, useRef, useState } from "react";
 import { getErrorMessage } from "@/lib/http";
 import { toast } from "@heroui/react";
@@ -74,6 +75,8 @@ export function ComposeLetterDialog({ isOpen, onOpenChange, letter = null }: Com
   const [attachments, setAttachments] = useState<File[]>([]);
   const [existingAttachments, setExistingAttachments] = useState<LetterAttachment[]>([]);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewingFileId, setPreviewingFileId] = useState<string | null>(null);
+  const previewLockRef = useRef(false);
   const [isSendOpen, setSendOpen] = useState(false);
   const [draftId, setDraftId] = useState<string | null>(null);
   const [isSaving, setSaving] = useState(false);
@@ -92,11 +95,18 @@ export function ComposeLetterDialog({ isOpen, onOpenChange, letter = null }: Com
       toast.danger("شناسه فایل یافت نشد");
       return;
     }
+    // Ignore repeated clicks until the current request finishes.
+    if (previewLockRef.current) return;
+    previewLockRef.current = true;
+    setPreviewingFileId(file.fileId);
     try {
       const url = await fetchLetterFileUrl(letter.apiId, file.fileId, role);
       setPreviewUrl(url);
-    } catch (error) {
-      toast.danger(getErrorMessage(error, "مشاهده فایل با خطا مواجه شد"));
+    } catch {
+      toast.danger("این فایل فعلاً قابل نمایش نیست");
+    } finally {
+      previewLockRef.current = false;
+      setPreviewingFileId(null);
     }
   };
   // Files already sent to the server, so saving again does not upload them twice.
@@ -349,30 +359,39 @@ export function ComposeLetterDialog({ isOpen, onOpenChange, letter = null }: Com
                 ) : null}
               </div>
 
-
-              <div className="flex  flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                  <div className="lg:w-[400px] lg:h-[91px]">
-                      {existingAttachments.length > 0 && (
-                        <div className="mb-2 flex flex-wrap gap-2" dir="ltr">
-                          {existingAttachments.map((file, index) => (
-                            <FileChip
-                              key={`${file.fileId ?? file.id}-${index}`}
-                              file={{ name: file.name, size: file.size || "---", ext: toFileExt(file.name) }}
-                              variant="summary"
-                              onRemove={() =>
-                                setExistingAttachments((prev) =>
-                                  prev.filter((_, itemIndex) => itemIndex !== index),
-                                )
-                              }
+              {existingAttachments.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  <span className="flex items-center gap-2 self-start text-base font-medium text-[#222222]">
+                    <span className="flex size-6 items-center justify-center rounded-full border border-black/15">
+                      <PaperclipIcon className="size-3.5" />
+                    </span>
+                    پیوست‌ها
+                  </span>
+                <div className="flex flex-wrap gap-2" dir="ltr">
+                  {existingAttachments.map((file, index) => (
+                    <FileChip
+                      key={`${file.fileId ?? file.id}-${index}`}
+                      file={{ name: file.name, size: file.size || "---", ext: toFileExt(file.name) }}
+                      variant="summary"
+                      onRemove={() =>
+                        setExistingAttachments((prev) =>
+                          prev.filter((_, itemIndex) => itemIndex !== index),
+                        )
+                      }
+                                                    isLoading={previewingFileId === file.fileId}
                               onPreview={
                                 (getExt(file.name) === "png" || getExt(file.name) === "jpg" || getExt(file.name) === "jpeg") && letter?.apiId && file.fileId
                                   ? () => void previewExistingAttachment(file)
                                   : undefined
                               }
-                            />
-                          ))}
-                        </div>
-                      )}
+                    />
+                  ))}
+                </div>
+                </div>
+              )}
+
+              <div className="flex  flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                  <div className="lg:w-[400px] lg:h-[91px]">
                       <LetterFileDropzone
                         files={attachments}
                         surfaceClassName="!bg-[#F4F4F4]"
