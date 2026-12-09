@@ -23,10 +23,12 @@ type DataTableProps = {
   isLoading?: boolean;
   /** Shown inside the table body when there are no rows. */
   emptyMessage?: ReactNode;
+  /** Extra background classes for a row, by its index. */
+  rowClassName?: (index: number) => string;
 };
 
 const headerCellClassName = "text-start text-label font-medium text-(--dash-muted) whitespace-nowrap";
-const cellClassName = "bg-white py-4 text-note whitespace-nowrap";
+const cellClassName = "py-4 text-note whitespace-nowrap bg-inherit";
 
 /** Officers-style table card (white, rounded, sticky header) used by the contract report tabs. */
 export function DataTable({
@@ -41,6 +43,7 @@ export function DataTable({
   isLoading = false,
   emptyMessage,
   scrollClassName = "overflow-auto",
+  rowClassName,
 }: DataTableProps) {
   const items = rows.map((cells, index) => ({ cells, rowKey: index }));
   const cardRef = useRef<HTMLDivElement>(null);
@@ -80,7 +83,7 @@ export function DataTable({
             </Table.Header>
             <Table.Body items={items}>
               {(item) => (
-                <Table.Row id={item.rowKey} className={cn(onRowClick && "cursor-pointer")}>
+                <Table.Row id={item.rowKey} className={cn(rowClassName ? rowClassName(item.rowKey) : "bg-white", onRowClick && "cursor-pointer")}>
                   {item.cells.map((cell, cellIndex) => (
                     <Table.Cell key={cellIndex} className={cn(cellClassName, cellPaddingClassName)}>
                       {cell}

@@ -1,4 +1,5 @@
 import { PaperclipIcon } from "@solar-icons/react/linear/paperclip";
+import { PlaneIcon } from "@solar-icons/react/linear/plane";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useRef,
@@ -22,6 +23,7 @@ import {
   type LetterUpload,
 } from "../api/letters.api";
 import { useActiveRole } from "../hooks/useOfficeLetters";
+import { looksLikeHtml, sanitizeLetterHtml } from "../utils/letterHtml";
 import { appRoleOf } from "@/shared/profile/roles";
 import {
   getAllowedActions,
@@ -279,11 +281,12 @@ const TIMELINE_STYLE: Record<LetterTimelineTone, { color: string; icon: IconType
   accent: { color: "bg-[#F2B173]", icon: SwapIcon },
 };
 
-const toFileItem = (file: { name: string; size: string; fileId?: string }, flowId?: string): FileItem => ({
+const toFileItem = (file: { name: string; size: string; fileId?: string; apiFileId?: string }, flowId?: string): FileItem => ({
   name: file.name,
   size: file.size,
   ext: toFileExt(file.name),
   fileId: file.fileId,
+  apiFileId: file.apiFileId,
   flowId,
 });
 
@@ -296,6 +299,8 @@ const TYPE_LABELS: Record<string, string> = {
 };
 
 function LetterTimeline({ letter, onDownloadFile, onPreviewFile, downloadingKey }: { letter: LetterData; onDownloadFile?: (file: FileItem) => void; onPreviewFile?: (file: FileItem) => void; downloadingKey?: string | null }) {
+  const { role } = useActiveRole();
+  const appRole = appRoleOf(role);
   const steps: LetterTimelineItem[] = letter.timeline;
 
   if (steps.length === 0) {
@@ -310,6 +315,21 @@ function LetterTimeline({ letter, onDownloadFile, onPreviewFile, downloadingKey 
 
         const fromTypeLabel = step.from ? (TYPE_LABELS[step.from] || step.from) : null;
         const toTypeLabel = step.to ? (TYPE_LABELS[step.to] || step.to) : null;
+        // If from or to carries a userRoleId matching the selected role, the town boss is the creator.
+        const roleMatches =
+          (step.fromUserRoleId != null && String(step.fromUserRoleId) === String(role?.id)) ||
+          (step.toUserRoleId != null && String(step.toUserRoleId) === String(role?.id));
+        const involvesTownBoss =
+          fromTypeLabel === "مدیر عامل شهرک صنعتی" || toTypeLabel === "مدیر عامل شهرک صنعتی";
+        const hideFrom = appRole === "town-boss" && (roleMatches || involvesTownBoss);
+
+        const toType = step.toType ?? null;
+        const toUserRoleId = step.toUserRoleId;
+        const flowEndDate = step.endDate;
+        const showAwaitingSafety =
+          toType === "townDepartment" &&
+          (toUserRoleId == null || toUserRoleId === "") &&
+          !(typeof flowEndDate === "number" && flowEndDate > 0);
 
         return (
           <TimelineItem key={step.id} color={color} icon={icon} last={last}>
@@ -327,17 +347,14 @@ function LetterTimeline({ letter, onDownloadFile, onPreviewFile, downloadingKey 
                 downloadingKey={downloadingKey}
                 header={
                   <>
-                    <Party dot title={fromTypeLabel ? `از ${fromTypeLabel}` : "از ---"} name={step.fromName} />
-                    {step.to && (
-                      <>
-                        <span aria-hidden className="h-px w-8 bg-black/10" />
-                        <Party title={`به ${toTypeLabel || "---"}`} name={step.toName} />
-                      </>
-                    )}
+                    {!hideFrom && <Party dot title={fromTypeLabel ? `از ${fromTypeLabel}` : "از ---"} name={step.fromName} />}
+                    {!hideFrom && step.to && <span aria-hidden className="h-px w-8 bg-black/10" />}
+                    {step.to && <Party title={`به ${toTypeLabel || "---"}`} name={step.toName} />}
+                    {showAwaitingSafety && <Chip tone="pink">در انتظار پذیرش بخش ایمنی</Chip>}
                   </>
                 }
                 note={step.note}
-                priority={<PriorityChip priority={letter.priority} />}
+                priority={<PriorityChip priority={step.priority ?? "normal"} />}
                 time={step.time}
               />
             )}
@@ -350,15 +367,29 @@ function LetterTimeline({ letter, onDownloadFile, onPreviewFile, downloadingKey 
 
 /* ------------------------------- Letter body ------------------------------- */
 
-function LetterBodyViewer({ pages }: { pages: string[] }) {
+/** The body styling of the letter views, applied to the tags the editor writes. */
+const LETTER_BODY_CLASS =
+  "rounded-[20px] bg-white p-5 text-justify text-base text-[#222222] " +
+  "[&_h1]:my-2 [&_h1]:text-xl [&_h1]:font-bold [&_h2]:my-2 [&_h2]:text-lg [&_h2]:font-bold [&_h3]:my-2 [&_h3]:text-base [&_h3]:font-bold " +
+  "[&_p]:my-1 [&_strong]:font-bold [&_b]:font-bold " +
+  "[&_blockquote]:my-2 [&_blockquote]:border-r-4 [&_blockquote]:border-[#D0D5DD] [&_blockquote]:pr-3 [&_blockquote]:text-[#52525B] " +
+  "[&_ul]:list-disc [&_ul]:pr-5 [&_ol]:list-decimal [&_ol]:pr-5 [&_li]:my-0.5";
+
+function LetterBodyViewer({ pages, html }: { pages: string[]; html?: string }) {
   const [page, setPage] = useState(0);
   const navButton = "flex cursor-pointer items-center gap-1 font-medium text-[#222222] disabled:cursor-default disabled:font-normal disabled:text-[#B5B5B5]";
+  // The body is read as markup only when it really holds markup; any other body
+  // stays plain text, so tags never show in the letter.
+  const source = html && looksLikeHtml(html) ? html : pages[page] ?? "";
+  const markup = looksLikeHtml(source);
 
   return (
     <>
-      <p className="rounded-[20px] bg-white p-5 text-justify text-base whitespace-pre-line text-[#222222]">
-        {pages[page]}
-      </p>
+      {markup ? (
+        <div className={LETTER_BODY_CLASS} dangerouslySetInnerHTML={{ __html: sanitizeLetterHtml(source) }} dir="rtl" />
+      ) : (
+        <p className={cn(LETTER_BODY_CLASS, "whitespace-pre-line")}>{source}</p>
+      )}
       <div className="flex items-center justify-between px-1 text-xs text-[#8A8A8A]">
         <span>صفحه {toFa(page + 1)} از {toFa(pages.length)}</span>
         {pages.length > 1 && (
@@ -376,6 +407,61 @@ function LetterBodyViewer({ pages }: { pages: string[] }) {
         )}
       </div>
     </>
+  );
+}
+
+/* ----------------------------- Send to company ----------------------------- */
+
+function linkSendTargetCompany(value: unknown): string | undefined {
+  if (typeof value === "string" && value.trim()) return value.trim();
+  if (!value || typeof value !== "object") return undefined;
+  const record = value as Record<string, unknown>;
+  // Direct string fields.
+  for (const key of ["companyName", "name", "title", "target", "value", "label"]) {
+    const candidate = record[key];
+    if (typeof candidate === "string" && candidate.trim()) return candidate.trim();
+  }
+  // Nested shapes: data.company.companyName, company.companyName, etc.
+  const nestedSources = [record.data, record.company, record.target, record.value, record.label];
+  for (const source of nestedSources) {
+    const found = linkSendTargetCompany(source);
+    if (found) return found;
+  }
+  // data.company nested.
+  if (record.data && typeof record.data === "object") {
+    const dataRecord = record.data as Record<string, unknown>;
+    const company = dataRecord.company;
+    if (company && typeof company === "object") {
+      const companyRecord = company as Record<string, unknown>;
+      for (const key of ["companyName", "name", "title"]) {
+        const candidate = companyRecord[key];
+        if (typeof candidate === "string" && candidate.trim()) return candidate.trim();
+      }
+    }
+  }
+  return undefined;
+}
+
+function SendToCompanyButton({ company, onClick, disabled }: { company: string; onClick?: () => void; disabled?: boolean }) {
+  return (
+    <div className="flex max-w-full mt-5 justify-end">
+      <button
+        className="flex h-[40px] w-fit max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-full sm:gap-3 bg-[#0A84FF] ps-1 pe-4 text-white transition-opacity hover:opacity-90 active:opacity-80 disabled:cursor-not-allowed disabled:opacity-60"
+        type="button"
+        disabled={disabled}
+        onClick={onClick}
+      >
+        <span className="mr-1 flex w-[28px] h-[28px] shrink-0 items-center justify-center rounded-full bg-white text-[#0A84FF]">
+          <PlaneIcon className="size-4" />
+        </span>
+        <span className="text-xs font-semibold whitespace-nowrap">ارسال به شرکت پیوست شده</span>
+        <span aria-hidden className="hidden h-3 w-px shrink-0 bg-white/50 sm:block" />
+        <span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
+          <span className="hidden text-xs font-normal text-white/70 sm:inline">نام شرکت</span>
+          <span className="truncate text-xs font-bold" dir="ltr">{company}</span>
+        </span>
+      </button>
+    </div>
   );
 }
 
@@ -549,7 +635,7 @@ function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: 
           <LetterFileDropzone
             files={files}
             onChange={setFiles}
-            uploader={(file) => uploadLetterFile(file, role)}
+            uploader={(file, onProgress) => uploadLetterFile(file, role, onProgress)}
             onUploaded={(file, result) => uploadsRef.current.set(file, result as LetterUpload)}
             onRemoved={(file) => uploadsRef.current.delete(file)}
           />
@@ -593,6 +679,8 @@ export function LetterDetailContent({
   const [downloadingKey, setDownloadingKey] = useState<string | null>(null);
   const [isDownloadingLetter, setIsDownloadingLetter] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [isLinking, setIsLinking] = useState(false);
+  const queryClient = useQueryClient();
   const pages = letter.pages?.length
     ? letter.pages
     : letter.apiId
@@ -601,14 +689,15 @@ export function LetterDetailContent({
   const attachments: FileItem[] = letter.attachments.map((file) => toFileItem(file));
 
   const downloadFile = async (file: FileItem) => {
-    if (!letter.apiId || !file.fileId) {
+    const fileId = file.fileId ?? file.apiFileId;
+    if (!letter.apiId || !fileId) {
       toast.danger("شناسه فایل یافت نشد");
       return;
     }
     const key = `${file.name}-${file.size}-${file.flowId ?? ""}`;
     setDownloadingKey(key);
     try {
-      const url = await fetchLetterFileUrl(letter.apiId, file.fileId, role, file.flowId);
+      const url = await fetchLetterFileUrl(letter.apiId, fileId, role, file.flowId);
       const link = document.createElement("a");
       link.href = url;
       link.download = file.name;
@@ -625,12 +714,13 @@ export function LetterDetailContent({
   };
 
   const previewFile = async (file: FileItem) => {
-    if (!letter.apiId || !file.fileId) {
+    const fileId = file.fileId ?? file.apiFileId;
+    if (!letter.apiId || !fileId) {
       toast.danger("شناسه فایل یافت نشد");
       return;
     }
     try {
-      const url = await fetchLetterFileUrl(letter.apiId, file.fileId, role, file.flowId);
+      const url = await fetchLetterFileUrl(letter.apiId, fileId, role, file.flowId);
       setPreviewUrl(url);
     } catch {
       toast.danger("این فایل فعلاً قابل نمایش نیست");
@@ -638,6 +728,41 @@ export function LetterDetailContent({
   };
 
   const closePreview = () => setPreviewUrl(null);
+
+  const linkSendTargetValue =
+    letter.linkSendTarget ??
+    letter.timeline?.map((step) => step.linkSendTarget).find((value) => value != null) ??
+    letter.letterFlow?.map((step) => step.linkSendTarget).find((value) => value != null);
+  const companyForSendToCompany =
+    linkSendTargetCompany(linkSendTargetValue) ?? letter.company ?? "واحد صنعتی";
+
+  const handleSendToCompany = async () => {
+    if (!letter.apiId) {
+      toast.danger("شناسه نامه یافت نشد");
+      return;
+    }
+    setIsLinking(true);
+    try {
+      await runLetterOperation(
+        letter.apiId,
+        "linkLetterToTarget",
+        {
+          comment: "",
+          files: [],
+          uploadedFiles: [],
+          priority: letter.priority,
+        },
+        role,
+      );
+      await queryClient.invalidateQueries({ queryKey: ["industry", "letter"] });
+      await queryClient.invalidateQueries({ queryKey: ["industry", "letters"] });
+      toast.success("عملیات با موفقیت انجام شد");
+    } catch (error) {
+      toast.danger(getErrorMessage(error, "انجام عملیات ممکن نشد"));
+    } finally {
+      setIsLinking(false);
+    }
+  };
 
   const downloadLetter = async () => {
     if (!letter.apiId) {
@@ -708,14 +833,14 @@ export function LetterDetailContent({
               {isDownloadingLetter ? <Spinner size="sm" color="current" /> : <DownloadIcon className="size-3" />} دانلود فایل
             </button>
           </div>
-          <LetterBodyViewer pages={pages} />
+          <LetterBodyViewer html={pages.length === 1 ? letter.bodyHtml : undefined} pages={pages} />
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-          <AttachmentsTitle variant="summary" />
-          <div className="flex flex-wrap gap-2" dir="ltr">
-            {attachments.length > 0 ? (
-              attachments.map((file) => (
+        {attachments.length > 0 && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+            <AttachmentsTitle variant="summary" />
+            <div className="flex flex-wrap gap-2" dir="ltr">
+              {attachments.map((file) => (
                 <FileChip
                   key={`${file.name}-${file.size}`}
                   file={file}
@@ -728,18 +853,24 @@ export function LetterDetailContent({
                       : undefined
                   }
                 />
-              ))
-            ) : (
-              <span className="text-xs text-[#8A8A8A] ms-4">---</span>
-            )}
+              ))}
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {letter.apiId ? (
         <LetterTimeline letter={letter} onDownloadFile={downloadFile} onPreviewFile={previewFile} downloadingKey={downloadingKey} />
       ) : (
         <p className="mt-5 px-1 text-xs text-[#8A8A8A]">سابقه‌ای برای این نامه ثبت نشده است.</p>
+      )}
+
+      {linkSendTargetCompany(linkSendTargetValue) && (
+        <SendToCompanyButton
+          company={companyForSendToCompany}
+          disabled={isLinking}
+          onClick={() => void handleSendToCompany()}
+        />
       )}
 
       <OperationsPanel letter={letter} onAction={(payload) => onAction?.(letter, payload)} />

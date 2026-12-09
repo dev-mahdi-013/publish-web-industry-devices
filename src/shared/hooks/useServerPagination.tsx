@@ -1,27 +1,70 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import type { Paginated } from "@/shared/types/api";
 
 /**
  * A list the service pages itself: every page is a request of its own (`?page=`), and the pager of
  * the table shows `meta.total_pages` instead of slicing a fully loaded list.
+ *
+ * `startPage` is the page the list opens on. A list opened from an address (`?page=3`) or coming
+ * back from a letter page reads that page first, then fills the earlier ones in the background so
+ * «قبلی» has rows too.
  */
 export function useServerList<T>(
   queryKey: readonly unknown[],
   fetchPage: (page: number) => Promise<Paginated<T>>,
   enabled = true,
+  startPage = 1,
 ) {
+  const queryClient = useQueryClient();
   const query = useInfiniteQuery({
     queryKey,
     queryFn: ({ pageParam }) => fetchPage(pageParam),
-    initialPageParam: 1,
+    initialPageParam: startPage,
     getNextPageParam: (lastPage) =>
       lastPage.page < lastPage.totalPages ? lastPage.page + 1 : undefined,
     enabled,
+    // The rows are read again on every mount and every return to the tab, never from an old copy.
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
   });
 
-  const pages = query.data?.pages ?? [];
+  // Kept in ascending order, so the first page is the lowest one and the last is the highest.
+  const pages = [...(query.data?.pages ?? [])].sort((a, b) => a.page - b.page);
   const lastPage = pages[pages.length - 1];
+  const firstLoadedPage = pages[0]?.page ?? startPage;
+
+  // Tracks which earlier page is being read, so the loop does not run twice for the same one.
+  const backfillRef = useRef<number | null>(null);
+  // A page that failed is not asked for again and again.
+  const failedRef = useRef<Set<number>>(new Set());
+
+  useEffect(() => {
+    if (!enabled || !query.data || firstLoadedPage <= 1) return;
+    const target = firstLoadedPage - 1;
+    if (target < 1 || target === backfillRef.current || failedRef.current.has(target)) return;
+    backfillRef.current = target;
+
+    void (async () => {
+      try {
+        const data = await fetchPage(target);
+        queryClient.setQueryData<InfiniteData<Paginated<T>>>(queryKey, (old) => {
+          if (!old) return old;
+          if (old.pages.some((page) => page.page === target)) return old;
+          return { ...old, pages: [...old.pages, data] };
+        });
+      } catch {
+        // The earlier page stays unread; the table still shows the page that opened.
+        failedRef.current.add(target);
+      } finally {
+        backfillRef.current = null;
+      }
+    })();
+    // `query.data` is read through `firstLoadedPage`, so it is listed by that value.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, firstLoadedPage, queryKey, queryClient, fetchPage]);
 
   return {
     /** The pages read so far, in order, so the desktop pager can show the one it asks for. */
@@ -29,6 +72,10 @@ export function useServerList<T>(
     /** Every row read so far, for the endless mobile feed. */
     rows: pages.flatMap((page) => page.items),
     loadedPages: pages.length,
+    /** The lowest page that is loaded; rows of a lower page are shown by its index. */
+    firstPage: firstLoadedPage,
+    /** The highest page that is loaded; the next request asks for the page after it. */
+    lastPage: lastPage?.page ?? startPage,
     total: lastPage?.total ?? 0,
     totalPages: Math.max(1, lastPage?.totalPages ?? 1),
     hasNextPage: query.hasNextPage,
@@ -44,7 +91,7 @@ export type ServerList<T> = ReturnType<typeof useServerList<T>>;
 
 /** The rows of the page the desktop pager shows; a page not read yet stays empty until it loads. */
 export function pageRowsOf<T>(list: ServerList<T>, page: number): T[] {
-  return list.pages[page - 1]?.items ?? [];
+  return list.pages[page - list.firstPage]?.items ?? [];
 }
 
 /** The page a table tab shows, when the page comes from the URL instead of the tab itself. */
@@ -53,18 +100,15 @@ export type PageControl = { page: number; setPage: (page: number) => void };
 /** Builds the pager handlers: the next page is read from the service before it is shown. */
 export function useServerPager<T>(list: ServerList<T>, page: number, setPage: (page: number) => void) {
   // A page opened from its address (`?page=3`) is read first, so the table never waits on an empty page.
-  const { loadedPages, hasNextPage, isFetchingNextPage, fetchNextPage } = list;
+  const { lastPage, hasNextPage, isFetchingNextPage, fetchNextPage } = list;
   useEffect(() => {
-    if (page <= loadedPages || !hasNextPage || isFetchingNextPage) return;
+    if (page <= lastPage || !hasNextPage || isFetchingNextPage) return;
     void fetchNextPage();
-  }, [page, loadedPages, hasNextPage, isFetchingNextPage, fetchNextPage]);
+  }, [page, lastPage, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   const goToPage = async (next: number) => {
     if (next < 1 || next > list.totalPages) return;
-    if (next > list.loadedPages) {
-      if (!list.hasNextPage) return;
-      await list.fetchNextPage();
-    }
+    if (next > list.lastPage && list.hasNextPage) await list.fetchNextPage();
     setPage(next);
   };
 

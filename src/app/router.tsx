@@ -87,6 +87,10 @@ export const router = createBrowserRouter([
                 lazy: async () => ({ Component: (await pages.TownInfoPage()).TownInfoPage }),
               },
               {
+                path: "/office-automation/new",
+                lazy: async () => ({ Component: (await pages.ComposeLetterPage()).ComposeLetterPage }),
+              },
+              {
                 path: "/office-automation/:id",
                 lazy: async () => ({ Component: (await pages.LetterDetailPage()).LetterDetailPage }),
               },

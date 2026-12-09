@@ -2,8 +2,7 @@ import { useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { getErrorMessage } from "@/lib/http";
 import { toast } from "@heroui/react";
-import { Spinner } from "@heroui/react";
-import { FileChip, FILE_META, formatSize, getExt, toFileExt } from "./FileChip";
+import { FileChip, FILE_META, formatSize, getExt, toFileExt, type FileItem } from "./FileChip";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 const ALLOWED_EXT = ["xlsx", "xls", "docx", "doc", "pdf", "png", "jpg", "jpeg"];
@@ -34,12 +33,24 @@ function PlusIcon({ className }: { className?: string }) {
   );
 }
 
+/** A file that is already on the server, shown next to the picked ones. */
+export type SavedLetterFile = {
+  key: string;
+  item: FileItem;
+  isLoading?: boolean;
+  onDownload?: () => void;
+  onRemove?: () => void;
+};
+
 type LetterFileDropzoneProps = {
   files: File[];
   onChange: (files: File[]) => void;
+  /** Attachments the draft already has, so an edit shows them too. */
+  savedFiles?: SavedLetterFile[];
   surfaceClassName?: string;
   tileClassName?: string;
-  uploader?: (file: File) => Promise<unknown>;
+  /** Uploads one file; `onProgress` reports the sent share (0 to 100). */
+  uploader?: (file: File, onProgress?: (percent: number) => void) => Promise<unknown>;
   onUploaded?: (file: File, result: unknown) => void;
   onRemoved?: (file: File) => void;
 };
@@ -47,6 +58,7 @@ type LetterFileDropzoneProps = {
 export function LetterFileDropzone({
   files,
   onChange,
+  savedFiles = [],
   surfaceClassName = "bg-white",
   tileClassName = "bg-[#F4F4F4]",
   uploader,
@@ -56,8 +68,12 @@ export function LetterFileDropzone({
   const [errors, setErrors] = useState<string[]>([]);
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState<Set<string>>(new Set());
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  // The share of each file already sent, so the chip shows how far the upload is.
+  const [progress, setProgress] = useState<Map<string, number>>(new Map());
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // The badge counts every attachment, the saved ones and the picked ones.
+  const totalCount = savedFiles.length + files.length;
 
   const openPicker = () => inputRef.current?.click();
 
@@ -98,7 +114,9 @@ export function LetterFileDropzone({
         const key = fileKey(file);
         setUploading((prev) => new Set(prev).add(key));
         try {
-          const result = await uploader(file);
+          const result = await uploader(file, (percent) =>
+            setProgress((prev) => new Map(prev).set(key, percent)),
+          );
           onUploaded?.(file, result);
           toast.success(`فایل «${file.name}» آپلود شد`);
         } catch (uploadError) {
@@ -106,6 +124,11 @@ export function LetterFileDropzone({
         } finally {
           setUploading((prev) => {
             const next = new Set(prev);
+            next.delete(key);
+            return next;
+          });
+          setProgress((prev) => {
+            const next = new Map(prev);
             next.delete(key);
             return next;
           });
@@ -119,9 +142,16 @@ export function LetterFileDropzone({
     onChange(files.filter((file) => fileKey(file) !== fileKey(target)));
   };
 
-  const closePreview = () => {
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    setPreviewUrl(null);
+  // A picked file is still only on the device, so the click saves that copy.
+  const downloadFile = (file: File) => {
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = file.name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return (
@@ -175,9 +205,9 @@ export function LetterFileDropzone({
               <PlusIcon className="size-3" />
             </span>
             افزودن فایل
-            {files.length > 0 && (
+            {totalCount > 0 && (
               <span className="rounded-full bg-[#0A84FF] px-1.5 text-[11px] leading-4 font-semibold text-white">
-                {toFa(files.length)}
+                {toFa(totalCount)}
               </span>
             )}
           </span>
@@ -213,8 +243,19 @@ export function LetterFileDropzone({
         </ul>
       )}
 
-      {files.length > 0 && (
+      {(savedFiles.length > 0 || files.length > 0) && (
         <div className="flex flex-wrap gap-2 pt-1" dir="ltr">
+          {savedFiles.map((saved) => (
+            <div key={saved.key} className="relative">
+              <FileChip
+                file={saved.item}
+                variant="summary"
+                isLoading={saved.isLoading}
+                onDownload={saved.onDownload}
+                onRemove={saved.onRemove}
+              />
+            </div>
+          ))}
           {files.map((file) => {
             const key = fileKey(file);
             const isUploading = uploading.has(key);
@@ -224,15 +265,19 @@ export function LetterFileDropzone({
                   file={{ name: file.name, size: formatSize(file.size), ext: toFileExt(file.name) }}
                   variant="summary"
                   onRemove={isUploading ? undefined : () => removeFile(file)}
-                  onPreview={
-                    !isUploading && (getExt(file.name) === "png" || getExt(file.name) === "jpg" || getExt(file.name) === "jpeg")
-                      ? () => setPreviewUrl(URL.createObjectURL(file))
-                      : undefined
-                  }
+                  onDownload={isUploading ? undefined : () => downloadFile(file)}
                 />
                 {isUploading && (
-                  <div className="absolute inset-0 flex items-center justify-center rounded-[14px] bg-white/70">
-                    <Spinner size="sm" color="current" />
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-[14px] bg-white/80 px-2">
+                    <span className="text-[11px] font-medium text-[#222222]" dir="ltr">
+                      {toFa(progress.get(key) ?? 0)}٪
+                    </span>
+                    <span className="h-1 w-full max-w-[64px] overflow-hidden rounded-full bg-[#D9D9D9]">
+                      <span
+                        className="block h-full rounded-full bg-[#1D7BF2] transition-[width]"
+                        style={{ width: `${progress.get(key) ?? 0}%` }}
+                      />
+                    </span>
                   </div>
                 )}
               </div>
@@ -241,26 +286,6 @@ export function LetterFileDropzone({
         </div>
       )}
 
-      {previewUrl && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
-          onClick={closePreview}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="relative max-h-[90vh] max-w-[90vw]" onClick={(e) => e.stopPropagation()}>
-            <button
-              aria-label="بستن"
-              className="absolute -top-3 -right-3 flex size-8 items-center justify-center rounded-full bg-white text-black shadow"
-              type="button"
-              onClick={closePreview}
-            >
-              ×
-            </button>
-            <img alt="پیش‌نمایش" className="max-h-[90vh] max-w-[90vw] rounded-lg" src={previewUrl} />
-          </div>
-        </div>
-      )}
     </div>
   );
 }

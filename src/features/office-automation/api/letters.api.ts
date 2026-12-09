@@ -1,4 +1,6 @@
 import { formatJalali } from "@/lib/date";
+import { decodeHtmlEntities, looksLikeHtml, stripHtml } from "../utils/letterHtml";
+import { formatFileSize } from "../utils/fileSize";
 import { fromEpoch, industryBlob, industryHttp, industryPage } from "@/lib/industry-http";
 import { appRoleOf, type AppRole } from "@/shared/profile/roles";
 import type { Paginated } from "@/shared/types/api";
@@ -134,11 +136,14 @@ type ApiFlow = {
   from?: ApiFlowParty;
   to?: ApiFlowParty;
   toState?: number;
+  priority?: number | string;
   note?: string;
   description?: string;
   content?: string;
+  comment?: string;
   attachedFiles?: ApiFile[];
   createdDate?: number;
+  linkSendTarget?: unknown;
 };
 
 type ApiLetter = {
@@ -178,6 +183,10 @@ type ApiLetter = {
   linkedCompany?: unknown;
   linkedCompanies?: unknown[];
   company?: unknown;
+  linkSendTarget?: unknown;
+  seen?: unknown;
+  updatedDate?: number | string;
+  updated_date?: number | string;
 };
 
 const textOf = (...values: unknown[]) => {
@@ -260,15 +269,28 @@ function partyLabelOf(value: ApiParty | undefined): string {
   return textOf(data.townName, data.companyName);
 }
 
-const stripHtml = (value: string) =>
-  value
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/p>/gi, "\n")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/[ \t]+\n/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
+/**
+ * The letter body as plain text, plus its HTML when the server stored markup.
+ * Escaped markup (`&lt;p&gt;`) is decoded first, so tags never reach the editor as text.
+ */
+function letterBodyOf(item: ApiLetter): { body: string; bodyHtml?: string } {
+  const version = latestVersion(item);
+  const html = [item.styledContent, version?.content, item.content, item.body].find(
+    (value): value is string => typeof value === "string" && looksLikeHtml(value),
+  );
+  const plain = textOf(item.content, item.body, version?.content, item.styledContent);
+
+  return {
+    body: html ? stripHtml(html) : plain,
+    bodyHtml: html ? decodeHtmlEntities(html) : undefined,
+  };
+}
+
+/** The create-date enum the server stored (1 = today, 2 = yesterday), when it sent one. */
+function issueDayOf(item: ApiLetter): 1 | 2 | undefined {
+  const value = numberish(item.issueDate);
+  return value === 1 || value === 2 ? value : undefined;
+}
 
 function letterDate(item: ApiLetter) {
   const raw = item.issuedDate ?? item.issueDate ?? item.createdDate ?? item.createdAt ?? item.date;
@@ -280,8 +302,10 @@ function letterDate(item: ApiLetter) {
 }
 
 function filesOf(item: ApiLetter): LetterAttachment[] {
+  // `attachedFiles` is the list the letter keeps after a file is removed; the other fields can
+  // still hold the older copy, so they come after it.
   const files =
-    item.files ?? item.attachments ?? item.attachedFiles ?? latestVersion(item)?.attachedFiles ?? [];
+    item.attachedFiles ?? latestVersion(item)?.attachedFiles ?? item.files ?? item.attachments ?? [];
   return fileList(files);
 }
 
@@ -289,7 +313,15 @@ function fileList(files: ApiFile[]): LetterAttachment[] {
   return files.flatMap((file, index) => {
     const name = textOf(file.name, file.fileId, file._id);
     if (!name) return [];
-    return [{ id: index, name, size: textOf(file.size), fileId: textOf(file.fileId, file._id) || undefined }];
+    return [
+      {
+        id: index,
+        name,
+        size: formatFileSize(file.size),
+        fileId: textOf(file.fileId, file._id) || undefined,
+        apiFileId: textOf(file._id) || undefined,
+      },
+    ];
   });
 }
 
@@ -368,21 +400,38 @@ function timelineOf(flows: ApiFlow[]): LetterTimelineItem[] {
     const date = when ? formatJalali(when.toISOString()) : "---";
     const time = when ? tehranTime.format(when) : "";
     const actorName = textOf(flow.from?.data?.userName);
-    const note = textOf(flow.note, flow.description, flow.content);
+    const note = textOf(flow.note, flow.description, flow.content, flow.comment);
+    const flowPriority = numberish(flow.priority);
+    const priority = flowPriority !== undefined ? PRIORITY_BY_CODE[flowPriority] : undefined;
     const attachments = fileList(flow.attachedFiles ?? []);
-    const base = { id: index, date, time, note: note || undefined, attachments, apiFlowId: textOf(flow._id) || undefined };
+    const base = { id: index, date, time, note: note || undefined, priority, attachments, apiFlowId: textOf(flow._id) || undefined, fromUserRoleId: textOf(flow.from?.data?.userRoleId) || undefined, toUserRoleId: textOf(flow.to?.data?.userRoleId) || undefined, toType: flow.to?.type, endDate: flow.endDate ?? null, linkSendTarget: flow.linkSendTarget };
 
     // Referral: «از» the sender role «به» the target department.
     if (flow.flowType === 0x11 || flow.to) {
+      const fromDepartment = flow.from?.data?.department;
+      const fromDepartmentNumber = fromDepartment != null ? Number(fromDepartment) : NaN;
+      const fromLabel =
+        flow.from?.type === "townDepartment" && Number.isFinite(fromDepartmentNumber)
+          ? DEPARTMENT_NAMES[fromDepartmentNumber] ?? `واحد ${fromDepartmentNumber}`
+          : FLOW_PARTY_TITLES[flow.from?.type ?? ""] ?? "";
       const department = flow.to?.data?.department;
+      const departmentNumber = department != null ? Number(department) : NaN;
+      const departmentName =
+        Number.isFinite(departmentNumber) && DEPARTMENT_NAMES[departmentNumber]
+          ? DEPARTMENT_NAMES[departmentNumber]
+          : Number.isFinite(departmentNumber)
+            ? `واحد ${departmentNumber}`
+            : flow.to?.type === "townDepartment"
+              ? (FLOW_PARTY_TITLES.townDepartment ?? "مدیر ایمنی")
+              : (FLOW_PARTY_TITLES[flow.to?.type ?? ""] ?? "");
       return {
         ...base,
         action: "ارجاع",
         actor: actorName,
         tone: "info",
-        from: FLOW_PARTY_TITLES[flow.from?.type ?? ""] ?? "",
+        from: fromLabel,
         fromName: actorName,
-        to: (department != null ? DEPARTMENT_NAMES[Number(department)] : undefined) ?? "",
+        to: departmentName,
         toName: textOf(flow.to?.data?.userName),
       };
     }
@@ -428,7 +477,7 @@ function toOfficeLetter(raw: ApiLetter, tab: LetterTabId, index: number): Office
   // A few list tabs wrap the row in a `letter` object.
   const item = raw.letter ?? raw;
   const version = latestVersion(item);
-  const body = textOf(item.content, item.body, stripHtml(textOf(item.styledContent, version?.content)));
+  const { body, bodyHtml } = letterBodyOf(item);
 
   return {
     id: index,
@@ -445,6 +494,11 @@ function toOfficeLetter(raw: ApiLetter, tab: LetterTabId, index: number): Office
       (Array.isArray(item.linkedCompanies) && item.linkedCompanies.length > 0) ||
       item.company
     ),
+    linkSendTarget: item.linkSendTarget,
+    seen: (item.seen && typeof item.seen === "object" && !Array.isArray(item.seen))
+      ? (item.seen as Record<string, number | string>)
+      : undefined,
+    updatedDate: item.updatedDate ?? item.updated_date,
     title: textOf(item.title, item.subject, version?.subject) || "---",
     number: textOf(item.letterNum, item.number) || "---",
     status: statusOf(item, tab),
@@ -452,6 +506,8 @@ function toOfficeLetter(raw: ApiLetter, tab: LetterTabId, index: number): Office
     classification: item.isConfidential ?? item.confidential ? "secret" : "public",
     date: letterDate(item),
     body: body || "---",
+    bodyHtml,
+    issueDay: issueDayOf(item),
     pages: body ? [body] : undefined,
     attachments: filesOf(item),
     timeline: timelineOf(item.letterFlow ?? []),
@@ -523,7 +579,8 @@ export type LetterDraftValues = {
   body: string;
   /** The editor's HTML; when set it is stored as the styled content (with its formatting). */
   bodyHtml?: string;
-  date: string;
+  /** The create-date enum of the doc: 1 = today, 2 = yesterday. */
+  issueDate: number;
   priority: LetterPriority;
   isConfidential: boolean;
   files: LetterUpload[];
@@ -550,20 +607,28 @@ const escapeHtml = (value: string) =>
  * `issueDate` is the create-date enum of the docs: 1 = today, 2 = yesterday.
  * Any other date is sent as today.
  */
-function issueDateOf(date: string) {
-  const day = 86_400_000;
-  const yesterday = formatJalali(new Date(Date.now() - day).toISOString());
-  return date === yesterday ? 2 : 1;
-}
 
-/** Uploads one file to the letter attachments and returns the id the draft refers to. */
-export async function uploadLetterFile(file: File, role?: UserRole): Promise<LetterUpload> {
+
+/**
+ * Uploads one file to the letter attachments and returns the id the draft refers to.
+ * `onProgress` receives the share of the file already sent (0 to 100).
+ */
+export async function uploadLetterFile(
+  file: File,
+  role?: UserRole,
+  onProgress?: (percent: number) => void,
+): Promise<LetterUpload> {
   const form = new FormData();
   form.append("file", file);
 
   const data = await industryHttp<unknown>(`/${automationPrefix(role)}/automation/uploadFile`, {
     method: "POST",
     body: form,
+    onUploadProgress: onProgress
+      ? ({ loaded, total }) => {
+          if (total) onProgress(Math.min(100, Math.round((loaded / total) * 100)));
+        }
+      : undefined,
   });
   const item = Array.isArray(data) ? data[0] : data;
   const fileId =
@@ -587,7 +652,7 @@ export async function saveLetterDraft(
     title: values.title,
     content: values.body,
     styledContent: values.bodyHtml || `<p>${escapeHtml(values.body)}</p>`,
-    issueDate: issueDateOf(values.date),
+    issueDate: values.issueDate,
     priority: PRIORITY_CODE[values.priority],
     isConfidential: values.isConfidential,
     files: values.files,
@@ -616,6 +681,14 @@ export async function deleteLetterDraft(draftId: string, role?: UserRole) {
   await industryHttp<unknown>(`/${automationPrefix(role)}/automation/draft/${encodeURIComponent(draftId)}/delete`, {
     method: "POST",
   });
+}
+
+/** «Remove file from draft letter» of the doc: drops one attachment of a saved draft. */
+export async function deleteLetterDraftFile(draftId: string, fileId: string, role?: UserRole) {
+  await industryHttp<unknown>(
+    `/${automationPrefix(role)}/automation/draft/${encodeURIComponent(draftId)}/removeFile/${encodeURIComponent(fileId)}`,
+    { method: "POST" },
+  );
 }
 
 /** Sends a saved letter to one target. */

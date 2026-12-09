@@ -13,6 +13,15 @@ export type LetterTabId = (typeof letterTabs)[number]["id"];
 /** Rows per page of the letters table. */
 export const LETTER_PAGE_SIZE = 8;
 
+/**
+ * «Automation create letter date» of the automation doc: the issue date is sent as this enum.
+ * 0x01 = Today, 0x02 = Yesterday.
+ */
+export const letterDateOptions = [
+  { id: "1", label: "امروز" },
+  { id: "2", label: "دیروز" },
+] as const;
+
 /** `sortBy` orders of the automation doc. */
 export type LetterSortId = "newest" | "lastUpdated" | "oldest";
 
@@ -93,7 +102,10 @@ export type LetterAttachment = {
   id: number;
   name: string;
   size: string;
+  /** The stored file id, used to read the file itself. */
   fileId?: string;
+  /** The record id of the letter file; the draft's removeFile route takes this one. */
+  apiFileId?: string;
 };
 
 export type LetterTimelineTone = "neutral" | "info" | "success" | "warning" | "accent";
@@ -112,6 +124,14 @@ export type LetterTimelineItem = {
   to?: string;
   /** Names of the people behind the «از» and «به» parties. */
   fromName?: string;
+  /** Role id of the «از» party, when the API sends it (used to tell the town boss's own letters apart). */
+  fromUserRoleId?: string;
+  /** Role id of the «به» party, when the API sends it. */
+  toUserRoleId?: string;
+  /** Party type of the «به» side, when the API sends it (e.g. townDepartment). */
+  toType?: string;
+  /** End date of the flow step: 0 means still active, >0 means ended. */
+  endDate?: number | null;
   toName?: string;
   /** Grey label next to the «از» party, e.g. «داخلی شهرک». */
   scope?: string;
@@ -121,6 +141,8 @@ export type LetterTimelineItem = {
   attachments?: LetterAttachment[];
   /** Server id of the flow step, used to download its attachments. */
   apiFlowId?: string;
+  /** Target the flow step links the letter to, when the API sends one. */
+  linkSendTarget?: unknown;
 };
 
 export type LetterFromTo = {
@@ -153,8 +175,17 @@ export type OfficeLetter = {
     from?: LetterFromTo | null;
     to?: LetterFromTo | null;
     endDate?: number | null;
+    comment?: string;
+    priority?: number | string;
+    linkSendTarget?: unknown;
   }>;
   hasLinkedCompany?: boolean;
+  /** Target the letter links to, when the API sends one at the root. */
+  linkSendTarget?: unknown;
+  /** Map of role id -> seen timestamp, used to highlight unread rows. */
+  seen?: Record<string, number | string>;
+  /** Last update time of the letter, used to compare against `seen`. */
+  updatedDate?: number | string;
   /** تیتر */
   title: string;
   /** شماره */
@@ -165,6 +196,10 @@ export type OfficeLetter = {
   /** تاریخ */
   date: string;
   body: string;
+  /** The body as HTML, when the server stored markup for it. */
+  bodyHtml?: string;
+  /** The create-date enum the server stored: 1 = امروز, 2 = دیروز. */
+  issueDay?: 1 | 2;
   /** Pages of the body when the server sends more than one. */
   pages?: string[];
   attachments: LetterAttachment[];

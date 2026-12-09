@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 
 export type FileExt = "xlsx" | "docx" | "pdf" | "png" | "jpg";
 
-export type FileItem = { name: string; size: string; ext: FileExt; fileId?: string; flowId?: string };
+export type FileItem = { name: string; size: string; ext: FileExt; fileId?: string; apiFileId?: string; flowId?: string };
 
 type IconType = ComponentType<{ className?: string }>;
 
@@ -25,11 +25,7 @@ export function getExt(name: string) {
   return dot === -1 ? "" : name.slice(dot + 1).toLowerCase();
 }
 
-export function formatSize(bytes: number) {
-  return bytes < 1024 * 1024
-    ? `${Math.max(1, Math.round(bytes / 1024))}Kb`
-    : `${(bytes / (1024 * 1024)).toFixed(1)}Mb`;
-}
+export { formatSize, formatFileSize } from "../utils/fileSize";
 
 export function toFileExt(name: string): FileExt {
   const ext = getExt(name);
@@ -63,28 +59,40 @@ export function FileChip({
   return (
     <div
       className={cn(
-        "relative flex max-w-[min(100%,260px)]  items-center gap-2.5 rounded-[14px] p-1.5",
+        "relative flex max-w-[min(100%,260px)] items-center gap-2.5 rounded-[14px] p-1.5",
         variant === "card" ? "bg-[#F8F8F8]" : "bg-[#E5E5E5]",
       )}
       dir="ltr"
       title={file.name}
+      onClick={(event) => {
+        // The remove button handles its own click, so it must not start a download.
+        if ((event.target as HTMLElement).closest("button[aria-label^='حذف']")) return;
+        const action = onDownload ?? onPreview;
+        action?.();
+      }}
     >
-      {onPreview ? (
-        <button
-          aria-label={`مشاهده ${file.name}`}
-          className="flex h-10 w-8 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[9px] bg-[#EFEFF0] transition-colors hover:bg-[#E3E3E3]"
-          type="button"
-          onClick={onPreview}
-        >
-          <Icon className="size-4 text-[#222222]" />
-          <span className="mt-1 text-[9px] leading-none font-medium text-black">{label}</span>
-        </button>
-      ) : onDownload ? (
+      {onDownload ? (
         <button
           aria-label={`دانلود ${file.name}`}
           className="flex h-10 w-8 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[9px] bg-[#EFEFF0] transition-colors hover:bg-[#E3E3E3]"
           type="button"
-          onClick={onDownload}
+          onClick={(event) => {
+            event.stopPropagation();
+            onDownload?.();
+          }}
+        >
+          <Icon className="size-4 text-[#222222]" />
+          <span className="mt-1 text-[9px] leading-none font-medium text-black">{label}</span>
+        </button>
+      ) : onPreview ? (
+        <button
+          aria-label={`مشاهده ${file.name}`}
+          className="flex h-10 w-8 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[9px] bg-[#EFEFF0] transition-colors hover:bg-[#E3E3E3]"
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            onPreview?.();
+          }}
         >
           <Icon className="size-4 text-[#222222]" />
           <span className="mt-1 text-[9px] leading-none font-medium text-black">{label}</span>
@@ -108,7 +116,10 @@ export function FileChip({
           aria-label={`حذف ${file.name}`}
           className="absolute -top-1.5 -left-1.5 flex size-4 cursor-pointer items-center justify-center rounded-full bg-[#222222] text-white transition-colors hover:bg-[#E5484D]"
           type="button"
-          onClick={onRemove}
+          onClick={(event) => {
+            event.stopPropagation();
+            onRemove?.();
+          }}
         >
           <CloseIcon className="size-2.5" />
         </button>

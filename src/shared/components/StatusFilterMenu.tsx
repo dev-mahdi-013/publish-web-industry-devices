@@ -16,6 +16,8 @@ type StatusFilterMenuProps = {
   icon?: ReactNode;
   /** Extra classes of the trigger, e.g. the full width of the mobile toolbar. */
   className?: string;
+  /** Keeps the pill on screen but not usable, e.g. for a tab that has no filters. */
+  isDisabled?: boolean;
 };
 
 /** The pill of a dashboard toolbar: opens the radio list of its options on click. */
@@ -26,6 +28,7 @@ export function StatusFilterMenu({
   label = "وضعیت",
   icon,
   className,
+  isDisabled = false,
 }: StatusFilterMenuProps) {
   const [isOpen, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -42,8 +45,11 @@ export function StatusFilterMenu({
           aria-label={label}
           className={cn(
             "flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-full bg-(--dash-field-soft) ps-2 pe-4 text-xs whitespace-nowrap text-(--dash-muted)",
+            // A disabled pill lets the click through, so nothing under it is blocked.
+            isDisabled && "pointer-events-none cursor-not-allowed opacity-50",
             className,
           )}
+          disabled={isDisabled}
           type="button"
           onClick={() => setOpen(!isOpen)}
         >

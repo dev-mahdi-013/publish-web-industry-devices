@@ -7,9 +7,11 @@ import { UndoLeftIcon } from "@solar-icons/react/linear/undo-left";
 import { UndoRightIcon } from "@solar-icons/react/linear/undo-right";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import type { Editor } from "@tiptap/react";
 import { cn } from "@/lib/cn";
 import { SelectField } from "@/shared/components/SelectField";
+import { decodeHtmlEntities, looksLikeHtml } from "../utils/letterHtml";
 
 type LetterEditorProps = {
   /** Plain text of the letter. */
@@ -36,22 +38,42 @@ const styleOptions = [
  * package) and wrapped in the design's own formatting bar.
  */
 export function LetterEditor({ value, html, onChange, initialSelection, onSelectionChange, isInvalid }: LetterEditorProps) {
+  // The live editor, for the paste handler that runs outside the editor's own chain.
+  const editorRef = useRef<Editor | null>(null);
+
   const editor = useEditor({
     immediatelyRender: false,
     // Restore the saved markup when the editor mounts again (e.g. after the send dialog closes).
-    content: html || value,
+    // A body that arrives as markup (HTML or escaped HTML) is loaded as markup, not as text.
+    content: html || (looksLikeHtml(value) ? decodeHtmlEntities(value) : value),
     extensions: [StarterKit],
     editorProps: {
       attributes: {
         "aria-label": "متن نامه",
         class:
-          "min-h-[320px] rounded-[14px] letter-editor-box p-4 text-xs leading-6 text-(--dash-ink) outline-none [&_ol]:list-decimal [&_ol]:pr-5 [&_ul]:list-disc [&_ul]:pr-5 [&_p]:my-1 [&_h2]:my-2 [&_h2]:text-base [&_h2]:font-bold [&_h2]:leading-7 [&_blockquote]:my-2 [&_blockquote]:border-r-4 [&_blockquote]:border-[#D0D5DD] [&_blockquote]:pr-3 [&_blockquote]:text-[#52525B]",
+          "min-h-[320px] rounded-[14px] letter-editor-box p-4 text-base leading-6 text-(--dash-ink) outline-none [&_ol]:list-decimal [&_ol]:pr-5 [&_ul]:list-disc [&_ul]:pr-5 [&_p]:my-1 [&_p]:text-base [&_h2]:my-2 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:leading-7 [&_blockquote]:my-2 [&_blockquote]:border-r-4 [&_blockquote]:border-[#D0D5DD] [&_blockquote]:pr-3 [&_blockquote]:text-[#52525B]",
         dir: "rtl",
+      },
+      // A paste of plain text that contains markup (e.g. copied HTML source) is inserted as
+      // formatted content; otherwise the tags would show in the letter as literal text.
+      handlePaste: (_view, event) => {
+        const data = event.clipboardData;
+        if (!data) return false;
+        const text = data.getData("text/plain");
+        if (!text || data.getData("text/html") || !looksLikeHtml(text)) return false;
+
+        event.preventDefault();
+        editorRef.current?.commands.insertContent(decodeHtmlEntities(text));
+        return true;
       },
     },
     onUpdate: ({ editor: instance }) => onChange(instance.getText(), instance.getHTML()),
     onSelectionUpdate: ({ editor: instance }) => onSelectionChange?.(instance.state.selection.from),
   });
+
+  useEffect(() => {
+    editorRef.current = editor;
+  }, [editor]);
 
   // Puts the cursor back where it was before the editor was unmounted (e.g. by the send dialog).
   useEffect(() => {
@@ -65,7 +87,7 @@ export function LetterEditor({ value, html, onChange, initialSelection, onSelect
   // Mirrors resets and loads of the dialog back into the editor, keeping the formatting.
   useEffect(() => {
     if (!editor) return;
-    const target = html || value;
+    const target = html || (looksLikeHtml(value) ? decodeHtmlEntities(value) : value);
     if (target !== editor.getHTML()) editor.commands.setContent(target, { emitUpdate: false });
   }, [editor, html, value]);
 
@@ -197,7 +219,7 @@ export function LetterEditor({ value, html, onChange, initialSelection, onSelect
       <div className={cn("relative rounded-[14px]", isInvalid && "outline outline-1 outline-(--dash-danger)")}>
         <EditorContent editor={editor} />
         {editor?.isEmpty && (
-          <span className="pointer-events-none absolute inset-x-4 top-4 text-xs text-(--dash-muted)">
+          <span className="pointer-events-none absolute inset-x-4 top-4 text-base text-(--dash-muted)">
             متن نامه را وارد کنید...
           </span>
         )}

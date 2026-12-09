@@ -38,6 +38,7 @@ export type LetterFlowStep = {
   from?: FlowParty | null;
   to?: FlowParty | null;
   endDate?: number | null;
+  linkSendTarget?: unknown;
 };
 
 export type PermissionContext = {
@@ -49,6 +50,7 @@ export type PermissionContext = {
   departmentId?: number | null;
   secretariatDepartmentId?: number | null;
   hasLinkedCompany?: boolean;
+  hasLinkSendTarget?: boolean;
 };
 
 /** کد دبیرخانه از نگاشت بخش‌های اتوماسیون پروژه. */

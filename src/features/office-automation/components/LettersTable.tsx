@@ -3,6 +3,7 @@ import { EyeIcon } from "@solar-icons/react/linear/eye";
 import { DataTable } from "@/shared/components/DataTable";
 import { MobileField } from "@/shared/components/MobileFeed";
 import type { OfficeLetter } from "../data";
+import { useActiveRole } from "../hooks/useOfficeLetters";
 import { ClassificationChip, LetterStatusChip, PriorityChip } from "./LetterChip";
 
 /** «عملیات» button of a letter row: a 24px blue circle with the design's eye icon. */
@@ -42,6 +43,17 @@ type LettersTableProps = {
 
 /** «مکاتبات اداری» table: sender, receiver, subject, number, status, priority, classification and date. */
 export function LettersTable({ rows, onOpen }: LettersTableProps) {
+  const { roleId } = useActiveRole();
+  const rowClassName = (index: number) => {
+    
+    const row = rows[index];
+    const seenValue = roleId ? row?.seen?.[roleId] : undefined;
+    const updated = row?.updatedDate;
+    if (seenValue != null && updated != null && Number(seenValue) < Number(updated)) {
+      return "bg-[#F3F3F3]";
+    }
+    return "bg-white";
+  };
   const cells = rows.map((row) => [
     <span className="font-medium whitespace-nowrap text-(--dash-ink)">{row.sender}</span>,
     <span className="whitespace-nowrap text-(--dash-ink)">{row.receiver}</span>,
@@ -74,6 +86,7 @@ export function LettersTable({ rows, onOpen }: LettersTableProps) {
       headerDividers
       minWidthClassName="min-w-[1120px]"
       rows={cells}
+      rowClassName={rowClassName}
     />
   );
 }

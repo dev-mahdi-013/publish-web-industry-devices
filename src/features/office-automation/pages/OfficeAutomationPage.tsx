@@ -1,7 +1,7 @@
 import sortIconUrl from "@/assets/images/icons/sort.svg";
 import statusIconUrl from "@/assets/images/icons/status.svg";
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { Button, Spinner } from "@heroui/react";
 import { AddCircleIcon } from "@solar-icons/react/linear/add-circle";
 import { getErrorMessage } from "@/lib/http";
@@ -17,7 +17,6 @@ import {
   useServerFeed,
   useServerPager,
 } from "@/shared/hooks/useServerPagination";
-import { ComposeLetterDialog } from "../components/ComposeLetterDialog";
 import { LetterCard, LettersTable } from "../components/LettersTable";
 import {
   letterPriorityFilterOptions,
@@ -43,8 +42,8 @@ export function OfficeAutomationPage() {
   const [priority, setPriority] = useState<LetterPriority | "all">("all");
   const [page, setPage] = useUrlPage();
   const navigate = useNavigate();
-  const [isComposeOpen, setComposeOpen] = useState(false);
-  const [editingLetter, setEditingLetter] = useState<OfficeLetter | null>(null);
+  const { search } = useLocation();
+  // «نامه جدید» and a draft edit open the compose page, not a modal.
 
   // The search goes to the server after a short pause, so typing does not send a request per key.
   const trimmedQuery = query.trim();
@@ -56,24 +55,30 @@ export function OfficeAutomationPage() {
     status,
     priority,
     sort,
+    // The first read asks for the page of the URL, not always the first one.
+    startPage: page,
   });
   const pager = useServerPager(list, page, setPage);
   const feed = useServerFeed(list);
-  const statusOptions =
-    tab === "draft"
-      ? [{ id: "draft", label: letterStatusStyles.draft.label }, ...letterStatusFilterOptions]
-      : letterStatusFilterOptions;
+  // «همه» is the first choice of both lists: picking it drops the filter that was set.
+  const statusOptions = [
+    { id: "all", label: "همه" },
+    ...(tab === "draft" ? [{ id: "draft", label: letterStatusStyles.draft.label }] : []),
+    ...letterStatusFilterOptions,
+  ];
+  const priorityOptions = [{ id: "all", label: "همه" }, ...letterPriorityFilterOptions];
 
   // The page the pager asked the service for; mobile keeps its endless feed.
   const pageRows = pageRowsOf(list, page);
 
   const openLetter = (row: OfficeLetter) => {
     if (tab === "draft") {
-      setEditingLetter(row);
-      setComposeOpen(true);
+      // The list query stays in the URL, so the address shows the page of the list the form returns to.
+      navigate({ pathname: "/office-automation/new", search }, { state: { letter: row, listSearch: search } });
       return;
     }
-    navigate(`/office-automation/${row.apiId ?? row.id}`, { state: { letter: row } });
+    // The list query (`?tab=…&page=…`) goes with the row, so the back button returns to it.
+    navigate(`/office-automation/${row.apiId ?? row.id}`, { state: { letter: row, listSearch: search } });
   };
 
   return (
@@ -82,10 +87,12 @@ export function OfficeAutomationPage() {
       <div className="flex justify-end">
         <Button
           className="h-9 gap-1.5 rounded-full bg-(--dash-action) px-4 text-xs text-white"
-          onPress={() => {
-            setEditingLetter(null);
-            setComposeOpen(true);
-          }}
+          onPress={() =>
+            navigate(
+              { pathname: "/office-automation/new", search },
+              { state: { listSearch: search } },
+            )
+          }
         >
           <AddCircleIcon className="size-4" />
           افزودن نامه
@@ -115,6 +122,7 @@ export function OfficeAutomationPage() {
               <div className="scrollbar-none flex items-center gap-2 overflow-x-auto">
                 <StatusFilterMenu
                   icon={<img alt="" aria-hidden className="size-4" src={sortIconUrl} />}
+                  isDisabled={tab === "draft"}
                   label="مرتب سازی"
                   options={letterSortOptions}
                   value={sort}
@@ -125,6 +133,7 @@ export function OfficeAutomationPage() {
                 />
                 <StatusFilterMenu
                   icon={<img alt="" aria-hidden className="size-4" src={statusIconUrl} />}
+                  isDisabled={tab === "draft"}
                   label="وضعیت"
                   options={statusOptions}
                   value={status}
@@ -134,8 +143,9 @@ export function OfficeAutomationPage() {
                   }}
                 />
                 <StatusFilterMenu
+                  isDisabled={tab === "draft"}
                   label="اولویت"
-                  options={letterPriorityFilterOptions}
+                  options={priorityOptions}
                   value={priority}
                   onChange={(id) => {
                     setPriority(id as LetterPriority | "all");
@@ -194,15 +204,6 @@ export function OfficeAutomationPage() {
           </div>
         </div>
       </section>
-
-      <ComposeLetterDialog
-        isOpen={isComposeOpen}
-        letter={editingLetter}
-        onOpenChange={(open) => {
-          setComposeOpen(open);
-          if (!open) setEditingLetter(null);
-        }}
-      />
 
     </div>
   );

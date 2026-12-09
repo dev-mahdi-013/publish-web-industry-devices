@@ -12,7 +12,10 @@ export function LetterDetailPage() {
   const location = useLocation();
 
   // The list passes the row in the route state, so the page shows it while the full record loads.
-  const stateLetter = (location.state as { letter?: LetterData } | null)?.letter;
+  const routeState = location.state as { letter?: LetterData; listSearch?: string } | null;
+  const stateLetter = routeState?.letter;
+  // The tab and the page of the list the letter came from, so Back lands on the same spot.
+  const listSearch = routeState?.listSearch ?? "";
   const fallback =
     stateLetter && String(stateLetter.apiId ?? stateLetter.id) === id ? stateLetter : undefined;
   // A letter created in this session has no API id yet, so its local record is enough.
@@ -27,7 +30,7 @@ export function LetterDetailPage() {
     <div className="flex flex-col gap-5 pb-6">
       <header className="flex items-center justify-between gap-3">
         <h1 className="text-body font-bold text-(--dash-ink)">جزئیات نامه</h1>
-        <BackToListButton onClick={() => navigate("/office-automation")} />
+        <BackToListButton onClick={() => navigate({ pathname: "/office-automation", search: listSearch })} />
       </header>
         
 

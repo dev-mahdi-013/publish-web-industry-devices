@@ -22,21 +22,28 @@ export function useOfficeLetters(params: {
   status: LetterStatus | "all";
   priority: LetterPriority | "all";
   sort: string;
+  /** The page to open on; the list page sends the page of the URL here. */
+  startPage?: number;
+  /** False keeps the request out of the network, e.g. for a new letter. */
+  enabled?: boolean;
 }) {
   const { roleId, role } = useActiveRole();
+  const { startPage = 1, enabled = true, ...query } = params;
 
   return useServerList(
     [
       "industry",
       "letters",
       roleId,
-      params.tab,
-      params.search,
-      params.status,
-      params.priority,
-      params.sort,
+      query.tab,
+      query.search,
+      query.status,
+      query.priority,
+      query.sort,
     ],
-    (page) => fetchLetters({ ...params, page, role }),
+    (page) => fetchLetters({ ...query, page, role }),
+    enabled,
+    startPage,
   );
 }
 

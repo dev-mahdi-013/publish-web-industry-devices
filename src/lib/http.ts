@@ -28,6 +28,8 @@ type RequestOptions = {
   includeContentDisposition?: boolean;
   /** Reports download progress; `total` is missing when the server does not send a length. */
   onDownloadProgress?: DownloadProgressHandler;
+  /** Reports how much of an upload has been sent. */
+  onUploadProgress?: DownloadProgressHandler;
 };
 
 export type DownloadProgress = { loaded: number; total?: number };
@@ -131,6 +133,7 @@ export function createHttpClient({ baseUrl, authorization, unwrapEnvelope, trans
       responseType,
       includeContentDisposition,
       onDownloadProgress,
+      onUploadProgress,
     }: RequestOptions = {},
   ) {
     try {
@@ -142,9 +145,13 @@ export function createHttpClient({ baseUrl, authorization, unwrapEnvelope, trans
         headers,
         signal,
         responseType,
-        timeout: responseType === "blob" ? BLOB_TIMEOUT_MS : undefined,
+        // A file upload also needs more time than a small JSON request.
+        timeout: responseType === "blob" || onUploadProgress ? BLOB_TIMEOUT_MS : undefined,
         onDownloadProgress: onDownloadProgress
           ? (event) => onDownloadProgress({ loaded: event.loaded, total: event.total })
+          : undefined,
+        onUploadProgress: onUploadProgress
+          ? (event) => onUploadProgress({ loaded: event.loaded, total: event.total })
           : undefined,
       });
 

@@ -14,5 +14,6 @@ export const pages = {
   IndustrialUnitsPage: () => import("@/features/industrial-units/pages/IndustrialUnitsPage"),
   OfficeAutomationPage: () => import("@/features/office-automation/pages/OfficeAutomationPage"),
   LetterDetailPage: () => import("@/features/office-automation/pages/LetterDetailPage"),
+  ComposeLetterPage: () => import("@/features/office-automation/pages/ComposeLetterPage"),
   TownInfoPage: () => import("@/features/town-info/pages/TownInfoPage"),
 } as const;
