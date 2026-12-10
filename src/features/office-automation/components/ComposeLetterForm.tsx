@@ -23,7 +23,8 @@ import {
   type LetterPriority,
   type OfficeLetter,
 } from "../data";
-import { formatFileSize, toFileExt } from "./FileChip";
+import { FileChip, formatFileSize, toFileExt } from "./FileChip";
+import { PaperclipIcon } from "@solar-icons/react/linear/paperclip";
 import { LetterFileDropzone } from "./LetterFileDropzone";
 import { LetterEditor } from "./LetterEditor";
 import { SendToDialog } from "./SendToDialog";
@@ -241,10 +242,8 @@ export function ComposeLetterForm({ letter = null, onDone }: ComposeLetterFormPr
     const newFiles = attachments.map((file) => uploadsRef.current.get(file)).filter(
       (upload): upload is LetterUpload => upload !== undefined,
     );
-    const existingFiles = existingAttachments
-      .filter((attachment) => attachment.fileId)
-      .map((attachment) => ({ fileId: attachment.fileId!, name: attachment.name }));
-    const files = [...existingFiles, ...newFiles];
+    // Already-uploaded files stay on the server; only newly uploaded files are sent.
+    const files = newFiles;
 
     if (!draftId) idempotencyKeyRef.current ??= crypto.randomUUID();
     const id = await saveLetterDraft(
@@ -373,7 +372,7 @@ export function ComposeLetterForm({ letter = null, onDone }: ComposeLetterFormPr
               setBody(text);
               setBodyHtml(html ?? "");
             }}
-            isInvalid={!!bodyError || !!error}
+            isInvalid={!!bodyError}
           />
           {bodyError ? (
             <p className="text-xs text-(--dash-danger)" role="alert">
@@ -382,9 +381,59 @@ export function ComposeLetterForm({ letter = null, onDone }: ComposeLetterFormPr
           ) : null}
         </div>
 
+        {(existingAttachments.length > 0 || attachments.length > 0) && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 pt-1">
+            <span className="flex items-center gap-2 text-base font-medium text-[#222222]">
+              <span className="flex size-6 items-center justify-center rounded-full border border-black/15">
+                <PaperclipIcon className="size-3.5" />
+              </span>
+              پیوست‌ها
+            </span>
+            <div className="flex flex-wrap gap-2" dir="ltr">
+            {existingAttachments.map((file, index) => (
+              <div key={file.apiFileId ?? file.fileId ?? `${file.name}-${index}`} className="relative">
+                <FileChip
+                  file={{ name: file.name, size: formatFileSize(file.size), ext: toFileExt(file.name) }}
+                  variant="summary"
+                  isLoading={downloadingFileId === file.fileId || removingFileId === (file.apiFileId ?? file.fileId)}
+                  onDownload={() => void downloadExisting(file)}
+                  onRemove={() => void removeExisting(file)}
+                />
+              </div>
+            ))}
+            {attachments.map((file) => {
+              const key = `${file.name}-${file.size}-${file.lastModified}`;
+              return (
+                <div key={key} className="relative">
+                  <FileChip
+                    file={{ name: file.name, size: formatFileSize(file.size), ext: toFileExt(file.name) }}
+                    variant="summary"
+                    onDownload={() => {
+                      const url = URL.createObjectURL(file);
+                      const link = document.createElement("a");
+                      link.href = url;
+                      link.download = file.name;
+                      document.body.appendChild(link);
+                      link.click();
+                      link.remove();
+                      setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    }}
+                    onRemove={() => {
+                      setAttachments((prev) => prev.filter((f) => `${f.name}-${f.size}-${f.lastModified}` !== key));
+                      uploadsRef.current.delete(file);
+                    }}
+                  />
+                </div>
+              );
+            })}
+            </div>
+          </div>
+        )}
+
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="lg:w-[400px] lg:h-[91px]">
             <LetterFileDropzone
+              showFiles={false}
               files={attachments}
               savedFiles={existingAttachments.map((file, index) => ({
                 key: file.apiFileId ?? file.fileId ?? `${file.name}-${index}`,

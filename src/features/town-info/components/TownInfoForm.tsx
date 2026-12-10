@@ -121,33 +121,50 @@ export function TownInfoForm() {
     economicCode: "",
     nationalId: "",
   });
+  const [identityBaseline, setIdentityBaseline] = useState<IdentityValues>({
+    registrationNumber: "",
+    economicCode: "",
+    nationalId: "",
+  });
   const [contact, setContact] = useState<ContactValues>({ address: "", phone: "", postalCode: "" });
+  const [contactBaseline, setContactBaseline] = useState<ContactValues>({ address: "", phone: "", postalCode: "" });
   // The phone field shows the «XXXX XXX XXXX» groups while the form keeps the digits.
   const phoneField = usePhoneField(contact.phone, (phone) =>
     setContact((prev) => ({ ...prev, phone })),
   );
   const [isAccessLimited, setAccessLimited] = useState(false);
+  const [accessBaseline, setAccessBaseline] = useState(false);
   const [days, setDays] = useState("");
+  const [daysBaseline, setDaysBaseline] = useState("");
   const [daysTouched, setDaysTouched] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [isSaving, setSaving] = useState(false);
   // The upload is two requests (file, then town), so the avatar shows a spinner meanwhile.
   const [isUploadingLogo, setUploadingLogo] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!townInfo) return;
-    setIdentity({
+    const nextIdentity = {
       registrationNumber: townInfo.identityCodes?.regNumber ?? "",
       economicCode: townInfo.identityCodes?.economicCode ?? "",
       nationalId: townInfo.identityCodes?.nationalId ?? "",
-    });
-    setContact({
+    };
+    const nextContact = {
       address: townInfo.communicationWays?.address ?? "",
       phone: townInfo.communicationWays?.tell ?? "",
       postalCode: townInfo.communicationWays?.postalCode ?? "",
-    });
-    setAccessLimited(townInfo.companyRules?.exitPermit?.enabled ?? false);
-    setDays(String(townInfo.companyRules?.exitPermit?.debtDaysThreshold ?? 60));
+    };
+    const nextAccess = townInfo.companyRules?.exitPermit?.enabled ?? false;
+    const nextDays = String(townInfo.companyRules?.exitPermit?.debtDaysThreshold ?? 60);
+    setIdentity(nextIdentity);
+    setIdentityBaseline(nextIdentity);
+    setContact(nextContact);
+    setContactBaseline(nextContact);
+    setAccessLimited(nextAccess);
+    setAccessBaseline(nextAccess);
+    setDays(nextDays);
+    setDaysBaseline(nextDays);
     // The logo is a published file, so the saved one shows as soon as the town is read.
     setAvatarUrl(townInfo.logoUrl ?? null);
   }, [townInfo]);
@@ -172,6 +189,18 @@ export function TownInfoForm() {
   };
 
   const visibleDaysError = isAccessLimited && daysTouched ? daysError(days) : null;
+
+  // A section's save button stays disabled until one of its fields actually changes.
+  const identityDirty =
+    identity.registrationNumber !== identityBaseline.registrationNumber ||
+    identity.economicCode !== identityBaseline.economicCode ||
+    identity.nationalId !== identityBaseline.nationalId;
+  const contactDirty =
+    contact.address !== contactBaseline.address ||
+    contact.phone !== contactBaseline.phone ||
+    contact.postalCode !== contactBaseline.postalCode;
+  const settingsDirty =
+    isAccessLimited !== accessBaseline || days !== daysBaseline;
 
   const handleAvatarChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -244,6 +273,7 @@ export function TownInfoForm() {
             e.preventDefault();
             identityFields.setSubmitted(true);
             if (identityErrors.registrationNumber || identityErrors.economicCode || identityErrors.nationalId) return;
+            setSaving(true);
             try {
               await updateIdentityCodes({
                 regNumber: identity.registrationNumber,
@@ -251,8 +281,11 @@ export function TownInfoForm() {
                 economicCode: identity.economicCode,
               });
               toast.success("اطلاعات ثبتی هویتی ذخیره شد");
+              setIdentityBaseline(identity);
             } catch (error) {
               toast.danger(getErrorMessage(error, "ذخیره اطلاعات ثبتی هویتی انجام نشد"));
+            } finally {
+              setSaving(false);
             }
           }}
         >
@@ -287,7 +320,7 @@ export function TownInfoForm() {
             onChange={(value) => setIdentity((prev) => ({ ...prev, nationalId: sanitizeDigitsInput(value) }))}
           />
           <div className="flex justify-end pt-2">
-            <Button className={pillButtonClassName} type="submit">
+            <Button className={pillButtonClassName} isDisabled={!identityDirty || isSaving} type="submit">
               ثبت تغییرات
             </Button>
           </div>
@@ -300,6 +333,7 @@ export function TownInfoForm() {
             e.preventDefault();
             contactFields.setSubmitted(true);
             if (contactErrors.address || contactErrors.phone || contactErrors.postalCode) return;
+            setSaving(true);
             try {
               await updateCommWays({
                 postalCode: contact.postalCode,
@@ -307,8 +341,11 @@ export function TownInfoForm() {
                 tell: contact.phone,
               });
               toast.success("نشانی و تماس ذخیره شد");
+              setContactBaseline(contact);
             } catch (error) {
               toast.danger(getErrorMessage(error, "ذخیره نشانی و تماس انجام نشد"));
+            } finally {
+              setSaving(false);
             }
           }}
         >
@@ -342,7 +379,7 @@ export function TownInfoForm() {
             onChange={(value) => setContact((prev) => ({ ...prev, postalCode: sanitizeDigitsInput(value) }))}
           />
           <div className="flex justify-end pt-2">
-            <Button className={pillButtonClassName} type="submit">
+            <Button className={pillButtonClassName} isDisabled={!contactDirty || isSaving} type="submit">
               ثبت تغییرات
             </Button>
           </div>
@@ -454,12 +491,14 @@ export function TownInfoForm() {
         <div className="flex justify-end pt-2">
           <Button
             className={pillButtonClassName}
+            isDisabled={!settingsDirty || isSaving}
             type="button"
             onClick={async () => {
               if (isAccessLimited && daysError(days)) {
                 toast.danger(daysError(days) as string);
                 return;
               }
+              setSaving(true);
               try {
                 await updateCompanyRules({
                   exitPermit: {
@@ -468,8 +507,12 @@ export function TownInfoForm() {
                   },
                 });
                 toast.success("تنظیمات ذخیره شد");
+                setAccessBaseline(isAccessLimited);
+                setDaysBaseline(days);
               } catch (error) {
                 toast.danger(getErrorMessage(error, "ذخیره تنظیمات انجام نشد"));
+              } finally {
+                setSaving(false);
               }
             }}
           >

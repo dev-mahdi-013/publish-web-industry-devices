@@ -47,6 +47,8 @@ type LetterFileDropzoneProps = {
   onChange: (files: File[]) => void;
   /** Attachments the draft already has, so an edit shows them too. */
   savedFiles?: SavedLetterFile[];
+  /** When false, the uploaded file chips are not rendered inside the dropzone. */
+  showFiles?: boolean;
   surfaceClassName?: string;
   tileClassName?: string;
   /** Uploads one file; `onProgress` reports the sent share (0 to 100). */
@@ -59,6 +61,7 @@ export function LetterFileDropzone({
   files,
   onChange,
   savedFiles = [],
+  showFiles = true,
   surfaceClassName = "bg-white",
   tileClassName = "bg-[#F4F4F4]",
   uploader,
@@ -246,7 +249,7 @@ export function LetterFileDropzone({
         </ul>
       )}
 
-      {(savedFiles.length > 0 || files.length > 0) && (
+      {showFiles && (savedFiles.length > 0 || files.length > 0) && (
         <div className="flex flex-wrap gap-2 pt-1" dir="ltr">
           {savedFiles.map((saved) => (
             <div key={saved.key} className="relative">
