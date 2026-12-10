@@ -104,8 +104,8 @@ export function FileChip({
         </span>
       )}
 
-      <span className="flex  flex-1 flex-col gap-1.5">
-        <span className="truncate text-sm leading-[1.2] font-medium text-[#222222]">
+      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <span className="w-full truncate text-sm leading-[1.2] font-medium text-[#222222]">
           {file.name}
         </span>
         <span className="text-[10px] leading-none font-medium text-black">{file.size}</span>

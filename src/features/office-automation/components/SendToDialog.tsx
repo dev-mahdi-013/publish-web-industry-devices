@@ -337,14 +337,7 @@ export function SendToDialog({
 
           </Modal.Body>
 
-          <div className="flex w-[396px] mx-auto items-center justify-between pt-2">
-            <Button
-              className="h-9 min-w-[58px] rounded-full bg-[#FF3B30] px-4 text-sm font-normal text-white hover:bg-red-600 transition-colors shadow-none"
-              onPress={handleClose}
-            >
-              حذف
-            </Button>
-
+          <div className="flex w-[396px] mx-auto items-center justify-center gap-3 pt-2">
             <Button
               className="h-9 min-w-[145px] rounded-full bg-[#0085FF] px-6 text-sm font-normal text-white hover:bg-blue-600 transition-colors shadow-none"
               isDisabled={isSending}

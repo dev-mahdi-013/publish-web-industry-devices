@@ -30,16 +30,28 @@ import {
 } from "../data";
 import { useOfficeLetters } from "../hooks/useOfficeLetters";
 
+// Kept outside the component so the filters survive opening a letter and coming back.
+const filterStore: Record<string, unknown> = {};
+
+function usePersistentFilter<T>(key: string, initial: T) {
+  const [value, setValue] = useState<T>(() => (filterStore[key] as T | undefined) ?? initial);
+  const set = (next: T) => {
+    filterStore[key] = next;
+    setValue(next);
+  };
+  return [value, set] as const;
+}
+
 /** «مکاتبات اداری»: the letters received by the industrial town and the internal ones. */
 export function OfficeAutomationPage() {
   // The tab and the page live in the URL: opening a letter and pressing Back returns to both.
   // `readType=1` is the default tab: the drafts tab.
   const [tab, setTab] = useUrlTab("tab", letterTabs, "draft");
-  const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<string>("newest");
+  const [query, setQuery] = usePersistentFilter("query", "");
+  const [sort, setSort] = usePersistentFilter<string>("sort", "all");
   // The draft tab is the default (`readType=1`), so its status box starts on «پیش‌نویس».
-  const [status, setStatus] = useState<LetterStatus | "all">("all");
-  const [priority, setPriority] = useState<LetterPriority | "all">("all");
+  const [status, setStatus] = usePersistentFilter<LetterStatus | "all">("status", "all");
+  const [priority, setPriority] = usePersistentFilter<LetterPriority | "all">("priority", "all");
   const [page, setPage] = useUrlPage();
   const navigate = useNavigate();
   const { search } = useLocation();
@@ -67,9 +79,21 @@ export function OfficeAutomationPage() {
     ...letterStatusFilterOptions,
   ];
   const priorityOptions = [{ id: "all", label: "همه" }, ...letterPriorityFilterOptions];
+  const sortOptions = [{ id: "all", label: "همه" }, ...letterSortOptions];
 
   // The page the pager asked the service for; mobile keeps its endless feed.
   const pageRows = pageRowsOf(list, page);
+
+  // The draft tab has no filters, so entering it clears every filter that was set.
+  const changeTab = (id: typeof tab) => {
+    setTab(id);
+    if (id === "draft") {
+      setSort("all");
+      setStatus("all");
+      setPriority("all");
+      // `setTab` already drops `?page`; a second URL write here would overwrite that change.
+    }
+  };
 
   const openLetter = (row: OfficeLetter) => {
     if (tab === "draft") {
@@ -114,7 +138,7 @@ export function OfficeAutomationPage() {
               items={letterTabs}
               value={tab}
               // The tab change already drops `?page` from the URL.
-              onChange={setTab}
+              onChange={changeTab}
             />
 
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
@@ -124,7 +148,7 @@ export function OfficeAutomationPage() {
                   icon={<img alt="" aria-hidden className="size-4" src={sortIconUrl} />}
                   isDisabled={tab === "draft"}
                   label="مرتب سازی"
-                  options={letterSortOptions}
+                  options={sortOptions}
                   value={sort}
                   onChange={(id) => {
                     setSort(id);

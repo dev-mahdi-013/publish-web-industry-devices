@@ -495,10 +495,14 @@ function toOfficeLetter(raw: ApiLetter, tab: LetterTabId, index: number): Office
       item.company
     ),
     linkSendTarget: item.linkSendTarget,
-    seen: (item.seen && typeof item.seen === "object" && !Array.isArray(item.seen))
-      ? (item.seen as Record<string, number | string>)
-      : undefined,
-    updatedDate: item.updatedDate ?? item.updated_date,
+    seen: (() => {
+      const seen = item.seen ?? raw.seen;
+      return seen && typeof seen === "object" && !Array.isArray(seen)
+        ? (seen as Record<string, number | string>)
+        : undefined;
+    })(),
+    updatedDate:
+      item.updatedDate ?? item.updated_date ?? raw.updatedDate ?? raw.updated_date,
     title: textOf(item.title, item.subject, version?.subject) || "---",
     number: textOf(item.letterNum, item.number) || "---",
     status: statusOf(item, tab),
@@ -531,7 +535,7 @@ export async function fetchLetters({
   search = "",
   status = "all",
   priority = "all",
-  sort = "newest",
+  sort = "all",
   page = 1,
 }: LetterQuery): Promise<Paginated<OfficeLetter>> {
   const prefix = automationPrefix(role);
@@ -544,7 +548,7 @@ export async function fetchLetters({
       searchKeyword: search.trim() || undefined,
       state: status === "all" ? undefined : STATE_BY_STATUS[status],
       priority: priority === "all" ? undefined : PRIORITY_CODE[priority],
-      sortBy: SORT_BY[sort as LetterSortId] ?? SORT_BY.newest,
+      sortBy: sort === "all" ? undefined : SORT_BY[sort as LetterSortId],
     },
     (item) => {
       const { id: _id, ...letter } = toOfficeLetter(item, tab, 0);

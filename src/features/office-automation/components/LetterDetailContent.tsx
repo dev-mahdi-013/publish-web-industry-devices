@@ -1,5 +1,12 @@
 import { PaperclipIcon } from "@solar-icons/react/linear/paperclip";
 import { PlaneIcon } from "@solar-icons/react/linear/plane";
+import { ArchiveIcon } from "@solar-icons/react/linear/archive";
+import { ChatRoundCheckIcon } from "@solar-icons/react/linear/chat-round-check";
+import { CloseCircleIcon } from "@solar-icons/react/linear/close-circle";
+import { DocumentIcon } from "@solar-icons/react/linear/document";
+import { RefreshIcon } from "@solar-icons/react/linear/refresh";
+import { TransferHorizontalIcon } from "@solar-icons/react/linear/transfer-horizontal";
+import { UndoLeftIcon } from "@solar-icons/react/linear/undo-left";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useRef,
@@ -9,7 +16,7 @@ import {
   type ReactNode,
 } from "react";
 import { getErrorMessage } from "@/lib/http";
-import { Spinner, toast } from "@heroui/react";
+import { Button, Modal, Spinner, toast } from "@heroui/react";
 import { cn } from "@/lib/cn";
 import { DateTimeBadges, splitDateTime } from "@/shared/components/DateTimeBadges";
 import {
@@ -33,11 +40,12 @@ import {
   SECRETARIAT_DEPARTMENT_ID,
   toPartyType,
 } from "../utils/letterPermissions";
-import type { LetterTimelineItem, LetterTimelineTone, OfficeLetter } from "../data";
+import type { LetterPriority, LetterTimelineItem, LetterTimelineTone, OfficeLetter } from "../data";
 import { FileChip, getExt, toFileExt, type FileItem } from "./FileChip";
 import { ClassificationChip, LetterStatusChip, PriorityChip } from "./LetterChip";
 import { LetterFileDropzone } from "./LetterFileDropzone";
 import { SendToDialog } from "./SendToDialog";
+import { ReferralDialog } from "./ReferralDialog";
 
 /* ---------------------------------- Types ---------------------------------- */
 
@@ -79,44 +87,25 @@ const ArrowLeftIcon: IconType = ({ className }) => (
 const DownloadIcon: IconType = ({ className }) => (
   <SvgIcon className={className}><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14" /></SvgIcon>
 );
-const PaperPlaneIcon: IconType = ({ className }) => (
-  <SvgIcon className={className}><path d="M21 3 3 10.5l7 2.5 2.5 7L21 3Z" /><path d="m10 13 4.5-4.5" /></SvgIcon>
-);
-const ArchiveIcon: IconType = ({ className }) => (
-  <SvgIcon className={className}><rect height="16" rx="4" width="18" x="3" y="4" /><path d="M3 11h4.5a1.5 1.5 0 0 0 1.5 1.5h6a1.5 1.5 0 0 0 1.5-1.5H21" /></SvgIcon>
-);
-const UndoBoxIcon: IconType = ({ className }) => (
-  <SvgIcon className={className}><rect height="18" rx="4.5" width="18" x="3" y="3" /><path d="m8.5 10.5-2 2 2 2" /><path d="M6.5 12.5h7a2.5 2.5 0 0 1 0 5H11" /></SvgIcon>
-);
-const CloseBoxIcon: IconType = ({ className }) => (
-  <SvgIcon className={className}><rect height="18" rx="4.5" width="18" x="3" y="3" /><path d="m9.5 9.5 5 5m0-5-5 5" /></SvgIcon>
-);
-const DocumentCancelIcon: IconType = ({ className }) => (
-  <SvgIcon className={className}><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-6-6Z" /><path d="M14 3v6h6" /><path d="m9.5 14 5 5m0-5-5 5" /></SvgIcon>
-);
-const RefreshIcon: IconType = ({ className }) => (
-  <SvgIcon className={className}><path d="M20 12a8 8 0 1 1-2.5-5.8" /><path d="M20 4v4.5h-4.5" /></SvgIcon>
-);
-const ChatCheckIcon: IconType = ({ className }) => (
-  <SvgIcon className={className}><path d="M12 21a9 9 0 1 0-8-4.9L3 21l4.2-1A9 9 0 0 0 12 21Z" /><path d="m8.5 12 2.5 2.5 4.5-5" /></SvgIcon>
-);
-const SwapIcon: IconType = ({ className }) => (
-  <SvgIcon className={className}><path d="M4 8h15m0 0-3.5-3.5M19 8l-3.5 3.5" /><path d="M20 16H5m0 0 3.5-3.5M5 16l3.5 3.5" /></SvgIcon>
-);
 
 /* -------------------------------- Constants -------------------------------- */
 
-const ACTIONS: { id: LetterActionId; label: string; className: string; Icon: IconType }[] = [
+const ACTIONS: { id: LetterActionId; label: string; className: string; Icon: IconType; iconClassName?: string }[] = [
   // The names come from the automation doc: linkLetterToTarget، ابطال، درخواست ابطال، بایگانی،
   // بازگردانی، ارجاع و پذیرش.
-  { id: "link", label: "اتصال به واحد صنعتی", className: "bg-[#0A84FF]", Icon: PaperPlaneIcon },
-  { id: "cancel", label: "ابطال", className: "bg-[#FA5252]", Icon: CloseBoxIcon },
-  { id: "request-cancel", label: "درخواست ابطال", className: "bg-[#FA5252]", Icon: DocumentCancelIcon },
+  { id: "link", label: "اتصال به واحد صنعتی", className: "bg-[#0A84FF]", Icon: PlaneIcon },
+  { id: "cancel", label: "ابطال", className: "bg-[#FA5252]", Icon: CloseCircleIcon, iconClassName: "size-4" },
+  { id: "request-cancel", label: "درخواست ابطال", className: "bg-[#FA5252]", Icon: DocumentIcon },
   { id: "archive", label: "بایگانی", className: "bg-[#2FA45E]", Icon: ArchiveIcon },
-  { id: "restore", label: "بازگردانی", className: "bg-[#FF8A34]", Icon: UndoBoxIcon },
-  { id: "refer", label: "ارجاع به", className: "bg-[#0A84FF]", Icon: PaperPlaneIcon },
-  { id: "accept", label: "پذیرش نامه", className: "bg-[#2FA45E]", Icon: ChatCheckIcon },
+  { id: "restore", label: "بازگردانی", className: "bg-[#FF8A34]", Icon: UndoLeftIcon },
+  { id: "refer", label: "ارجاع به", className: "bg-[#0A84FF]", Icon: PlaneIcon },
+  { id: "accept", label: "پذیرش نامه", className: "bg-[#2FA45E]", Icon: ChatRoundCheckIcon },
 ];
+
+/** The action names the confirmation dialog uses in its question. */
+const ACTION_LABELS: Record<string, string> = Object.fromEntries(
+  ACTIONS.map(({ id, label }) => [id, label]),
+);
 
 const INNER_BOX =
   "rounded-xl bg-white shadow-[0_0_1px_0_rgba(0,0,0,0.06),0_1px_2px_0_rgba(0,0,0,0.06),0_2px_4px_0_rgba(0,0,0,0.04)]";
@@ -275,10 +264,10 @@ function ReferralCard({ header, note, files, priority, date = "1405/08/17", time
 
 const TIMELINE_STYLE: Record<LetterTimelineTone, { color: string; icon: IconType }> = {
   neutral: { color: "bg-[#BDBDBD]", icon: RefreshIcon },
-  info: { color: "bg-[#4BA3F7]", icon: PaperPlaneIcon },
-  success: { color: "bg-[#22B573]", icon: ChatCheckIcon },
+  info: { color: "bg-[#4BA3F7]", icon: PlaneIcon },
+  success: { color: "bg-[#22B573]", icon: ChatRoundCheckIcon },
   warning: { color: "bg-[#F5821F]", icon: RefreshIcon },
-  accent: { color: "bg-[#F2B173]", icon: SwapIcon },
+  accent: { color: "bg-[#F2B173]", icon: TransferHorizontalIcon },
 };
 
 const toFileItem = (file: { name: string; size: string; fileId?: string; apiFileId?: string }, flowId?: string): FileItem => ({
@@ -470,10 +459,10 @@ function SendToCompanyButton({ company, onClick, disabled }: { company: string; 
 function ActionButtons({ actions, disabled, onRun }: { actions: LetterActionId[]; disabled?: boolean; onRun: (action: string) => void }) {
   return (
     <div className="mt-3 flex flex-wrap items-center justify-start gap-2 px-1" dir="ltr">
-      {ACTIONS.filter(({ id }) => actions.includes(id)).map(({ id, label, className, Icon }) => (
+      {ACTIONS.filter(({ id }) => actions.includes(id)).map(({ id, label, className, Icon, iconClassName }) => (
         <button key={id} disabled={disabled} className={cn("inline-flex h-[30px] cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-white shadow-sm transition-all hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50", className)} type="button" onClick={() => onRun(id)}>
           <span className="whitespace-nowrap">{label}</span>
-          <Icon className="size-3.5 shrink-0" />
+          <Icon className={cn("shrink-0", iconClassName ?? "size-3.5")} />
         </button>
       ))}
     </div>
@@ -498,6 +487,7 @@ function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: 
   const [files, setFiles] = useState<File[]>([]);
   const uploadsRef = useRef(new Map<File, LetterUpload>());
   const [pending, setPending] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
   const { role } = useActiveRole();
@@ -556,7 +546,7 @@ function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: 
     setError("");
   };
 
-  const run = async (action: string, recipient?: string) => {
+  const run = async (action: string, recipient?: string, priorityOverride?: LetterPriority) => {
     const operation = OPERATION_BY_ACTION[action];
     if (!letter.apiId || (!operation && action !== "accept")) return;
 
@@ -582,7 +572,7 @@ function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: 
             uploadedFiles: files
               .map((file) => uploadsRef.current.get(file))
               .filter((upload): upload is LetterUpload => upload !== undefined),
-            priority: letter.priority,
+            priority: priorityOverride ?? letter.priority,
             to: recipient ? operationTargetOf(recipient) : undefined,
           },
           role,
@@ -612,11 +602,13 @@ function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: 
       setPending(action);
       return;
     }
-    void run(action);
+    // Ask yes/no before an action is applied.
+    setError("");
+    setConfirmAction(action);
   };
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="mt-16 flex flex-col gap-2">
       <div className="flex flex-col gap-3 rounded-[20px] bg-[#EDEDED] p-4">
         <SectionTitle>عملیات</SectionTitle>
         <Divider strong />
@@ -642,14 +634,78 @@ function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: 
         </div>
       </div>
       <ActionButtons actions={allowedActions} disabled={isSubmitting} onRun={handleAction} />
-      {error && !pending && <p role="alert" className="px-1 text-xs text-[#D92D20]">{error}</p>}
-      {pending && (
+      {confirmAction && (
+        <Modal.Backdrop
+          isOpen
+          variant="blur"
+          onOpenChange={(open) => !open && setConfirmAction(null)}
+        >
+          <Modal.Container placement="center">
+            <Modal.Dialog
+              aria-label="تایید عملیات"
+              className="max-w-[420px] rounded-[24px] bg-white p-5"
+              dir="rtl"
+            >
+              <Modal.Body className="flex flex-col gap-4 p-0">
+                <p className="text-base font-medium text-(--dash-ink)">
+                  آیا از انجام «{ACTION_LABELS[confirmAction] ?? "این عملیات"}» مطمئن هستید؟
+                </p>
+                <div className="flex items-center justify-end gap-3">
+                  <Button
+                    className="rounded-full px-6"
+                    variant="secondary"
+                    isDisabled={isSubmitting}
+                    onPress={() => setConfirmAction(null)}
+                  >
+                    خیر
+                  </Button>
+                  <Button
+                    className="rounded-full bg-(--dash-action) px-6 text-white"
+                    isDisabled={isSubmitting}
+                    onPress={() => {
+                      const action = confirmAction;
+                      if (!action) return;
+                      // Keep the dialog open until the request returns, then close it.
+                      void (async () => {
+                        try {
+                          await run(action);
+                        } finally {
+                          setConfirmAction(null);
+                        }
+                      })();
+                    }}
+                  >
+                    بله
+                  </Button>
+                </div>
+              </Modal.Body>
+            </Modal.Dialog>
+          </Modal.Container>
+        </Modal.Backdrop>
+      )}
+      {pending === "refer" && (
+        <ReferralDialog
+          isOpen
+          isSending={isSubmitting}
+          sendLabel="ارجاع نامه"
+          onBack={() => setPending(null)}
+          onOpenChange={(open) => !open && setPending(null)}
+          onSend={async (recipients, priority) => {
+            if (recipients.length !== 1) {
+              setError("فقط یک گیرنده باید انتخاب شود");
+              return;
+            }
+            await run("refer", recipients[0], priority);
+          }}
+        />
+      )}
+      {pending === "restore" && (
         <SendToDialog
           isOpen
           hideSave
           error={error}
           isSending={isSubmitting}
-          sendLabel={pending === "refer" ? "ارجاع نامه" : "بازگردانی نامه"}
+          sendLabel="بازگردانی نامه"
           onBack={() => setPending(null)}
           onOpenChange={(open) => !open && setPending(null)}
           onSave={() => undefined}
@@ -658,7 +714,7 @@ function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: 
               setError("فقط یک گیرنده باید انتخاب شود");
               return;
             }
-            await run(pending, recipients[0]);
+            await run("restore", recipients[0]);
           }}
         />
       )}
