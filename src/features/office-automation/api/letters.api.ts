@@ -587,6 +587,7 @@ export type LetterDraftValues = {
   issueDate?: number;
   priority: LetterPriority;
   isConfidential: boolean;
+ date?: string;
   files: LetterUpload[];
 };
 
