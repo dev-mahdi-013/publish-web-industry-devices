@@ -9,13 +9,14 @@ import { TransferHorizontalIcon } from "@solar-icons/react/linear/transfer-horiz
 import { UndoLeftIcon } from "@solar-icons/react/linear/undo-left";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  useEffect,
   useRef,
   useState,
   type ComponentType,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
-import { getErrorMessage } from "@/lib/http";
+import { ApiError, getErrorMessage } from "@/lib/http";
 import { Button, Modal, Spinner, toast } from "@heroui/react";
 import { cn } from "@/lib/cn";
 import { DateTimeBadges, splitDateTime } from "@/shared/components/DateTimeBadges";
@@ -92,9 +93,8 @@ const DownloadIcon: IconType = ({ className }) => (
 
 const ACTIONS: { id: LetterActionId; label: string; className: string; Icon: IconType; iconClassName?: string }[] = [
   // The names come from the automation doc: linkLetterToTarget، ابطال، درخواست ابطال، بایگانی،
-  // بازگردانی، ارجاع و پذیرش.
   { id: "link", label: "اتصال به واحد صنعتی", className: "bg-[#0A84FF]", Icon: PlaneIcon },
-  { id: "cancel", label: "ابطال", className: "bg-[#FA5252]", Icon: CloseCircleIcon, iconClassName: "size-4" },
+  { id: "cancel", label: "لغو نامه", className: "bg-[#FA5252]", Icon: CloseCircleIcon, iconClassName: "size-4" },
   { id: "request-cancel", label: "درخواست ابطال", className: "bg-[#FA5252]", Icon: DocumentIcon },
   { id: "archive", label: "بایگانی", className: "bg-[#2FA45E]", Icon: ArchiveIcon },
   { id: "restore", label: "بازگردانی", className: "bg-[#FF8A34]", Icon: UndoLeftIcon },
@@ -297,7 +297,7 @@ function LetterTimeline({ letter, onDownloadFile, onPreviewFile, downloadingKey 
   }
 
   return (
-    <ol aria-label="سابقه مکاتبات" className="mt-5 flex flex-col px-1">
+    <ol aria-label="سابقه مکاتبات" className="mt-5 pl-0 pr-0 flex flex-col px-1 md:pl-30 md:pr-10">
       {steps.map((step, index) => {
         const { color, icon } = TIMELINE_STYLE[step.tone];
         const last = index === steps.length - 1;
@@ -736,6 +736,11 @@ export function LetterDetailContent({
   const [isDownloadingLetter, setIsDownloadingLetter] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isLinking, setIsLinking] = useState(false);
+  // One key per letter, kept across retries so the server can drop duplicates.
+  const linkKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    linkKeyRef.current = null;
+  }, [letter.apiId]);
   const queryClient = useQueryClient();
   const pages = letter.pages?.length
     ? letter.pages
@@ -785,12 +790,9 @@ export function LetterDetailContent({
 
   const closePreview = () => setPreviewUrl(null);
 
-  const linkSendTargetValue =
-    letter.linkSendTarget ??
-    letter.timeline?.map((step) => step.linkSendTarget).find((value) => value != null) ??
-    letter.letterFlow?.map((step) => step.linkSendTarget).find((value) => value != null);
   const companyForSendToCompany =
-    linkSendTargetCompany(linkSendTargetValue) ?? letter.company ?? "واحد صنعتی";
+    linkSendTargetCompany(letter.linkSendTarget) ?? letter.company ?? "واحد صنعتی";
+  const hasLinkSendTarget = Boolean(linkSendTargetCompany(letter.linkSendTarget));
 
   const handleSendToCompany = async () => {
     if (!letter.apiId) {
@@ -798,6 +800,8 @@ export function LetterDetailContent({
       return;
     }
     setIsLinking(true);
+    const idempotencyKey = linkKeyRef.current ?? crypto.randomUUID();
+    linkKeyRef.current = idempotencyKey;
     try {
       await runLetterOperation(
         letter.apiId,
@@ -809,12 +813,17 @@ export function LetterDetailContent({
           priority: letter.priority,
         },
         role,
+        idempotencyKey,
       );
+      linkKeyRef.current = null;
       await queryClient.invalidateQueries({ queryKey: ["industry", "letter"] });
       await queryClient.invalidateQueries({ queryKey: ["industry", "letters"] });
       toast.success("عملیات با موفقیت انجام شد");
     } catch (error) {
-      toast.danger(getErrorMessage(error, "انجام عملیات ممکن نشد"));
+      // The API layer already toasts HTTP errors; toast only local ones.
+      if (!(error instanceof ApiError)) {
+        toast.danger(getErrorMessage(error, "انجام عملیات ممکن نشد"));
+      }
     } finally {
       setIsLinking(false);
     }
@@ -921,7 +930,8 @@ export function LetterDetailContent({
         <p className="mt-5 px-1 text-xs text-[#8A8A8A]">سابقه‌ای برای این نامه ثبت نشده است.</p>
       )}
 
-      {linkSendTargetCompany(linkSendTargetValue) && (
+      {hasLinkSendTarget &&
+        (letter.status === "waiting" || letter.status === "underReview") && (
         <SendToCompanyButton
           company={companyForSendToCompany}
           disabled={isLinking}

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { cn } from "@/lib/cn";
-import { getErrorMessage } from "@/lib/http";
+import { ApiError, getErrorMessage } from "@/lib/http";
 import { toast } from "@heroui/react";
 import { FileChip, FILE_META, formatSize, getExt, toFileExt, type FileItem } from "./FileChip";
 
@@ -120,7 +120,10 @@ export function LetterFileDropzone({
           onUploaded?.(file, result);
           toast.success(`فایل «${file.name}» آپلود شد`);
         } catch (uploadError) {
-          toast.danger(getErrorMessage(uploadError, `آپلود فایل «${file.name}» انجام نشد`));
+          // The API layer already toasts HTTP errors; toast only local ones.
+          if (!(uploadError instanceof ApiError)) {
+            toast.danger(getErrorMessage(uploadError, `آپلود فایل «${file.name}» انجام نشد`));
+          }
         } finally {
           setUploading((prev) => {
             const next = new Set(prev);

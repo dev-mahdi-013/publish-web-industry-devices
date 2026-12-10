@@ -1,7 +1,7 @@
-import { NavLink, useLocation } from "react-router";
+import { NavLink } from "react-router";
 import { cn } from "@/lib/cn";
 import { IndustryBrandLogo } from "@/shared/components/IndustryBrandLogo";
-import { navItems, sidebarNavItems } from "./nav-items";
+import { navItems } from "./nav-items";
 import { UserMenu } from "./UserMenu";
 
 type SidebarContentProps = {
@@ -13,13 +13,7 @@ type SidebarContentProps = {
 const itemClassName =
   "flex h-12 w-full items-center gap-3 rounded-[14px] px-3 text-[15px] transition-colors";
 
-/** The letter detail page (/office-automation/:id) shows the short three-item menu. */
-const LETTER_DETAIL_PATH = /^\/office-automation\/[^/]+$/;
-
 export function SidebarContent({ onNavigate, onRequestLogout, onRequestSessions }: SidebarContentProps) {
-  const { pathname } = useLocation();
-  const menuItems = LETTER_DETAIL_PATH.test(pathname) ? sidebarNavItems : navItems;
-
   return (
     <div className="flex h-full min-h-0 flex-col">
       <UserMenu
@@ -33,7 +27,7 @@ export function SidebarContent({ onNavigate, onRequestLogout, onRequestSessions 
         aria-label="منوی اصلی"
         className="mt-10 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pe-1"
       >
-        {menuItems.map(({ to, label, icon }) => (
+        {navItems.map(({ to, label, icon }) => (
           <NavLink
             key={to}
             className={({ isActive }) =>

@@ -193,7 +193,10 @@ export function ComposeLetterForm({ letter = null, onDone }: ComposeLetterFormPr
         setExistingAttachments((prev) => prev.filter((item) => item !== file));
         return;
       }
-      toast.danger(getErrorMessage(removeError, "حذف فایل انجام نشد"));
+      // The API layer already toasts HTTP errors; toast only local ones.
+      if (!(removeError instanceof ApiError)) {
+        toast.danger(getErrorMessage(removeError, "حذف فایل انجام نشد"));
+      }
     } finally {
       setRemovingFileId(null);
     }

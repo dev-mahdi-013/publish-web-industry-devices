@@ -737,6 +737,8 @@ export async function runLetterOperation(
   operation: LetterOperation,
   { comment, files, priority, to, uploadedFiles }: LetterOperationValues,
   role?: UserRole,
+  /** Reuse the same key when the same request is retried. */
+  idempotencyKey?: string,
 ) {
   if (operation === "linkLetterToTarget") {
     // The API collection documents this as a dedicated route (not operation/{name}).
@@ -745,7 +747,7 @@ export async function runLetterOperation(
       `/${automationPrefix(role)}/automation/letter/${encodeURIComponent(letterId)}/linkToTarget`,
       {
         method: "POST",
-        headers: { "Idempotency-Key": crypto.randomUUID() },
+        headers: { "Idempotency-Key": idempotencyKey ?? crypto.randomUUID() },
       },
     );
     return;

@@ -51,7 +51,7 @@ export const letterStatusStyles: Record<LetterStatus, { label: string; tone: Sta
   submitted: { label: "ارسال شده", tone: "info" },
   underReview: { label: "در حال بررسی", tone: "warning" },
   cancellationRequested: { label: "درخواست ابطال", tone: "warning" },
-  cancelled: { label: "ابطال شده", tone: "danger" },
+  cancelled: { label: "لغو شده", tone: "danger" },
   archived: { label: "بایگانی شده", tone: "neutral" },
 };
 
