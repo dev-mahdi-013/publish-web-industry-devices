@@ -1,9 +1,10 @@
-import { Button, Checkbox, FieldError, Input, Label, TextField } from "@heroui/react";
+import { Button, Checkbox, FieldError, Input, Label, Modal, TextField } from "@heroui/react";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, getErrorMessage } from "@/lib/http";
 import { toast } from "@heroui/react";
 import { SelectField } from "@/shared/components/SelectField";
 import {
+  deleteLetterDraft,
   deleteLetterDraftFile,
   findCompanyId,
   saveLetterDraft,
@@ -87,6 +88,8 @@ export function ComposeLetterForm({ letter = null, onDone }: ComposeLetterFormPr
   const [isSendOpen, setSendOpen] = useState(false);
   const [draftId, setDraftId] = useState<string | null>(null);
   const [isSaving, setSaving] = useState(false);
+  const [isDeleting, setDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState("");
   // Field errors are shown only after the first save or send attempt.
   const [attempted, setAttempted] = useState(false);
@@ -146,6 +149,25 @@ export function ComposeLetterForm({ letter = null, onDone }: ComposeLetterFormPr
   const close = () => {
     reset();
     onDone();
+  };
+
+  const handleDelete = () => setConfirmDelete(true);
+
+  const confirmDeleteDraft = async () => {
+    if (!draftId) return;
+    setDeleting(true);
+    try {
+      await deleteLetterDraft(draftId, role);
+      setConfirmDelete(false);
+      toast.success("عملیات با موفقیت انجام شد");
+      close();
+    } catch (deleteError) {
+      if (!(deleteError instanceof ApiError)) {
+        toast.danger(getErrorMessage(deleteError, "حذف نامه انجام نشد"));
+      }
+    } finally {
+      setDeleting(false);
+    }
   };
 
   // An existing draft fills the form, so it can be edited.
@@ -397,6 +419,16 @@ export function ComposeLetterForm({ letter = null, onDone }: ComposeLetterFormPr
                 <span className="text-sm text-(--dash-ink)">این نامه محرمانه است</span>
               </Checkbox.Content>
             </Checkbox>
+            {draftId && (
+              <Button
+                className="order-1 w-full rounded-full px-5 lg:order-none lg:w-auto"
+                isDisabled={isSaving}
+                variant="danger"
+                onPress={() => void handleDelete()}
+              >
+                حذف
+              </Button>
+            )}
             <Button
               className="order-2 col-span-3 h-9 w-full rounded-full bg-(--dash-action) px-6 text-xs text-white lg:order-none lg:col-auto lg:w-auto lg:min-w-[153px]"
               isDisabled={isSaving}
@@ -421,6 +453,30 @@ export function ComposeLetterForm({ letter = null, onDone }: ComposeLetterFormPr
           </div>
         </div>
       </div>
+
+      {confirmDelete && (
+        <Modal.Backdrop
+          isOpen
+          variant="blur"
+          onOpenChange={(open) => !open && !isDeleting && setConfirmDelete(false)}
+        >
+          <Modal.Container placement="center">
+            <Modal.Dialog aria-label="تایید حذف" className="max-w-[420px] rounded-[24px] bg-white p-5" dir="rtl">
+              <Modal.Body className="flex flex-col gap-4 p-0">
+                <p className="text-base font-medium text-(--dash-ink)">آیا از حذف این نامه مطمئن هستید؟</p>
+                <div className="flex items-center justify-end gap-3">
+                  <Button className="rounded-full px-6" variant="secondary" isDisabled={isDeleting} onPress={() => setConfirmDelete(false)}>
+                    لغو
+                  </Button>
+                  <Button className="rounded-full bg-(--dash-action) px-6 text-white" isDisabled={isDeleting} onPress={() => void confirmDeleteDraft()}>
+                    تایید
+                  </Button>
+                </div>
+              </Modal.Body>
+            </Modal.Dialog>
+          </Modal.Container>
+        </Modal.Backdrop>
+      )}
     </>
   );
 }

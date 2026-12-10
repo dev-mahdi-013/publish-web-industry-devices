@@ -136,7 +136,7 @@ export function SendToDialog({
   const companiesQuery = useQuery({
     queryKey: ["industry", "letters", "companies", role?.id, debouncedQuery],
     queryFn: () => searchCompanies(debouncedQuery, role),
-    enabled: isOpen && debouncedQuery !== "",
+    enabled: isOpen && debouncedQuery.trim().length >= 3,
   });
 
   const handleToggle = (id: string) => {

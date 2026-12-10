@@ -1,11 +1,12 @@
 import { PaperclipIcon } from "@solar-icons/react/linear/paperclip";
 import { PlaneIcon } from "@solar-icons/react/linear/plane";
-import { ArchiveIcon } from "@solar-icons/react/linear/archive";
+import { InboxLineIcon } from "@solar-icons/react/linear/inbox-line";
 import { ChatRoundCheckIcon } from "@solar-icons/react/linear/chat-round-check";
-import { CloseCircleIcon } from "@solar-icons/react/linear/close-circle";
+import { CloseSquareIcon } from "@solar-icons/react/linear/close-square";
 import { DocumentIcon } from "@solar-icons/react/linear/document";
 import { RefreshIcon } from "@solar-icons/react/linear/refresh";
-import { TransferHorizontalIcon } from "@solar-icons/react/linear/transfer-horizontal";
+import { TransferHorizontalIcon } from '@solar-icons/react/linear/transfer-horizontal'
+
 import { UndoLeftIcon } from "@solar-icons/react/linear/undo-left";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -42,6 +43,7 @@ import {
   toPartyType,
 } from "../utils/letterPermissions";
 import type { LetterPriority, LetterTimelineItem, LetterTimelineTone, OfficeLetter } from "../data";
+import { letterStatusStyles } from "../data";
 import { FileChip, getExt, toFileExt, type FileItem } from "./FileChip";
 import { ClassificationChip, LetterStatusChip, PriorityChip } from "./LetterChip";
 import { LetterFileDropzone } from "./LetterFileDropzone";
@@ -94,9 +96,9 @@ const DownloadIcon: IconType = ({ className }) => (
 const ACTIONS: { id: LetterActionId; label: string; className: string; Icon: IconType; iconClassName?: string }[] = [
   // The names come from the automation doc: linkLetterToTarget، ابطال، درخواست ابطال، بایگانی،
   { id: "link", label: "اتصال به واحد صنعتی", className: "bg-[#0A84FF]", Icon: PlaneIcon },
-  { id: "cancel", label: "لغو نامه", className: "bg-[#FA5252]", Icon: CloseCircleIcon, iconClassName: "size-4" },
+  { id: "cancel", label: "لغو نامه", className: "bg-[#FA5252]", Icon: CloseSquareIcon, iconClassName: "size-4" },
   { id: "request-cancel", label: "درخواست ابطال", className: "bg-[#FA5252]", Icon: DocumentIcon },
-  { id: "archive", label: "بایگانی", className: "bg-[#2FA45E]", Icon: ArchiveIcon },
+  { id: "archive", label: "بایگانی", className: "bg-[#2FA45E]", Icon: InboxLineIcon },
   { id: "restore", label: "بازگردانی", className: "bg-[#FF8A34]", Icon: UndoLeftIcon },
   { id: "refer", label: "ارجاع به", className: "bg-[#0A84FF]", Icon: PlaneIcon },
   { id: "accept", label: "پذیرش نامه", className: "bg-[#2FA45E]", Icon: ChatRoundCheckIcon },
@@ -177,12 +179,12 @@ function AttachmentsTitle({ variant }: { variant: "summary" | "card" }) {
 
 /* --------------------------------- Timeline --------------------------------- */
 
-function TimelineItem({ color, icon: Icon, last = false, children }: { color: string; icon: IconType; last?: boolean; children: ReactNode }) {
+function TimelineItem({ color, icon: Icon, iconClassName, last = false, children }: { color: string; icon: IconType; iconClassName?: string; last?: boolean; children: ReactNode }) {
   return (
     <li className="flex gap-3">
       <div className="flex w-7 shrink-0 flex-col items-center">
         <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-full text-white", color)}>
-          <Icon className="size-4" />
+          <Icon className={iconClassName ?? "size-4 bg-none"} />
         </span>
         {!last && <span className="my-2 w-[3px] flex-1 rounded-full bg-[#E2E2E2]" />}
       </div>
@@ -229,33 +231,33 @@ function ReferralCard({ header, note, files, priority, date = "1405/08/17", time
           <DateTimeBadges date={date} time={time} />
         </span>
       </div>
-      <Divider />
-      <div className="flex flex-col gap-4 md:flex-row md:items-stretch">
-        <NoteBox className="md:w-[45%] md:flex-none">{note || <span className="ms-4">---</span>}</NoteBox>
-        <span aria-hidden className="hidden w-px shrink-0 bg-[#E3E3E3] md:block" />
-        <div className="flex flex-col gap-3 md:flex-1">
-          <AttachmentsTitle variant="card" />
-          <div className="flex flex-wrap gap-2" dir="ltr">
-            {files.length > 0 ? (
-              files.map((file) => (
-                <FileChip
-                  key={`${file.name}-${file.size}`}
-                  file={file}
-                  isLoading={downloadingKey === `${file.name}-${file.size}-${file.flowId ?? ""}`}
-                  onDownload={onDownloadFile ? () => onDownloadFile(file) : undefined}
-                  onPreview={
-                    onPreviewFile && (getExt(file.name) === "png" || getExt(file.name) === "jpg" || getExt(file.name) === "jpeg")
-                      ? () => onPreviewFile(file)
-                      : undefined
-                  }
-                />
-              ))
-            ) : (
-              <span className="text-xs text-[#8A8A8A] ms-4">---</span>
-            )}
-          </div>
+      {(note || files.length > 0) && <Divider />}
+      {(note || files.length > 0) && (
+        <div className="flex flex-col gap-4 md:flex-row md:items-stretch">
+          {note && <NoteBox className={files.length > 0 ? "md:w-[45%] md:flex-none" : "md:w-full"}>{note}</NoteBox>}
+          {note && files.length > 0 && <span aria-hidden className="hidden w-px shrink-0 bg-[#E3E3E3] md:block" />}
+          {files.length > 0 && (
+            <div className="flex flex-col gap-3 md:flex-1">
+              <AttachmentsTitle variant="card" />
+              <div className="flex flex-wrap gap-2" dir="ltr">
+                {files.map((file) => (
+                  <FileChip
+                    key={`${file.name}-${file.size}`}
+                    file={file}
+                    isLoading={downloadingKey === `${file.name}-${file.size}-${file.flowId ?? ""}`}
+                    onDownload={onDownloadFile ? () => onDownloadFile(file) : undefined}
+                    onPreview={
+                      onPreviewFile && (getExt(file.name) === "png" || getExt(file.name) === "jpg" || getExt(file.name) === "jpeg")
+                        ? () => onPreviewFile(file)
+                        : undefined
+                    }
+                  />
+                ))}
+              </div>
+            </div>
+          )}
         </div>
-      </div>
+      )}
     </div>
   );
 }
@@ -288,8 +290,7 @@ const TYPE_LABELS: Record<string, string> = {
 };
 
 function LetterTimeline({ letter, onDownloadFile, onPreviewFile, downloadingKey }: { letter: LetterData; onDownloadFile?: (file: FileItem) => void; onPreviewFile?: (file: FileItem) => void; downloadingKey?: string | null }) {
-  const { role } = useActiveRole();
-  const appRole = appRoleOf(role);
+  const { roleId } = useActiveRole();
   const steps: LetterTimelineItem[] = letter.timeline;
 
   if (steps.length === 0) {
@@ -299,32 +300,48 @@ function LetterTimeline({ letter, onDownloadFile, onPreviewFile, downloadingKey 
   return (
     <ol aria-label="سابقه مکاتبات" className="mt-5 pl-0 pr-0 flex flex-col px-1 md:pl-30 md:pr-10">
       {steps.map((step, index) => {
-        const { color, icon } = TIMELINE_STYLE[step.tone];
+        const baseStyle = TIMELINE_STYLE[step.tone];
         const last = index === steps.length - 1;
 
         const fromTypeLabel = step.from ? (TYPE_LABELS[step.from] || step.from) : null;
         const toTypeLabel = step.to ? (TYPE_LABELS[step.to] || step.to) : null;
-        // If from or to carries a userRoleId matching the selected role, the town boss is the creator.
-        const roleMatches =
-          (step.fromUserRoleId != null && String(step.fromUserRoleId) === String(role?.id)) ||
-          (step.toUserRoleId != null && String(step.toUserRoleId) === String(role?.id));
-        const involvesTownBoss =
-          fromTypeLabel === "مدیر عامل شهرک صنعتی" || toTypeLabel === "مدیر عامل شهرک صنعتی";
-        const hideFrom = appRole === "town-boss" && (roleMatches || involvesTownBoss);
+        // Hide whichever side (from or to) carries a userRoleId that matches the selected role id.
+        const hideFrom =
+          step.fromUserRoleId != null && String(step.fromUserRoleId) === String(roleId);
+        const hideTo = step.toUserRoleId != null && String(step.toUserRoleId) === String(roleId);
+        const bothShown = !hideFrom && !hideTo && Boolean(step.to);
+        const fromOnly = !hideFrom && hideTo;
+        const color =
+          step.status === "cancelled"
+            ? "bg-[#FA5252]"
+            : fromOnly
+              ? "bg-[#86DEDA]"
+              : bothShown
+                ? "bg-[#EBAD6E]"
+                : baseStyle.color;
+        const icon =
+          step.status === "archived"
+            ? InboxLineIcon
+            : step.status === "cancelled"
+              ? CloseSquareIcon
+              : bothShown
+                ? TransferHorizontalIcon
+                : baseStyle.icon;
 
+        const fromType = step.fromType ?? null;
         const toType = step.toType ?? null;
         const toUserRoleId = step.toUserRoleId;
         const flowEndDate = step.endDate;
         const showAwaitingSafety =
-          toType === "townDepartment" &&
+          (fromType === "townDepartment" || toType === "townDepartment") &&
           (toUserRoleId == null || toUserRoleId === "") &&
           !(typeof flowEndDate === "number" && flowEndDate > 0);
 
         return (
-          <TimelineItem key={step.id} color={color} icon={icon} last={last}>
+                     <TimelineItem key={step.id} color={color} icon={icon} iconClassName={fromOnly ? "size-4 bg-none -rotate-180" : bothShown ? "size-5 bg-none" : "size-4 bg-none"} last={last}>
             {step.status && !step.to ? (
               <>
-                <StatusLine by={step.actor || "---"} date={step.date} status={<LetterStatusChip status={step.status} />} time={step.time} />
+                <StatusLine by={step.actor || "---"} date={step.date} status={<span className="inline-flex items-center rounded-full border px-2.5 py-1 text-micro font-bold" style={{ backgroundColor: (color.match(/#[0-9A-Fa-f]+/)?.[0] ?? "") + "1A", borderColor: color.match(/#[0-9A-Fa-f]+/)?.[0], color: color.match(/#[0-9A-Fa-f]+/)?.[0] }}>{letterStatusStyles[step.status].label}</span>} time={step.time} />
                 {step.note && <NoteBox>{step.note}</NoteBox>}
               </>
             ) : (
@@ -337,9 +354,9 @@ function LetterTimeline({ letter, onDownloadFile, onPreviewFile, downloadingKey 
                 header={
                   <>
                     {!hideFrom && <Party dot title={fromTypeLabel ? `از ${fromTypeLabel}` : "از ---"} name={step.fromName} />}
-                    {!hideFrom && step.to && <span aria-hidden className="h-px w-8 bg-black/10" />}
-                    {step.to && <Party title={`به ${toTypeLabel || "---"}`} name={step.toName} />}
-                    {showAwaitingSafety && <Chip tone="pink">در انتظار پذیرش بخش ایمنی</Chip>}
+                    {!hideFrom && !hideTo && step.to && <span aria-hidden className="h-px w-8 bg-black/10" />}
+                    {!hideTo && step.to && <Party title={`به ${toTypeLabel || "---"}`} name={step.toName} />}
+                    {showAwaitingSafety && <Chip tone="pink">در انتظار پذیرش بخش {step.toName || toTypeLabel || "ایمنی"}</Chip>}
                   </>
                 }
                 note={step.note}
@@ -456,11 +473,11 @@ function SendToCompanyButton({ company, onClick, disabled }: { company: string; 
 
 /* --------------------------------- Operations --------------------------------- */
 
-function ActionButtons({ actions, disabled, onRun }: { actions: LetterActionId[]; disabled?: boolean; onRun: (action: string) => void }) {
+function ActionButtons({ actions, disabled, disabledActions, onRun }: { actions: LetterActionId[]; disabled?: boolean; disabledActions?: string[]; onRun: (action: string) => void }) {
   return (
     <div className="mt-3 flex flex-wrap items-center justify-start gap-2 px-1" dir="ltr">
       {ACTIONS.filter(({ id }) => actions.includes(id)).map(({ id, label, className, Icon, iconClassName }) => (
-        <button key={id} disabled={disabled} className={cn("inline-flex h-[30px] cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-white shadow-sm transition-all hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50", className)} type="button" onClick={() => onRun(id)}>
+        <button key={id} disabled={disabled || (disabledActions?.includes(id) ?? false)} className={cn("inline-flex h-6 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-white shadow-sm transition-all hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50", className)} type="button" onClick={() => onRun(id)}>
           <span className="whitespace-nowrap">{label}</span>
           <Icon className={cn("shrink-0", iconClassName ?? "size-3.5")} />
         </button>
@@ -836,11 +853,13 @@ export function LetterDetailContent({
     }
     setIsDownloadingLetter(true);
     try {
-      const blob = await fetchLetterPrint(letter.apiId, role);
+      const { blob, contentDisposition } = await fetchLetterPrint(letter.apiId, role);
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = "نامه" + ".pdf";
+      const fromHeader = contentDisposition?.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i)?.[1];
+      const fallbackName = (letter.title || letter.number || "نامه").replace(/[\\/:*?"<>|]/g, "-");
+      link.download = decodeURIComponent(fromHeader || fallbackName) || "نامه.pdf";
       link.target = "_blank";
       link.rel = "noopener noreferrer";
       document.body.appendChild(link);
@@ -930,11 +949,10 @@ export function LetterDetailContent({
         <p className="mt-5 px-1 text-xs text-[#8A8A8A]">سابقه‌ای برای این نامه ثبت نشده است.</p>
       )}
 
-      {hasLinkSendTarget &&
-        (letter.status === "waiting" || letter.status === "underReview") && (
+      {hasLinkSendTarget && (
         <SendToCompanyButton
           company={companyForSendToCompany}
-          disabled={isLinking}
+          disabled={isLinking || !(letter.status === "waiting" || letter.status === "underReview")}
           onClick={() => void handleSendToCompany()}
         />
       )}

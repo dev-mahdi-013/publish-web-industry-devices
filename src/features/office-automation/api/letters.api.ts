@@ -1,7 +1,7 @@
 import { formatJalali } from "@/lib/date";
 import { decodeHtmlEntities, looksLikeHtml, stripHtml } from "../utils/letterHtml";
 import { formatFileSize } from "../utils/fileSize";
-import { fromEpoch, industryBlob, industryHttp, industryPage } from "@/lib/industry-http";
+import { fromEpoch, industryHttp, industryPage } from "@/lib/industry-http";
 import { appRoleOf, type AppRole } from "@/shared/profile/roles";
 import type { Paginated } from "@/shared/types/api";
 import { findProvince } from "@/shared/data/provinces";
@@ -206,9 +206,12 @@ const numberish = (value: unknown) => {
 };
 
 /** Fetches the printed letter document (PDF) by its letter id. */
-export async function fetchLetterPrint(letterId: string, role?: UserRole): Promise<Blob> {
+export async function fetchLetterPrint(letterId: string, role?: UserRole): Promise<{ blob: Blob; contentDisposition: string | null }> {
   const prefix = automationPrefix(role);
-  return industryBlob(`/${prefix}/automation/letter/${encodeURIComponent(letterId)}/print`);
+  return industryHttp<{ blob: Blob; contentDisposition: string | null }>(
+    `/${prefix}/automation/letter/${encodeURIComponent(letterId)}/print`,
+    { responseType: "blob", includeContentDisposition: true },
+  );
 }
 
 /** The payload of a LetterFromTo party, whichever shape the response uses. */
@@ -404,7 +407,7 @@ function timelineOf(flows: ApiFlow[]): LetterTimelineItem[] {
     const flowPriority = numberish(flow.priority);
     const priority = flowPriority !== undefined ? PRIORITY_BY_CODE[flowPriority] : undefined;
     const attachments = fileList(flow.attachedFiles ?? []);
-    const base = { id: index, date, time, note: note || undefined, priority, attachments, apiFlowId: textOf(flow._id) || undefined, fromUserRoleId: textOf(flow.from?.data?.userRoleId) || undefined, toUserRoleId: textOf(flow.to?.data?.userRoleId) || undefined, toType: flow.to?.type, endDate: flow.endDate ?? null, linkSendTarget: flow.linkSendTarget };
+    const base = { id: index, date, time, note: note || undefined, priority, attachments, apiFlowId: textOf(flow._id) || undefined, fromUserRoleId: textOf(flow.from?.data?.userRoleId) || undefined, toUserRoleId: textOf(flow.to?.data?.userRoleId) || undefined, fromType: flow.from?.type, toType: flow.to?.type, endDate: flow.endDate ?? null, linkSendTarget: flow.linkSendTarget };
 
     // Referral: «از» the sender role «به» the target department.
     if (flow.flowType === 0x11 || flow.to) {
@@ -841,17 +844,38 @@ export async function listLetterDepartments(role?: UserRole): Promise<LetterDepa
 /** Companies of the town whose name matches the keyword (`findCompanies`). */
 export async function searchCompanies(keyword: string, role?: UserRole): Promise<LetterCompany[]> {
   const term = keyword.trim();
-  if (!term) return [];
+  if (term.length < 3) return [];
 
   const data = await industryHttp<unknown>(`/${automationPrefix(role)}/automation/findCompanies`, {
     params: { searchKeyword: term },
   });
-  const rows = Array.isArray(data) ? data : [];
+  const payload =
+    data && typeof data === "object" && !Array.isArray(data)
+      ? (data as Record<string, unknown>).items ??
+        (data as Record<string, unknown>).companies ??
+        (data as Record<string, unknown>).result ??
+        (data as Record<string, unknown>).data ??
+        data
+      : data;
+  const rows = Array.isArray(payload) ? payload : [];
 
   return rows.flatMap((row) => {
     const record = recordOf(row);
-    const id = idOf(row);
-    const name = textOf(record.name, record.companyName, record.title, record.fullName);
+    const id = textOf(record._id, record.id, record.companyId, record.code, record.value);
+    const rawName = record.name;
+    const localizedName =
+      rawName && typeof rawName === "object" && !Array.isArray(rawName)
+        ? textOf((rawName as Record<string, unknown>).fa, (rawName as Record<string, unknown>).en)
+        : "";
+    const name = textOf(
+      localizedName,
+      record.companyName,
+      record.title,
+      record.fullName,
+      record.company,
+      record.label,
+      typeof rawName === "string" ? rawName : "",
+    );
     return id && name ? [{ id, name }] : [];
   });
 }

@@ -129,6 +129,7 @@ export type LetterTimelineItem = {
   /** Role id of the «به» party, when the API sends it. */
   toUserRoleId?: string;
   /** Party type of the «به» side, when the API sends it (e.g. townDepartment). */
+  fromType?: string;
   toType?: string;
   /** End date of the flow step: 0 means still active, >0 means ended. */
   endDate?: number | null;
