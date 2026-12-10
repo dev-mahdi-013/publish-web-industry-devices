@@ -1,4 +1,4 @@
-import { formatJalali, isValidJalaliDate, toJalali } from "@/lib/date";
+import { formatJalali } from "@/lib/date";
 import { decodeHtmlEntities, looksLikeHtml, stripHtml } from "../utils/letterHtml";
 import { formatFileSize } from "../utils/fileSize";
 import { fromEpoch, industryBlob, industryHttp, industryPage } from "@/lib/industry-http";
@@ -585,8 +585,6 @@ export type LetterDraftValues = {
   bodyHtml?: string;
   /** The create-date enum of the doc: 1 = today, 2 = yesterday. Defaults to today when omitted. */
   issueDate?: number;
-  /** Jalali date yyyy/mm/dd: today sends 1, yesterday sends 2, any other date is sent as today. */
-  date?: string;
   priority: LetterPriority;
   isConfidential: boolean;
   files: LetterUpload[];
@@ -646,20 +644,6 @@ export async function uploadLetterFile(
   return { fileId, name: file.name };
 }
 
-/** Maps a Jalali date to the server's create-date enum: today = 1, yesterday = 2, otherwise today. */
-function issueDateEnum(date?: string): number {
-  if (!date || !isValidJalaliDate(date)) return 1;
-  const jalaliKey = (value: Date) => {
-    const { jy, jm, jd } = toJalali(value);
-    return `${jy}/${String(jm).padStart(2, "0")}/${String(jd).padStart(2, "0")}`;
-  };
-  const now = new Date();
-  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-  if (date === jalaliKey(now)) return 1;
-  if (date === jalaliKey(yesterday)) return 2;
-  return 1;
-}
-
 /** Creates the draft, or updates it when it already exists; returns the draft id. */
 export async function saveLetterDraft(
   values: LetterDraftValues,
@@ -672,7 +656,7 @@ export async function saveLetterDraft(
     title: values.title,
     content: values.body,
     styledContent: values.bodyHtml || `<p>${escapeHtml(values.body)}</p>`,
-    issueDate: values.issueDate ?? issueDateEnum(values.date),
+    issueDate: values.issueDate ?? 1,
     priority: PRIORITY_CODE[values.priority],
     isConfidential: values.isConfidential,
     files: values.files,
