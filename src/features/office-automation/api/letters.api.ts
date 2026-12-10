@@ -585,6 +585,8 @@ export type LetterDraftValues = {
   bodyHtml?: string;
   /** The create-date enum of the doc: 1 = today, 2 = yesterday. */
   issueDate: number;
+  /** Not sent to the server; accepted so callers that pass it still type-check. */
+  date?: string;
   priority: LetterPriority;
   isConfidential: boolean;
   files: LetterUpload[];
