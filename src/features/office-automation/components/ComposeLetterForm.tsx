@@ -1,5 +1,6 @@
 import { Button, Checkbox, FieldError, Input, Label, Modal, TextField } from "@heroui/react";
 import { useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/cn";
 import { ApiError, getErrorMessage } from "@/lib/http";
 import { toast } from "@heroui/react";
 import { SelectField } from "@/shared/components/SelectField";
@@ -430,8 +431,8 @@ export function ComposeLetterForm({ letter = null, onDone }: ComposeLetterFormPr
           </div>
         )}
 
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="lg:w-[400px] lg:h-[91px]">
+        <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+          <div className="xl:w-[400px] xl:h-[91px]">
             <LetterFileDropzone
               showFiles={false}
               files={attachments}
@@ -454,10 +455,11 @@ export function ComposeLetterForm({ letter = null, onDone }: ComposeLetterFormPr
             />
           </div>
 
-          <div className="grid w-full grid-cols-3 items-center gap-2 lg:flex lg:w-auto lg:flex-wrap lg:justify-end">
+          {/* Two equal buttons per row on narrow screens, one row from `xl`. */}
+          <div className="grid w-full grid-cols-2 items-center gap-2 xl:flex xl:w-auto xl:flex-wrap xl:justify-end">
             <Checkbox
               aria-label="این نامه محرمانه است"
-              className="group order-1 col-span-3 justify-self-start lg:order-none lg:col-auto"
+              className="group col-span-2 justify-self-start xl:order-none xl:col-auto"
               isSelected={isConfidential}
               onChange={setConfidential}
             >
@@ -470,7 +472,7 @@ export function ComposeLetterForm({ letter = null, onDone }: ComposeLetterFormPr
             </Checkbox>
             {draftId && (
               <Button
-                className="order-1 w-full rounded-full px-5 lg:order-none lg:w-auto"
+                className="col-span-1 w-full rounded-full px-5 xl:order-none xl:w-auto"
                 isDisabled={isSaving}
                 variant="danger"
                 onPress={() => void handleDelete()}
@@ -479,7 +481,10 @@ export function ComposeLetterForm({ letter = null, onDone }: ComposeLetterFormPr
               </Button>
             )}
             <Button
-              className="order-2 col-span-3 h-9 w-full rounded-full bg-(--dash-action) px-6 text-xs text-white lg:order-none lg:col-auto lg:w-auto lg:min-w-[153px]"
+              className={cn(
+                "h-9 w-full rounded-full bg-(--dash-action) px-6 text-xs text-white xl:order-none xl:col-auto xl:w-auto xl:min-w-[153px]",
+                draftId ? "col-span-1" : "col-span-2",
+              )}
               isDisabled={isSaving}
               onPress={() => {
                 // The recipient picker opens only after the title and body are filled in.
@@ -489,14 +494,14 @@ export function ComposeLetterForm({ letter = null, onDone }: ComposeLetterFormPr
               ارسال نامه
             </Button>
             <Button
-              className="order-4 w-full rounded-full px-5 lg:order-none lg:w-auto"
+              className="col-span-1 w-full rounded-full px-5 xl:order-none xl:w-auto"
               isDisabled={isSaving}
               variant="secondary"
               onPress={submit}
             >
               ذخیره
             </Button>
-            <Button className="order-5 w-full rounded-full px-5 lg:order-none lg:w-auto" variant="secondary" onPress={close}>
+            <Button className="col-span-1 w-full rounded-full px-5 xl:order-none xl:w-auto" variant="secondary" onPress={close}>
               لغو
             </Button>
           </div>
