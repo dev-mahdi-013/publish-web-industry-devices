@@ -1,5 +1,6 @@
 import { useNavigate, useParams } from "react-router";
 import { BackToListButton } from "@/shared/components/BackToListButton";
+import { FeedLoader } from "@/shared/components/MobileFeed";
 import { CompaniesPanel } from "../components/CompaniesPanel";
 import { ContractSummary } from "../components/ContractSummary";
 import { ContractTabs } from "../components/ContractTabs";
@@ -77,6 +78,10 @@ export function ContractDetailPage() {
         ) : tab === "invoices" ? (
           <InvoicesTable
             isLoading={invoices.isLoading}
+            mobileFooter={
+              <FeedLoader isLoading={invoices.feed.isLoadingMore} sentinelRef={invoices.feed.sentinelRef} />
+            }
+            mobileRows={invoices.allRows}
             pager={invoices.pager}
             rows={invoices.rows}
           />
@@ -84,14 +89,29 @@ export function ContractDetailPage() {
           <WaterTable
             contract={contract}
             isLoading={water.isLoading}
+            mobileFooter={<FeedLoader isLoading={water.feed.isLoadingMore} sentinelRef={water.feed.sentinelRef} />}
+            mobileRows={water.allRows}
             pager={water.pager}
             rows={water.rows}
           />
         ) : tab === "waste" ? (
-          <WasteTable isLoading={waste.isLoading} pager={waste.pager} rows={waste.rows} />
+          <WasteTable
+            isLoading={waste.isLoading}
+            mobileFooter={<FeedLoader isLoading={waste.feed.isLoadingMore} sentinelRef={waste.feed.sentinelRef} />}
+            mobileRows={waste.allRows}
+            pager={waste.pager}
+            rows={waste.rows}
+          />
         ) : (
           <WastewaterAlertsTable
             isLoading={wastewaterAlerts.isLoading}
+            mobileFooter={
+              <FeedLoader
+                isLoading={wastewaterAlerts.feed.isLoadingMore}
+                sentinelRef={wastewaterAlerts.feed.sentinelRef}
+              />
+            }
+            mobileRows={wastewaterAlerts.allRows}
             pager={wastewaterAlerts.pager}
             rows={wastewaterAlerts.rows}
           />

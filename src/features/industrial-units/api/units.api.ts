@@ -2,12 +2,21 @@ import { formatJalali } from "@/lib/date";
 import { fromEpoch, industryHttp, industryPage } from "@/lib/industry-http";
 import type { Paginated } from "@/shared/types/api";
 import type { IndustrialUnit, IndustrialUnitRow } from "../data";
+import {
+  EMPTY_VALUE,
+  identityLabels,
+  ownershipLabels,
+  unitFieldLabels,
+  unitStatusLabels,
+  unitSuffixes,
+  usageLabels,
+} from "../constants";
 
 /** `name` is an object in the companies list and plain text in the old rows. */
 type ApiCompanyName = { fa?: string; en?: string } | string;
 
 type ApiIdentityCodes = {
-  /** The docs send `Legal` for حقوقی and `Real` for حقیقی. */
+  /** The docs send `Legal` for legal entities and `Real` for real persons. */
   type?: "Legal" | "Real" | "Natural" | string;
   data?: { nationalId?: string; nationalCode?: string };
 };
@@ -27,14 +36,15 @@ type ApiLand = {
 type ApiCompany = {
   _id: string;
   name?: ApiCompanyName;
+  /** Company usage; the service sends 1..4. */
+  industrialUse?: number;
   identityCodes?: ApiIdentityCodes;
   currentCeo?: { name?: string; phone?: string } | null;
   communicationWays?: { postalCode?: string; address?: string; tell?: string } | null;
   lands?: ApiLand[];
 };
 
-/** The design shows this for every field that has no value in the API. */
-const EMPTY = "---";
+const EMPTY = EMPTY_VALUE;
 
 const text = (value?: string | number | null) => {
   const normalized = typeof value === "string" ? value.trim() : value;
@@ -61,14 +71,18 @@ const landDate = (land: ApiLand) => {
 
 const meterage = (value?: number) =>
   typeof value === "number" && Number.isFinite(value)
-    ? `${value.toLocaleString("en-US")} مترمربع`
+    ? `${value.toLocaleString("en-US")} ${unitSuffixes.meterage}`
     : EMPTY;
 
 const employees = (value?: number) =>
-  typeof value === "number" ? `${value} نفر` : EMPTY;
+  typeof value === "number" ? `${value} ${unitSuffixes.employees}` : EMPTY;
 
 const ownership = (isOwner?: boolean) =>
-  isOwner === undefined ? EMPTY : isOwner ? "مالک" : "مستاجر";
+  isOwner === undefined ? EMPTY : isOwner ? ownershipLabels.owner : ownershipLabels.tenant;
+
+/** `industrialUse` of the company, as the contracts feature maps it. */
+const usage = (value?: number) =>
+  value === undefined ? EMPTY : (usageLabels[value] ?? String(value));
 
 type ApiTown = { _id?: string; name?: string };
 type TownList = { data?: ApiTown[] } | ApiTown[];
@@ -99,20 +113,24 @@ function unitOf(
     id: index + 1,
     title: companyFaName(company.name),
     // A land whose lease has ended is not active any more.
-    status: land.endDate ? "غیرفعال" : "فعال",
+    status: land.endDate ? unitStatusLabels.inactive : unitStatusLabels.active,
     date: landDate(land),
     fields: [
       {
-        label: "شهرک صنعتی",
+        label: unitFieldLabels.town,
         value: land.townId ? (townNames.get(land.townId) ?? EMPTY) : EMPTY,
       },
-      { label: "کد تفصیلی", value: text(land.landCodeId) },
-      { label: "متراژ", value: meterage(land.landMeterage) },
-      { label: "تعداد کارکنان", value: employees(land.employeesCount) },
-      { label: "نوع مالکیت", value: ownership(land.isOwner) },
-      { label: "تلفن", value: text(company.communicationWays?.tell ?? company.currentCeo?.phone) },
-      { label: "کد پستی", value: text(company.communicationWays?.postalCode) },
-      { label: "آدرس", value: text(company.communicationWays?.address) },
+      { label: unitFieldLabels.landCode, value: text(land.landCodeId) },
+      { label: unitFieldLabels.meterage, value: meterage(land.landMeterage) },
+      { label: unitFieldLabels.employees, value: employees(land.employeesCount) },
+      { label: unitFieldLabels.ownership, value: ownership(land.isOwner) },
+      { label: unitFieldLabels.usage, value: usage(company.industrialUse) },
+      {
+        label: unitFieldLabels.phone,
+        value: text(company.communicationWays?.tell ?? company.currentCeo?.phone),
+      },
+      { label: unitFieldLabels.postalCode, value: text(company.communicationWays?.postalCode) },
+      { label: unitFieldLabels.address, value: text(company.communicationWays?.address) },
     ],
   };
 }
@@ -127,9 +145,9 @@ function toRow(company: ApiCompany, townNames: Map<string, string>): IndustrialU
     phone: text(company.currentCeo?.phone),
     identity:
       company.identityCodes?.type?.toLowerCase() === "legal"
-        ? "حقوقی"
+        ? identityLabels.legal
         : company.identityCodes?.type?.toLowerCase() === "real"
-          ? "حقیقی"
+          ? identityLabels.real
           : EMPTY,
     identityNumber: text(
       company.identityCodes?.data?.nationalId ?? company.identityCodes?.data?.nationalCode,

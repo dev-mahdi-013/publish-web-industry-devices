@@ -16,7 +16,7 @@ import { IndustrialUnitCard, IndustrialUnitsTable } from "../components/Industri
 import { type IndustrialUnitRow } from "../data";
 import { useIndustrialUnits } from "../hooks/useIndustrialUnits";
 
-/** «واحدهای صنعتی»: every company of the industrial town with its units. */
+/** Industrial units: every company of the industrial town with its units. */
 export function IndustrialUnitsPage() {
   const [query, setQuery] = useState("");
   // The page lives in the URL, so the browser's back button restores it.

@@ -130,9 +130,13 @@ export function usePagedTab<T>(list: ServerList<T>, control?: PageControl) {
   const page = control?.page ?? tabPage;
   const setPage = control?.setPage ?? setTabPage;
   const pager = useServerPager(list, page, setPage);
+  const feed = useServerFeed(list);
 
   return {
     rows: pageRowsOf(list, page),
+    /** Every row read so far, for the endless mobile feed. */
+    allRows: list.rows,
+    feed,
     isLoading: list.isLoading,
     isError: list.isError,
     error: list.error,

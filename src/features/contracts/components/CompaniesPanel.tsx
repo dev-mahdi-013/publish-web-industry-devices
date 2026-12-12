@@ -14,6 +14,7 @@ export function CompaniesPanel({ rows: rowsProp, isLoading }: CompaniesPanelProp
     <DataTable isLoading={isLoading}
       columns={["نام شرکت", "مدیرعامل", "کاربری", "پرسنل", "نوع", "شناسه / کد ملی", ""]}
       minWidthClassName="min-w-[820px]"
+      mobileCards
       rows={source.map((company) => [
         <span className="whitespace-nowrap font-medium">{company.name}</span>,
         <span className="whitespace-nowrap">{company.manager}</span>,

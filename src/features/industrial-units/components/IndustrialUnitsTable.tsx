@@ -1,4 +1,5 @@
 import informationIconUrl from "@/assets/images/icons/information.svg";
+import { unitRowLabels, unitTableColumns } from "../constants";
 import { DataTable } from "@/shared/components/DataTable";
 import { MobileField } from "@/shared/components/MobileFeed";
 import type { IndustrialUnitRow } from "../data";
@@ -25,7 +26,7 @@ type IndustrialUnitsTableProps = {
   onView: (row: IndustrialUnitRow) => void;
 };
 
-/** «واحدهای صنعتی»: every company with its owner, identity chip, unit count and a details action. */
+/** Industrial units: every company with its owner, identity chip, unit count and a details action. */
 export function IndustrialUnitsTable({ rows, onView }: IndustrialUnitsTableProps) {
   const cells = rows.map((row) => [
     <span className="font-medium whitespace-nowrap text-(--dash-ink)">{row.company}</span>,
@@ -44,7 +45,7 @@ export function IndustrialUnitsTable({ rows, onView }: IndustrialUnitsTableProps
 
   return (
     <DataTable
-      columns={["نام", "مالک/مدیر", "شماره تماس مالک/مدیر", "اطلاعات هویتی", "تعداد زمین"]}
+      columns={[...unitTableColumns]}
       headerDividers
       minWidthClassName="min-w-[880px]"
       rows={cells}
@@ -63,11 +64,11 @@ export function IndustrialUnitCard({
   return (
     <article className="flex flex-col gap-3 rounded-[20px] border border-(--dash-border) bg-white p-4">
       <div className="flex flex-col gap-2.5">
-        <MobileField isBold label="نام" value={row.company} />
-        <MobileField label="مالک/مدیر" value={row.owner} />
-        <MobileField isLtr label="شماره تماس مالک/مدیر" value={row.phone} />
+        <MobileField isBold label={unitRowLabels.company} value={row.company} />
+        <MobileField label={unitRowLabels.owner} value={row.owner} />
+        <MobileField isLtr label={unitRowLabels.phone} value={row.phone} />
         <div className="flex items-center justify-between gap-3">
-          <span className="text-caption text-(--dash-muted)">اطلاعات هویتی</span>
+          <span className="text-caption text-(--dash-muted)">{unitRowLabels.identity}</span>
           <span className="flex items-center gap-2 whitespace-nowrap">
             <span className={identityChipClassName}>{row.identity}</span>
             <span className="text-(--dash-ink)" dir="ltr">

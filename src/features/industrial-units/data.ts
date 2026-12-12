@@ -20,13 +20,13 @@ export type IndustrialUnitRow = {
   /** Company id in the industry service. */
   id: string;
   company: string;
-  /** مالک/مدیر */
+  /** Owner/manager name. */
   owner: string;
-  /** شماره تماس مالک/مدیر */
+  /** Owner/manager phone number. */
   phone: string;
-  /** اطلاعات هویتی */
+  /** Identity info (real/legal). */
   identity: "حقیقی" | "حقوقی" | "---";
-  /** کد اطلاعات هویتی, shown next to the identity chip. */
+  /** Identity code, shown next to the identity chip. */
   identityNumber: string;
   units: IndustrialUnit[];
 };

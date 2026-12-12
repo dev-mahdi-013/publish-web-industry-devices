@@ -262,7 +262,7 @@ function partyLabelOf(value: ApiParty | undefined): string {
   // The doc shows an internal letter as «داخلی» + the town name, so it is not
   // confused with a letter addressed to the town itself.
   if (type === "townself") return `داخلی ${townPartyLabel(townName)}`;
-  if (type === "company") return companyName ? `واحد صنعتی ${companyName}` : "واحد صنعتی";
+  if (type === "company") return companyName || "—";
   if (type === "province") {
     return provinceName
       ? `شرکت شهرک‌های صنعتی استان ${provinceName}`

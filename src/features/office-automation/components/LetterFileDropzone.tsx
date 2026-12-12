@@ -5,6 +5,9 @@ import { toast } from "@heroui/react";
 import { FileChip, FILE_META, formatSize, getExt, toFileExt, type FileItem } from "./FileChip";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
+/** A letter keeps at most this many attachments, the saved ones included. */
+export const MAX_LETTER_FILES = 5;
+const MAX_FILES_MESSAGE = `حداکثر ${MAX_LETTER_FILES} فایل برای هر نامه مجاز است`;
 const ALLOWED_EXT = ["xlsx", "xls", "docx", "doc", "pdf", "png", "jpg", "jpeg"];
 const ACCEPT = ALLOWED_EXT.map((ext) => `.${ext}`).join(",");
 const UPLOAD_TYPES = ["xlsx", "docx", "pdf", "png", "jpg"] as const;
@@ -16,7 +19,7 @@ const toFa = (n: number) => n.toLocaleString("fa-IR");
 
 const fileKey = (file: File) => `${file.name}-${file.size}-${file.lastModified}`;
 
-function PlusIcon({ className }: { className?: string }) {
+export function PlusIcon({ className }: { className?: string }) {
   return (
     <svg
       aria-hidden
@@ -94,6 +97,10 @@ export function LetterFileDropzone({
         messages.push(`حجم فایل «${file.name}» بیشتر از ۵ مگابایت است`);
       } else if (seen.has(fileKey(file))) {
         messages.push(`فایل «${file.name}» قبلاً اضافه شده است`);
+      } else if (totalCount + accepted.length >= MAX_LETTER_FILES) {
+        // The letter is full: the extra files are not uploaded.
+        messages.push(MAX_FILES_MESSAGE);
+        break;
       } else {
         seen.add(fileKey(file));
         accepted.push(file);
@@ -101,6 +108,7 @@ export function LetterFileDropzone({
     }
 
     setErrors(messages);
+    if (messages.length > 0) toast.danger(messages.join(" • "));
     if (!accepted.length) {
       if (inputRef.current) inputRef.current.value = "";
       return;
@@ -206,9 +214,9 @@ export function LetterFileDropzone({
         }}
       >
         <div className="flex flex-col gap-1.5">
-          <span className="flex items-center gap-2 text-sm font-medium whitespace-nowrap text-[#222222]">
-            <span className="flex size-5 items-center justify-center rounded-full bg-[#EFEFF0] text-[#222222]">
-              <PlusIcon className="size-3" />
+          <span className="flex items-center gap-2 text-base font-medium whitespace-nowrap text-[#222222]">
+            <span className="flex size-4 items-center justify-center rounded-full bg-[#EFEFF0]">
+              <PlusIcon className="size-3 text-black" />
             </span>
             افزودن فایل
             {totalCount > 0 && (
@@ -217,7 +225,9 @@ export function LetterFileDropzone({
               </span>
             )}
           </span>
-          <span className="text-xs text-[#9A9A9A]">حداکثر ۵ مگابایت حجم فایل باشد</span>
+          <span className="text-xs text-[#9A9A9A]">
+            حداکثر {toFa(MAX_LETTER_FILES)} فایل و ۵ مگابایت حجم هر فایل
+          </span>
         </div>
 
         <div className="flex w-full shrink-0 justify-center gap-1.5 sm:w-auto sm:justify-start" dir="ltr">

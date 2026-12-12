@@ -44,15 +44,23 @@ type LettersTableProps = {
 /** «مکاتبات اداری» table: sender, receiver, subject, number, status, priority, classification and date. */
 export function LettersTable({ rows, onOpen }: LettersTableProps) {
   const { roleId } = useActiveRole();
+
+  /** `seen` maps a role id to a timestamp. No entry for this role means the letter is unread. */
+  const isUnread = (row: OfficeLetter) => {
+    if (!roleId) return false;
+
+    const seenValue = row.seen?.[roleId];
+    if (seenValue == null) return true;
+
+    const updated = row.updatedDate;
+    if (updated == null) return false;
+
+    return Number(seenValue) < Number(updated);
+  };
+
   const rowClassName = (index: number) => {
-    
     const row = rows[index];
-    const seenValue = roleId ? row?.seen?.[roleId] : undefined;
-    const updated = row?.updatedDate;
-    if (seenValue != null && updated != null && Number(seenValue) < Number(updated)) {
-      return "bg-[#F3F3F3]";
-    }
-    return "bg-white";
+    return row && isUnread(row) ? "bg-[#F3F3F3]" : "bg-white";
   };
   const cells = rows.map((row) => [
     <span className="font-medium whitespace-nowrap text-(--dash-ink)">{row.sender}</span>,

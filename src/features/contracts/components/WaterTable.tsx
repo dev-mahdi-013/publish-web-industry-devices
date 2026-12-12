@@ -1,7 +1,7 @@
 import calendarIconUrl from "@/assets/images/icons/calendar.svg";
 import clockIconUrl from "@/assets/images/icons/clock.svg";
 import eyeIconUrl from "@/assets/images/icons/eye.svg";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { waterRows, waterStatusStyles, type Contract, type WaterRow } from "../data";
 import { ActionIconButton } from "@/shared/components/ActionIconButton";
 import { DataTable } from "@/shared/components/DataTable";
@@ -20,13 +20,24 @@ type WaterTableProps = {
   contract?: Contract;
   /** Page the service was asked for; the rows above are already that page. */
   pager: TablePager;
+  /** Rows of the endless mobile feed, which holds every page read so far. */
+  mobileRows?: WaterRow[];
+  /** Sentinel of the endless mobile feed. */
+  mobileFooter?: ReactNode;
 };
 
 /** «آب و فاضلاب»: the meter readings recorded for the contract. */
-export function WaterTable({ rows: source = waterRows, isLoading, contract, pager }: WaterTableProps) {
+export function WaterTable({
+  rows: source = waterRows,
+  isLoading,
+  contract,
+  pager,
+  mobileRows: mobileSource,
+  mobileFooter,
+}: WaterTableProps) {
   const [meterRow, setMeterRow] = useState<WaterRow | null>(null);
 
-  const rows = source.map((row) => [
+  const cellsOf = (list: WaterRow[]) => list.map((row) => [
     <span className="whitespace-nowrap">{row.previous}</span>,
     <span className="whitespace-nowrap">{row.current}</span>,
     <span className="whitespace-nowrap">{row.consumption}</span>,
@@ -51,6 +62,8 @@ export function WaterTable({ rows: source = waterRows, isLoading, contract, page
     </ActionIconButton>,
   ]);
 
+  const rows = cellsOf(source);
+
   return (
     <div className="flex flex-col gap-3">
       <DataTable
@@ -68,10 +81,13 @@ export function WaterTable({ rows: source = waterRows, isLoading, contract, page
         ]}
         headerDividers
         minWidthClassName="min-w-[980px]"
+        mobileCards
+        mobileFooter={mobileFooter}
+        mobileRows={cellsOf(mobileSource ?? source)}
         rows={rows}
       />
 
-      <div className="px-2">
+      <div className="hidden px-2 lg:block">
         <SimplePagination {...pager} />
       </div>
 

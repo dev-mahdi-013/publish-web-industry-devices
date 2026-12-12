@@ -1,4 +1,4 @@
-import { Button, Checkbox, Input, Label, Modal, TextField } from "@heroui/react";
+import { Button, Checkbox, Input, Label, Modal, TextField, toast } from "@heroui/react";
 import { CloseIcon } from "@solar-icons/react/linear/close";
 import { DocumentIcon } from "@solar-icons/react/linear/document";
 import { DocumentTextIcon } from "@solar-icons/react/linear/document-text";
@@ -6,9 +6,9 @@ import { FileChartIcon } from "@solar-icons/react/linear/file-chart";
 import { FileImageIcon } from "@solar-icons/react/linear/file-image";
 import { useRef, useState, type ChangeEvent } from "react";
 import { JalaliDateField } from "@/shared/components/JalaliDateField";
-import plusIconUrl from "@/assets/images/icons/plus.svg";
 import { letterPriorityStyles, type LetterClassification, type LetterPriority } from "../data";
 import { LetterEditor } from "./LetterEditor";
+import { MAX_LETTER_FILES, PlusIcon } from "./LetterFileDropzone";
 
 export type ComposeLetterInputValues = {
   title: string;
@@ -17,7 +17,7 @@ export type ComposeLetterInputValues = {
   classification: LetterClassification;
   priority: LetterPriority;
   body: string;
-  attachment?: File;
+  attachments?: File[];
 };
 
 type ComposeLetterInputDialogProps = {
@@ -27,6 +27,7 @@ type ComposeLetterInputDialogProps = {
 };
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
+const MAX_FILES_MESSAGE = `حداکثر ${MAX_LETTER_FILES} فایل برای هر نامه مجاز است`;
 const acceptedExtensions = [".xls", ".xlsx", ".doc", ".docx", ".pdf", ".png", ".jpg", ".jpeg"];
 
 const inputClassName = "h-9 rounded-[14px] bg-(--field-muted) text-sm font-normal shadow-none";
@@ -53,35 +54,49 @@ export function ComposeLetterInputDialog({ isOpen, onOpenChange, onCreate }: Com
   const [priorityText, setPriorityText] = useState("عادی");
   const [isConfidential, setConfidential] = useState(false);
   const [body, setBody] = useState("");
-  const [attachment, setAttachment] = useState<File | null>(null);
+  const [attachments, setAttachments] = useState<File[]>([]);
   const [fileError, setFileError] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+    const picked = Array.from(event.target.files ?? []);
     event.target.value = "";
-    if (!file) return;
+    if (!picked.length) return;
 
-    const extension = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
-    if (!acceptedExtensions.includes(extension)) {
-      setAttachment(null);
-      setFileError("فرمت فایل مجاز نیست");
-      return;
-    }
-    if (file.size > MAX_FILE_SIZE) {
-      setAttachment(null);
-      setFileError("حجم فایل نباید بیشتر از ۵ مگابایت باشد");
-      return;
+    const messages: string[] = [];
+    const next = [...attachments];
+
+    for (const file of picked) {
+      const extension = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
+      if (!acceptedExtensions.includes(extension)) {
+        messages.push(`فرمت فایل «${file.name}» مجاز نیست`);
+      } else if (file.size > MAX_FILE_SIZE) {
+        messages.push(`حجم فایل «${file.name}» بیشتر از ۵ مگابایت است`);
+      } else if (next.some((item) => item.name === file.name && item.size === file.size)) {
+        messages.push(`فایل «${file.name}» قبلاً اضافه شده است`);
+      } else if (next.length >= MAX_LETTER_FILES) {
+        // The letter is full: the extra files are not added.
+        messages.push(MAX_FILES_MESSAGE);
+        break;
+      } else {
+        next.push(file);
+      }
     }
 
+    setAttachments(next);
+    setFileError(messages.join(" • "));
+    if (messages.length > 0) toast.danger(messages.join(" • "));
+  };
+
+  const removeFile = (target: File) => {
+    setAttachments(attachments.filter((file) => file !== target));
     setFileError("");
-    setAttachment(file);
   };
 
   const close = () => {
     setTitle("");
     setBody("");
-    setAttachment(null);
+    setAttachments([]);
     setFileError("");
     setPriority("normal");
     setPriorityText("عادی");
@@ -97,7 +112,7 @@ export function ComposeLetterInputDialog({ isOpen, onOpenChange, onCreate }: Com
       classification: isConfidential ? "secret" : "public",
       priority,
       body,
-      attachment: attachment ?? undefined,
+      attachments: attachments.length ? attachments : undefined,
     });
     close();
   };
@@ -176,24 +191,39 @@ export function ComposeLetterInputDialog({ isOpen, onOpenChange, onCreate }: Com
                       ref={fileInputRef}
                       accept={acceptedExtensions.join(",")}
                       className="hidden"
+                      multiple
                       type="file"
                       onChange={handleFileChange}
                     />
                     <button
                       aria-label="افزودن فایل"
-                      className="flex size-[17px] cursor-pointer items-center justify-center rounded-[11px] bg-[#EFEFF0] hover:bg-[#E4E4E6]"
+                      className="flex size-[17px] cursor-pointer items-center justify-center rounded-[11px] bg-[#EFEFF0] text-black hover:bg-[#E4E4E6]"
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
                     >
-                      <img alt="" className="size-2" src={plusIconUrl} />
+                      <PlusIcon className="size-3.5" />
                     </button>
-                    <span>افزودن فایل</span>
+                    <span className="text-base">افزودن فایل</span>
                   </div>
 
-                  <span className="text-xs text-[#A3A3A3]">حداکثر ۵ مگابایت حجم فایل باشد</span>
-                  {attachment && (
-                    <span className="text-xs text-(--dash-ink)">فایل انتخاب‌شده: {attachment.name}</span>
-                  )}
+                  <span className="text-xs text-[#A3A3A3]">
+                    حداکثر {MAX_LETTER_FILES.toLocaleString("fa-IR")} فایل و ۵ مگابایت حجم هر فایل
+                  </span>
+                  {attachments.map((file) => (
+                    <span key={`${file.name}-${file.size}`} className="flex items-center gap-1 text-xs text-(--dash-ink)">
+                      {file.name}
+                      <Button
+                        isIconOnly
+                        aria-label={`حذف فایل ${file.name}`}
+                        className="size-5 min-w-5 text-(--dash-danger)"
+                        size="sm"
+                        variant="ghost"
+                        onPress={() => removeFile(file)}
+                      >
+                        <CloseIcon className="size-3" />
+                      </Button>
+                    </span>
+                  ))}
                   {fileError && <span className="text-xs text-(--dash-danger)">{fileError}</span>}
                 </div>
 

@@ -18,7 +18,7 @@ import {
   type ReactNode,
 } from "react";
 import { ApiError, getErrorMessage } from "@/lib/http";
-import { Button, Modal, Spinner, toast } from "@heroui/react";
+import { Button, Modal, Spinner, TextArea, toast } from "@heroui/react";
 import { cn } from "@/lib/cn";
 import { DateTimeBadges, splitDateTime } from "@/shared/components/DateTimeBadges";
 import {
@@ -114,6 +114,8 @@ const INNER_BOX =
 
 const toFa = (n: number) => n.toLocaleString("fa-IR");
 
+const NOTE_MAX_LENGTH = 400;
+
 type ChipTone = "orange" | "green" | "pink" | "gray" | "yellow";
 
 const CHIP_STYLES: Record<ChipTone, string> = {
@@ -135,7 +137,7 @@ function Chip({ tone, children }: { tone: ChipTone; children: ReactNode }) {
 /* ------------------------------- Layout pieces ------------------------------- */
 
 function Divider({ strong = false }: { strong?: boolean }) {
-  return <div className={cn("h-px", strong ? "bg-[#D4D4D4]" : "bg-[#E3E3E3]")} />;
+  return <div className={cn("h-0.5", strong ? "bg-[#D4D4D4]" : "bg-[#E3E3E3]")} />;
 }
 
 function SectionTitle({ children }: { children: ReactNode }) {
@@ -475,7 +477,7 @@ function SendToCompanyButton({ company, onClick, disabled }: { company: string; 
 
 function ActionButtons({ actions, disabled, disabledActions, onRun }: { actions: LetterActionId[]; disabled?: boolean; disabledActions?: string[]; onRun: (action: string) => void }) {
   return (
-    <div className="mt-3 flex flex-wrap items-center justify-start gap-2 px-1" dir="ltr">
+    <div className=" flex flex-wrap items-center justify-start gap-2 px-1" dir="ltr">
       {ACTIONS.filter(({ id }) => actions.includes(id)).map(({ id, label, className, Icon, iconClassName }) => (
         <button key={id} disabled={disabled || (disabledActions?.includes(id) ?? false)} className={cn("inline-flex h-6 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-white shadow-sm transition-all hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50", className)} type="button" onClick={() => onRun(id)}>
           <span className="whitespace-nowrap">{label}</span>
@@ -625,22 +627,25 @@ function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: 
   };
 
   return (
-    <div className="mt-16 flex flex-col gap-2">
+    <div className="mt-16 flex flex-col gap-3 pl-0 pr-0 px-1 md:pl-30 md:pr-10">
       <div className="flex flex-col gap-3 rounded-[20px] bg-[#EDEDED] p-4">
         <SectionTitle>عملیات</SectionTitle>
         <Divider strong />
-        <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-          {/* کلاس focus:ring حذف شد تا هیچ بوردری نداشته باشد */}
-          <textarea
-            aria-label="یادداشت عملیات"
-            dir="rtl"
-            className={cn("h-[102px] resize-none px-3.5 py-2.5 text-right text-sm leading-6 text-[#222222] outline-none select-text placeholder:text-[#8A8A8A]", INNER_BOX)}
-            placeholder="یادداشت عملیات را وارد کنید..."
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            onKeyDown={keepTypingLocal}
-            onKeyUp={keepTypingLocal}
-          />
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+          {/* No focus ring, so the note box stays borderless. */}
+          <div className="flex flex-col gap-1">
+            <TextArea
+              aria-label="یادداشت عملیات"
+              dir="rtl"
+              maxLength={NOTE_MAX_LENGTH}
+              className={cn("h-[102px] w-full resize-none px-3.5 py-2.5 text-right text-sm leading-6 text-[#222222] outline-none select-text placeholder:text-[#8A8A8A]", INNER_BOX)}
+              placeholder="یادداشت عملیات را وارد کنید..."
+              value={note}
+              onChange={(event) => setNote(event.target.value.slice(0, NOTE_MAX_LENGTH))}
+              onKeyDown={keepTypingLocal}
+              onKeyUp={keepTypingLocal}
+            />
+          </div>
           <LetterFileDropzone
             files={files}
             onChange={setFiles}

@@ -1,5 +1,5 @@
 import printerIconUrl from "@/assets/images/icons/printer.svg";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { formatAmount, invoiceRows, type InvoiceRow, type InvoiceStatus } from "../data";
 import { ActionIconButton } from "@/shared/components/ActionIconButton";
 import { DataTable } from "@/shared/components/DataTable";
@@ -19,13 +19,24 @@ type InvoicesTableProps = {
   rows?: InvoiceRow[];
   isLoading?: boolean;
   pager: TablePager;
+  /** Rows of the endless mobile feed, which holds every page read so far. */
+  mobileRows?: InvoiceRow[];
+  /** Sentinel of the endless mobile feed. */
+  mobileFooter?: ReactNode;
 };
 
 /** «فاکتورها»: the invoices issued for the contract. */
-export function InvoicesTable({ rows: source = invoiceRows, isLoading, pager }: InvoicesTableProps) {
+export function InvoicesTable({
+  rows: source = invoiceRows,
+  isLoading,
+  pager,
+  mobileRows: mobileSource,
+  mobileFooter,
+}: InvoicesTableProps) {
   const [invoiceRow, setInvoiceRow] = useState<InvoiceRow | null>(null);
 
-  const rows = source.map((row) => {
+  const cellsOf = (list: InvoiceRow[]) =>
+    list.map((row) => {
     const status = statusStyles[row.status];
 
     return [
@@ -45,7 +56,9 @@ export function InvoicesTable({ rows: source = invoiceRows, isLoading, pager }: 
         <img alt="" aria-hidden className=" size-[15px]" src={printerIconUrl} />
       </ActionIconButton>,
     ];
-  });
+    });
+
+  const rows = cellsOf(source);
 
   return (
     <div className="flex flex-col gap-3">
@@ -64,10 +77,13 @@ export function InvoicesTable({ rows: source = invoiceRows, isLoading, pager }: 
         ]}
         headerDividers
         minWidthClassName="min-w-[980px]"
+        mobileCards
+        mobileFooter={mobileFooter}
+        mobileRows={cellsOf(mobileSource ?? source)}
         rows={rows}
       />
 
-      <div className="px-2">
+      <div className="hidden px-2 lg:block">
         <SimplePagination {...pager} />
       </div>
 

@@ -2,6 +2,7 @@ import { Modal } from "@heroui/react";
 import { CloseIcon } from "@solar-icons/react/linear/close";
 import calendarIconUrl from "@/assets/images/icons/calendar.svg";
 import type { IndustrialUnit, IndustrialUnitRow } from "../data";
+import { unitDialogLabels } from "../constants";
 
 function FieldRow({ label, value }: { label: string; value: string }) {
   return (
@@ -38,7 +39,7 @@ function UnitCard({ unit }: { unit: IndustrialUnit }) {
   );
 }
 
-/** «جزئیات واحدهای صنعتی»: the units of one company, side by side like the design. */
+/** Industrial unit details: the units of one company, side by side like the design. */
 export function IndustrialUnitDetailDialog({
   row,
   onOpenChange,
@@ -56,12 +57,12 @@ export function IndustrialUnitDetailDialog({
     >
       <Modal.Container placement="center">
         <Modal.Dialog
-          aria-label="جزئیات واحدهای صنعتی"
+          aria-label={unitDialogLabels.ariaLabel}
           className="max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-[930px] overflow-y-auto rounded-[26px] bg-(--dash-track) p-5 min-[640px]:p-7 lg:p-8"
           dir="rtl"
         >
           <Modal.CloseTrigger
-            aria-label="بستن"
+            aria-label={unitDialogLabels.close}
             className="start-auto end-4 top-4 flex size-6 min-h-0 min-w-0 items-center justify-center rounded-full bg-(--icon-button) p-0 text-(--dash-close-icon) hover:bg-(--icon-button-hover) min-[640px]:end-6 min-[640px]:top-6"
           >
             <CloseIcon className="size-3.5" />
@@ -70,7 +71,7 @@ export function IndustrialUnitDetailDialog({
           <Modal.Body className="flex flex-col gap-6 p-0 text-start" dir="rtl">
             <span className="flex items-center gap-2 pt-1 text-sm leading-none font-medium text-(--dash-eyebrow)">
               <span className="size-2 self-center rounded-full bg-(--dash-eyebrow)" />
-              جزئیات واحدهای صنعتی
+              {unitDialogLabels.eyebrow}
             </span>
 
             {row && (

@@ -1,5 +1,5 @@
 
-import { Modal } from "@heroui/react";
+import { Modal, TextArea } from "@heroui/react";
 import { CloseIcon } from "@solar-icons/react/linear/close";
 import { PaperclipIcon } from "@solar-icons/react/linear/paperclip";
 import {
@@ -149,6 +149,8 @@ function keepTypingLocal(event: ReactKeyboardEvent<HTMLElement>) {
 
 const toFa = (n: number) => n.toLocaleString("fa-IR");
 
+const NOTE_MAX_LENGTH = 400;
+
 type ChipTone = "orange" | "green" | "pink" | "gray" | "yellow";
 
 const CHIP_STYLES: Record<ChipTone, string> = {
@@ -175,7 +177,7 @@ function Chip({ tone, children }: { tone: ChipTone; children: ReactNode }) {
 /* ------------------------------- Layout pieces ------------------------------- */
 
 function Divider({ strong = false }: { strong?: boolean }) {
-  return <div className={cn("h-px", strong ? "bg-[#D4D4D4]" : "bg-[#E3E3E3]")} />;
+  return <div className={cn("h-0.5", strong ? "bg-[#D4D4D4]" : "bg-[#E3E3E3]")} />;
 }
 
 function SectionTitle({ children }: { children: ReactNode }) {
@@ -451,19 +453,22 @@ function OperationsPanel({ onAction }: { onAction?: (payload: OperationPayload) 
         <Divider strong />
 
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-          {/* یادداشت */}
-          <textarea
-            aria-label="یادداشت عملیات"
-            className={cn(
-              "min-h-[102px] resize-none px-3.5 py-2.5 text-xs leading-5 text-[#222222] outline-none select-text placeholder:text-[#8A8A8A] focus:ring-2 focus:ring-[#1D7BF2]/30",
-              INNER_BOX,
-            )}
-            placeholder="یادداشت عملیات را وارد کنید..."
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            onKeyDown={keepTypingLocal}
-            onKeyUp={keepTypingLocal}
-          />
+          {/* Note */}
+          <div className="flex flex-col gap-1">
+            <TextArea
+              aria-label="یادداشت عملیات"
+              maxLength={NOTE_MAX_LENGTH}
+              className={cn(
+                "min-h-[102px] w-full resize-none px-3.5 py-2.5 text-xs leading-5 text-[#222222] outline-none select-text placeholder:text-[#8A8A8A] focus:ring-2 focus:ring-[#1D7BF2]/30",
+                INNER_BOX,
+              )}
+              placeholder="یادداشت عملیات را وارد کنید..."
+              value={note}
+              onChange={(event) => setNote(event.target.value.slice(0, NOTE_MAX_LENGTH))}
+              onKeyDown={keepTypingLocal}
+              onKeyUp={keepTypingLocal}
+            />
+          </div>
 
           {/* افزودن فایل */}
           <LetterFileDropzone files={files} onChange={setFiles} />

@@ -42,6 +42,7 @@ export function LedgerTable({ rows: rowsProp, isLoading }: LedgerTableProps = {}
     <DataTable isLoading={isLoading}
       columns={["", "منشأ", "توضیحات", "مبلغ تخصیصی", "تاریخ", "موجودی"]}
       minWidthClassName="min-w-[820px]"
+      mobileCards
       rows={rows}
     />
   );

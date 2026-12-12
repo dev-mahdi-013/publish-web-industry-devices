@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { formatAmount, wasteRows, wasteStatusStyles, type WasteRow } from "../data";
 import { DataTable } from "@/shared/components/DataTable";
 import { StatusChip } from "@/shared/components/StatusChip";
@@ -9,11 +10,22 @@ type WasteTableProps = {
   rows?: WasteRow[];
   isLoading?: boolean;
   pager: TablePager;
+  /** Rows of the endless mobile feed, which holds every page read so far. */
+  mobileRows?: WasteRow[];
+  /** Sentinel of the endless mobile feed. */
+  mobileFooter?: ReactNode;
 };
 
 /** «زباله و نخاله»: the waste services recorded for the contract. */
-export function WasteTable({ rows: source = wasteRows, isLoading, pager }: WasteTableProps) {
-  const rows = source.map((row) => {
+export function WasteTable({
+  rows: source = wasteRows,
+  isLoading,
+  pager,
+  mobileRows: mobileSource,
+  mobileFooter,
+}: WasteTableProps) {
+  const cellsOf = (list: WasteRow[]) =>
+    list.map((row) => {
     const status = wasteStatusStyles[row.status];
 
     return [
@@ -26,7 +38,9 @@ export function WasteTable({ rows: source = wasteRows, isLoading, pager }: Waste
         {row.date}
       </span>,
     ];
-  });
+    });
+
+  const rows = cellsOf(source);
 
   return (
     <div className="flex flex-col gap-3">
@@ -35,10 +49,13 @@ export function WasteTable({ rows: source = wasteRows, isLoading, pager }: Waste
         columns={["تعداد زباله", "تعداد نخاله", "هزینه زباله", "هزینه نخاله", "وضعیت", "تاریخ"]}
         headerDividers
         minWidthClassName="min-w-[900px]"
+        mobileCards
+        mobileFooter={mobileFooter}
+        mobileRows={cellsOf(mobileSource ?? source)}
         rows={rows}
       />
 
-      <div className="px-2">
+      <div className="hidden px-2 lg:block">
         <SimplePagination {...pager} />
       </div>
     </div>

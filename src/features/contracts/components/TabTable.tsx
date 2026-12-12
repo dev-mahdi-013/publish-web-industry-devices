@@ -10,6 +10,7 @@ export function TabTable({ table }: TabTableProps) {
     <DataTable
       columns={[...table.columns]}
       minWidthClassName="min-w-[680px]"
+      mobileCards
       rows={table.rows.map((row) => row.map((cell) => <span className="whitespace-nowrap">{cell}</span>))}
     />
   );

@@ -25,6 +25,12 @@ type DataTableProps = {
   emptyMessage?: ReactNode;
   /** Extra background classes for a row, by its index. */
   rowClassName?: (index: number) => string;
+  /** Below `lg` show each row as a boxed card with the column labels, instead of a wide table. */
+  mobileCards?: boolean;
+  /** Cards of the mobile feed, when it holds more rows than the page of the table. */
+  mobileRows?: ReactNode[][];
+  /** Rendered after the mobile cards, e.g. the sentinel of the endless feed. */
+  mobileFooter?: ReactNode;
 };
 
 const headerCellClassName = "text-start text-label font-medium text-(--dash-muted) whitespace-nowrap";
@@ -44,6 +50,9 @@ export function DataTable({
   emptyMessage,
   scrollClassName = "overflow-auto",
   rowClassName,
+  mobileCards = false,
+  mobileRows,
+  mobileFooter,
 }: DataTableProps) {
   const items = rows.map((cells, index) => ({ cells, rowKey: index }));
   const cardRef = useRef<HTMLDivElement>(null);
@@ -54,11 +63,17 @@ export function DataTable({
       ref={cardRef}
       className={cn(
         "relative flex w-full max-w-full flex-1 flex-col overflow-hidden rounded-[20px]",
-        containerBackgroundClassName,
+        // The mobile cards carry their own white, so the container stays clear there.
+        mobileCards ? "bg-transparent lg:bg-white" : containerBackgroundClassName,
       )}
     >
       {!isLoading && (
-      <Table className="relative flex w-full flex-1 flex-col overflow-hidden bg-transparent p-0">
+      <Table
+        className={cn(
+          "relative flex w-full flex-1 flex-col overflow-hidden bg-transparent p-0",
+          mobileCards && "hidden lg:flex",
+        )}
+      >
         <Table.ScrollContainer className={scrollClassName} style={scrollHeight ? { height: scrollHeight } : undefined}>
           <Table.Content
             aria-label="جدول"
@@ -95,6 +110,43 @@ export function DataTable({
           </Table.Content>
         </Table.ScrollContainer>
       </Table>
+      )}
+      {!isLoading && mobileCards && (
+        <div className="flex flex-col gap-3 lg:hidden">
+          {(mobileRows ?? rows).map((cells, rowIndex) => (
+            <div
+              key={rowIndex}
+              className={cn(
+                "rounded-[16px] border border-(--dash-border) p-4",
+                rowClassName ? rowClassName(rowIndex) : "bg-white",
+              )}
+            >
+              {cells.map((cell, cellIndex) => {
+                const label = columns[cellIndex];
+                const hasLabel = typeof label === "string" ? label.trim() !== "" : Boolean(label);
+
+                if (!hasLabel) {
+                  return (
+                    <div key={cellIndex} className="pb-1 text-note">
+                      {cell}
+                    </div>
+                  );
+                }
+
+                return (
+                  <div
+                    key={cellIndex}
+                    className="flex items-start justify-between gap-3 border-b border-(--dash-border) py-2 last:border-0"
+                  >
+                    <span className="shrink-0 text-caption text-(--dash-muted)">{label}</span>
+                    <span className="min-w-0 text-start text-label text-(--dash-ink)">{cell}</span>
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+          {mobileFooter}
+        </div>
       )}
       {!isLoading && rows.length === 0 && emptyMessage && (
         <div className="pointer-events-none absolute inset-x-0 top-14 z-20 flex justify-center bg-white px-4 py-6 text-note text-(--dash-muted)">
