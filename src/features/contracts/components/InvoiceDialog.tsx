@@ -1,3 +1,4 @@
+
 import { Modal } from "@heroui/react";
 import { useEffect, useState } from "react";
 import { getErrorMessage } from "@/lib/http";
@@ -10,13 +11,71 @@ type InvoiceDialogProps = {
   onOpenChange: (isOpen: boolean) => void;
 };
 
-/** «مشاهده فاکتور»: the invoice document opened from the print button of the invoices table. */
+const cropInvoiceWhitespace = async (blob: Blob): Promise<Blob> => {
+  let image: ImageBitmap | null = null;
+
+  try {
+    image = await createImageBitmap(blob);
+
+    const width = image.width;
+    const height = image.height;
+
+    const contentHeight = Math.round(height * 0.68);
+    const footerStart = Math.round(height * 0.92);
+    const footerHeight = height - footerStart;
+    const gap = Math.round(height * 0.015);
+
+    const canvas = document.createElement("canvas");
+
+    canvas.width = width;
+    canvas.height = contentHeight + gap + footerHeight;
+
+    const context = canvas.getContext("2d");
+
+    if (!context) return blob;
+
+    context.imageSmoothingEnabled = true;
+    context.imageSmoothingQuality = "high";
+
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+
+    context.drawImage(
+      image,
+      0, 0, width, contentHeight,
+      0, 0, width, contentHeight,
+    );
+
+    context.drawImage(
+      image,
+      0, footerStart, width, footerHeight,
+      0, contentHeight + gap, width, footerHeight,
+    );
+
+    return await new Promise<Blob>((resolve) => {
+      canvas.toBlob(
+        (result) => resolve(result ?? blob),
+        "image/png",
+      );
+    });
+  } catch {
+    return blob;
+  } finally {
+    image?.close();
+  }
+};
+
+
 export function InvoiceDialog({ row, onOpenChange }: InvoiceDialogProps) {
   const payments = row?.paymentList ?? [];
   const landId = row?.landId;
   const invoiceId = row?.invoiceId;
-  /** The print endpoint may answer with a PDF or a scanned image; each one is framed differently. */
-  const [document, setDocument] = useState<{ url: string; isImage: boolean } | null>(null);
+
+  const [document, setDocument] = useState<{
+    url: string;
+    isImage: boolean;
+  } | null>(null);
+
   const [isDocumentLoading, setIsDocumentLoading] = useState(false);
   const [documentError, setDocumentError] = useState<string | null>(null);
 
@@ -36,14 +95,30 @@ export function InvoiceDialog({ row, onOpenChange }: InvoiceDialogProps) {
     setIsDocumentLoading(true);
 
     fetchInvoicePrint(landId, invoiceId)
-      .then((blob) => {
+      .then(async (blob) => {
         if (!isActive) return;
-        objectUrl = URL.createObjectURL(blob);
-        setDocument({ url: objectUrl, isImage: blob.type.startsWith("image/") });
+
+        const isImage = blob.type.startsWith("image/");
+
+        const processedBlob = isImage
+          ? await cropInvoiceWhitespace(blob)
+          : blob;
+
+        if (!isActive) return;
+
+        objectUrl = URL.createObjectURL(processedBlob);
+
+        setDocument({
+          url: objectUrl,
+          isImage,
+        });
       })
       .catch((error) => {
         if (!isActive) return;
-        setDocumentError(getErrorMessage(error, "دریافت فاکتور با خطا مواجه شد"));
+
+        setDocumentError(
+          getErrorMessage(error, "دریافت فاکتور با خطا مواجه شد"),
+        );
       })
       .finally(() => {
         if (isActive) setIsDocumentLoading(false);
@@ -51,7 +126,10 @@ export function InvoiceDialog({ row, onOpenChange }: InvoiceDialogProps) {
 
     return () => {
       isActive = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
+
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
     };
   }, [landId, invoiceId]);
 
@@ -78,6 +156,7 @@ export function InvoiceDialog({ row, onOpenChange }: InvoiceDialogProps) {
                   <span className="size-2 rounded-full bg-[#A4A4A4]" />
                   مشاهده فاکتور
                 </span>
+
                 {isDocumentLoading ? (
                   <div className="flex h-[420px] w-full items-center justify-center rounded-[20px] bg-white text-sm text-(--dash-muted)">
                     در حال دریافت فاکتور…
@@ -96,9 +175,14 @@ export function InvoiceDialog({ row, onOpenChange }: InvoiceDialogProps) {
                   />
                 ) : (
                   <div className="flex h-[420px] w-full flex-col items-center justify-center gap-2 rounded-[20px] bg-white px-4 text-center">
-                    <span className="text-sm text-(--dash-ink)">عکس فاکتور یافت نشد</span>
+                    <span className="text-sm text-(--dash-ink)">
+                      عکس فاکتور یافت نشد
+                    </span>
+
                     {documentError && (
-                      <span className="text-xs text-(--dash-muted)">{documentError}</span>
+                      <span className="text-xs text-(--dash-muted)">
+                        {documentError}
+                      </span>
                     )}
                   </div>
                 )}
@@ -120,7 +204,10 @@ export function InvoiceDialog({ row, onOpenChange }: InvoiceDialogProps) {
                     <span className="whitespace-nowrap text-(--dash-ink)">
                       {formatAmount(payment.amount)} ریال
                     </span>,
-                    <span className="whitespace-nowrap text-(--dash-muted)" dir="ltr">
+                    <span
+                      className="whitespace-nowrap text-(--dash-muted)"
+                      dir="ltr"
+                    >
                       {payment.date}
                     </span>,
                   ])}
