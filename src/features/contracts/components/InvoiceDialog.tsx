@@ -227,6 +227,7 @@ export function InvoiceDialog({ row, onOpenChange }: InvoiceDialogProps) {
                   cellPaddingClassName="px-4"
                   emptyMessage="پرداختی برای این فاکتور ثبت نشده است."
                   headerDividers
+                  scrollClassName="overflow-auto max-h-[500px]"
                   minWidthClassName="min-w-[300px]"
                   rows={payments.map((payment) => [
                     <span className="whitespace-nowrap text-(--dash-ink)">
