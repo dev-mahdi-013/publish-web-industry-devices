@@ -11,7 +11,7 @@ function SummaryField({ label, children }: { label: string; children: React.Reac
   return (
     <div className="flex  flex-col items-start gap-2">
       <span className="text-xs text-(--dash-muted)">{label}</span>
-      <div className="text-base font-bold text-(--dash-ink) min-[1200px]:text-lg">{children}</div>
+      <div className="text-base font-medium text-(--dash-ink) min-[1200px]:text-lg">{children}</div>
     </div>
   );
 }
@@ -39,13 +39,13 @@ export function ContractSummary({ contract }: ContractSummaryProps) {
   const debtSpan = inDebt ? now - (contract.debtSince ?? now) : 0;
   const debtAge = inDebt ? formatDuration(debtSpan) : "بدهی ندارید";
   const debtNote = inDebt
-    ? "به علت طولانی شدن زمان بدهکاری و عدم پرداخت بدهی فاکتور شده."
+    ? contract.limitReason || "-------"
     : "بدهی ندارید";
   const branches = contract.branches ?? [];
 
   return (
     <section className="rounded-[20px] border border-(--dash-border) bg-white p-4 min-[1200px]:p-5">
-      <div className="flex flex-col gap-5 min-[1200px]:flex-row min-[1200px]:items-start min-[1200px]:justify-between">
+      <div className="flex flex-col gap-0 min-[1200px]:flex-row min-[1200px]:items-start min-[1200px]:justify-between min-[1200px]:gap-5">
         {/* Fields, shares and debt age */}
         <div className="flex  flex-1 flex-col gap-4 min-[1200px]:gap-3">
           <div className="grid grid-cols-2 items-start gap-4 min-[1200px]:grid-cols-3 min-[1200px]:gap-5">
@@ -55,9 +55,14 @@ export function ContractSummary({ contract }: ContractSummaryProps) {
               <span className="text-caption text-(--dash-muted)">موجودی</span>
               <ContractBalance amount={contract.balance} size="lg" align="start" />
             </div>
-            {/* Below 1200px the limit sits right under the balance. */}
+            {/* Below 1200px the limit sits right under the balance, with its reason. */}
             <div className="col-span-2 min-[1200px]:hidden">
               <LimitField contract={contract} now={now} />
+              {debtNote && (
+                <p className="mt-7 w-full rounded-xl bg-(--field-muted) px-4 py-3 text-xs leading-6 text-(--dash-muted)">
+                  {debtNote}
+                </p>
+              )}
             </div>
           </div>
 
@@ -75,7 +80,7 @@ export function ContractSummary({ contract }: ContractSummaryProps) {
                     className="flex min-w-[35px] shrink-0 flex-col items-stretch overflow-hidden  text-micro leading-4"
                   >
                     <span
-                      className="flex h-[18px] border border-b-[0px] border-(--dash-ink) items-center justify-center rounded-t-[10px] bg-(--dash-share-size-tint) px-2 pt-[6px] pb-1 font-bold text-foreground"
+                      className="flex h-[18px] border border-b-[0px] border-(--dash-ink) items-center justify-center rounded-t-[10px] bg-(--dash-share-size-tint) px-2 pt-[6px] pb-1 text-foreground"
                       dir="ltr"
                     >
                       {share.size}
@@ -106,7 +111,7 @@ export function ContractSummary({ contract }: ContractSummaryProps) {
             <LimitField contract={contract} now={now} />
           </div>
           {debtNote && (
-            <p className="w-full rounded-xl bg-(--field-muted) px-4 py-3 text-xs leading-6 text-(--dash-muted)">
+            <p className="hidden w-full rounded-xl bg-(--field-muted) px-4 py-3 text-xs leading-6 text-(--dash-muted) min-[1200px]:block">
               {debtNote}
             </p>
           )}

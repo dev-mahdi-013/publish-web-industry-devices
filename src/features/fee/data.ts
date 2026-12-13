@@ -16,8 +16,8 @@ export type FeeTabId = (typeof feeTabs)[number]["id"];
 
 /** Items of the status dropdown next to the search field. */
 export const billStatusOptions = [
-  { id: "approved", label: "تایید شده" },
   { id: "notApproved", label: "ثبت شده" },
+  { id: "approved", label: "تایید شده" },
 ] as const;
 
 export type BillStatusFilter = (typeof billStatusOptions)[number]["id"];

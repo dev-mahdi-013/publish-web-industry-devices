@@ -216,7 +216,15 @@ export async function fetchWaterBills(
     current: item.meter?.currentMeterNumber ?? 0,
     consumption: item.calculation?.waterUsage ?? 0,
     excess: item.calculation?.excessWaterUsage ?? 0,
-    agent: item.workflow?.find((step) => step.data?.userName)?.data?.userName ?? EMPTY,
+    agent: (() => {
+      const creator = item.workflow?.find(
+        (step) =>
+          /agent/i.test(step.kind ?? "") || /company/i.test(step.kind ?? ""),
+      );
+      if (/company/i.test(creator?.kind ?? "")) return "شرکت";
+      if (/agent/i.test(creator?.kind ?? "")) return "توسط";
+      return EMPTY;
+    })(),
     imageId: item.meterImage,
     isBroken: item.meter?.isBroken,
     isReset: item.meter?.isReset,

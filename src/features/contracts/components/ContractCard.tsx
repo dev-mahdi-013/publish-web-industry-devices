@@ -23,7 +23,7 @@ function Field({ label, value }: { label: string; value: ReactNode }) {
 /** The stacked card a contract turns into on small screens. */
 export function ContractCard({ contract, onOpen }: ContractCardProps) {
   const now = useNow();
-  const remaining = formatRemaining(contract.limitEndsAt, now, " | ");
+  const remaining = formatRemaining(contract.limitEndsAt, now, "   |   ");
   const accessLabel = remaining ?? "ندارد";
   const accessTone = remaining ? "danger" : "success";
   const age =

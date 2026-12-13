@@ -29,7 +29,7 @@ export function WasteTable({
     const status = wasteStatusStyles[row.status];
 
     return [
-      <span className="font-bold whitespace-nowrap">{row.wasteCount}</span>,
+      <span className="whitespace-nowrap">{row.wasteCount}</span>,
       <span className="whitespace-nowrap">{row.debrisCount}</span>,
       <span className="whitespace-nowrap">{formatAmount(row.wasteCost)} ریال</span>,
       <span className="whitespace-nowrap">{formatAmount(row.debrisCost)} ریال</span>,

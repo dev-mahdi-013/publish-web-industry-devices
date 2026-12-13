@@ -4,7 +4,7 @@ import { DataTable } from "@/shared/components/DataTable";
 import { MobileField } from "@/shared/components/MobileFeed";
 import type { OfficeLetter } from "../data";
 import { useActiveRole } from "../hooks/useOfficeLetters";
-import { ClassificationChip, LetterStatusChip, PriorityChip } from "./LetterChip";
+import { LetterTimelineClassificationChip, LetterTimelineStatusChip, PriorityChip } from "./LetterChip";
 
 /** «عملیات» button of a letter row: a 24px blue circle with the design's eye icon. */
 function RowActionButton({ row, onClick }: { row: OfficeLetter; onClick: () => void }) {
@@ -69,9 +69,9 @@ export function LettersTable({ rows, onOpen }: LettersTableProps) {
     <span className="whitespace-nowrap text-(--dash-ink)" dir="ltr">
       {row.number}
     </span>,
-    <LetterStatusChip status={row.status} />,
+    <LetterTimelineStatusChip status={row.status} className="px-2.5 py-1 leading-4" />,
     <PriorityChip priority={row.priority} />,
-    <ClassificationChip classification={row.classification} />,
+    <LetterTimelineClassificationChip classification={row.classification} className="px-2.5 py-1 leading-4" />,
     <span className="font-medium whitespace-nowrap text-(--dash-ink)" dir="ltr">
       {row.date}
     </span>,
@@ -111,7 +111,7 @@ export function LetterCard({ row, onOpen }: { row: OfficeLetter; onOpen: () => v
         <MobileField isLtr label="تاریخ" value={row.date} />
         <div className="flex items-center justify-between gap-3">
           <span className="text-caption text-(--dash-muted)">وضعیت</span>
-          <LetterStatusChip status={row.status} />
+          <LetterTimelineStatusChip status={row.status} className="px-2.5 py-1 leading-4" />
         </div>
         <div className="flex items-center justify-between gap-3">
           <span className="text-caption text-(--dash-muted)">اولویت</span>
@@ -119,7 +119,7 @@ export function LetterCard({ row, onOpen }: { row: OfficeLetter; onOpen: () => v
         </div>
         <div className="flex items-center justify-between gap-3">
           <span className="text-caption text-(--dash-muted)">طبقه بندی</span>
-          <ClassificationChip classification={row.classification} />
+          <LetterTimelineClassificationChip classification={row.classification} className="px-2.5 py-1 leading-4" />
         </div>
       </div>
 

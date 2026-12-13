@@ -6,7 +6,12 @@ import { DashboardCard } from "./DashboardCard";
 const RING_INNER = "74%";
 const RING_OUTER = "100%";
 
-const billions = (value: number) => `${(value / 1_000_000_000).toFixed(1)} میلیارد`;
+// A value under a billion keeps its size in the unit that still shows a digit.
+const billions = (value: number) => {
+  if (value >= 1_000_000_000) return `${(value / 1_000_000_000).toFixed(1)} میلیارد`;
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)} میلیون`;
+  return `${Math.round(value).toLocaleString("en-US")}`;
+};
 const amount = (value: number) => Math.round(value).toLocaleString("en-US");
 
 export function MonthlyShareCard() {

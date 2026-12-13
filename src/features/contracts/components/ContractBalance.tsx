@@ -30,14 +30,14 @@ export function ContractBalance({ amount, age, size = "sm", align = "center" }: 
     >
       <span
         className={cn(
-          "whitespace-nowrap font-bold",
+          "whitespace-nowrap",
           isNegative ? "text-(--dash-danger-strong)" : "text-(--dash-success)",
         )}
       >
         <span dir="ltr">{value}</span>{" "}
         <span className={cn("font-medium", size === "lg" ? "text-body" : "text-caption")}>ریال</span>
       </span>
-      {age ? <span className="text-xs leading-4 font-bold text-(--dash-danger-strong)">{age}</span> : null}
+      {age ? <span className="text-xs leading-4 text-(--dash-danger-strong)">{age}</span> : null}
     </span>
   );
 }

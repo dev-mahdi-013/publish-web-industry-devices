@@ -1,12 +1,4 @@
-function AlertIcon() {
-  return (
-    <svg aria-hidden fill="none" height="32" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.7" viewBox="0 0 24 24" width="32">
-      <circle cx="8" cy="15" r="4" />
-      <circle cx="16" cy="15" r="4" />
-      <path d="M10 9.5 12 5l2 4.5" />
-    </svg>
-  );
-}
+import wastewaterAlertUrl from "@/assets/images/icons/wastewater-alert.svg";
 
 function TrashIcon() {
   return (
@@ -22,11 +14,17 @@ import { useBillsSummary } from "../hooks/useDashboardOverview";
 
 export function AlertsCard() {
   const { summary } = useBillsSummary();
-  const warnsTotal = summary?.warnsTotal ?? 0;
+
+  // The first item of the card shows the water used by the town last month.
+  const waterUsage = summary?.waterUsage ?? 0;
 
   const listRows = [
-    { value: warnsTotal.toLocaleString("en-US"), unit: "سبد", label: "اخطار فاضلاب" },
-    { value: (summary?.garbageTotal ?? 0).toLocaleString("en-US"), unit: "سبد", label: "سبد نخاله" },
+    {
+      value: (summary?.garbageTotal ?? 0).toLocaleString("en-US"),
+      unit: "سبد",
+      label: "سبد زباله"
+    },
+    { value: (summary?.wasteTotal ?? 0).toLocaleString("en-US"), unit: "سبد", label: "سبد نخاله" },
   ];
 
   return (
@@ -35,12 +33,12 @@ export function AlertsCard() {
         <div className="flex items-center justify-between gap-3 rounded-[22px] bg-(--dash-danger-tint-strong) px-5 py-3">
           <div className="flex items-center gap-3">
             <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-(--dash-surface) text-(--dash-danger)">
-              <AlertIcon />
+              <img alt="" aria-hidden height={24} src={wastewaterAlertUrl} width={27} />
             </span>
             <span className="text-[13px] font-bold text-(--dash-danger)">اخطار فاضلاب</span>
           </div>
           <span className="text-[14px] leading-none font-bold text-(--dash-danger)">
-            {warnsTotal.toLocaleString("en-US")}
+            {waterUsage.toLocaleString("en-US")} متر مکعب
           </span>
         </div>
 

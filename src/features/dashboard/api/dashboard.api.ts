@@ -44,6 +44,14 @@ type GuardSection = {
   /** Exit bills of last month and the ones the guard accepted. */
   sumLastMonth?: number;
   sumAcceptedLastMonth?: number;
+  /** The car type seen most last month, i.e. «نوع خودرو». */
+  mostCarsLastMonth?: number;
+  /** How many cars of that type passed last month. */
+  mostCarsCountLastMonth?: number;
+  /** The load type seen most last month, i.e. «آیتم نوع بار». */
+  mostCargoLastMonth?: number;
+  /** How many loads of that type passed last month. */
+  mostCargoCountLastMonth?: number;
 };
 
 /**
@@ -106,6 +114,16 @@ export type BillsSummary = {
   warnsTotal: number;
   /** «سبد نخاله»: the waste recorded for the lands last month. */
   garbageTotal: number;
+  /** «سبد زباله»: the garbage recorded for the lands last month. */
+  wasteTotal: number;
+  /** «نوع خودرو»: the car type code seen most last month. */
+  mostCarType: number;
+  /** How many cars of that type passed last month. */
+  mostCarTypeCount: number;
+  /** «آیتم نوع بار»: the load type code seen most last month. */
+  mostCargo: number;
+  /** How many loads of that type passed last month. */
+  mostCargoCount: number;
 };
 
 export type MailSummary = {
@@ -159,6 +177,11 @@ export async function fetchDashboardData(roleTypeId?: number | null): Promise<Da
       landsExtraWaterUsageCount: count(water?.countLandsExtraWaterUsageLastMonth),
       warnsTotal: count(technical?.warns?.countWarnsLastMonth),
       garbageTotal: count(technical?.garbage?.sumGarbageLastMonth),
+      wasteTotal: count(technical?.garbage?.sumWasteLastMonth),
+      mostCarType: count(guard?.mostCarsLastMonth),
+      mostCarTypeCount: count(guard?.mostCarsCountLastMonth),
+      mostCargo: count(guard?.mostCargoLastMonth),
+      mostCargoCount: count(guard?.mostCargoCountLastMonth),
     },
     mail: {
       received: count(secretariat?.countRecLettersLastMonth),

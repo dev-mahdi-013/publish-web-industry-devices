@@ -37,12 +37,12 @@ export function ContractsTable({ contracts, onOpen }: ContractsTableProps) {
               <Table.Column className={headerCellClassName}>مالک</Table.Column>
               <Table.Column className={headerCellClassName}>موجودی حساب</Table.Column>
               <Table.Column className={headerCellClassName}>محدودیت دسترسی</Table.Column>
-              <Table.Column className={headerCellClassName}>تعداد اشتراک</Table.Column>
+              <Table.Column className={headerCellClassName}>تعداد انشعاب</Table.Column>
               <Table.Column className={`${headerCellClassName} w-32`}>عملیات</Table.Column>
             </Table.Header>
             <Table.Body items={rows}>
               {(contract) => {
-                const remaining = formatRemaining(contract.limitEndsAt, now, " | ");
+                const remaining = formatRemaining(contract.limitEndsAt, now, "   |   ");
                 const accessLabel = remaining ?? "ندارد";
                 const accessTone = remaining ? "danger" : "success";
                 const age =
@@ -52,7 +52,7 @@ export function ContractsTable({ contracts, onOpen }: ContractsTableProps) {
 
                 return (
                 <Table.Row id={contract.rowKey}>
-                  <Table.Cell className={`${cellClassName} font-bold`}>{contract.code}</Table.Cell>
+                  <Table.Cell className={`${cellClassName}`}>{contract.code}</Table.Cell>
                   <Table.Cell className={cellClassName}>
                     {contract.area.toLocaleString("en-US")} متر
                   </Table.Cell>

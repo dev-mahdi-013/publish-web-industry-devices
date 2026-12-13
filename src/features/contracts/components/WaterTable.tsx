@@ -46,7 +46,7 @@ export function WaterTable({
     <StatusChip className="h-5 w-20" tone={waterStatusStyles[row.status].tone}>
       {waterStatusStyles[row.status].label}
     </StatusChip>,
-    <span className="font-bold whitespace-nowrap text-(--dash-danger)">{row.alerts}</span>,
+    <span className="whitespace-nowrap text-(--dash-danger)">{row.alerts}</span>,
     <span className="flex items-center gap-2 whitespace-nowrap">
       <span className={badgeClassName}>
         <img alt="" aria-hidden className=" size-2.5 shrink-0 -translate-y-0.5" src={clockIconUrl} />

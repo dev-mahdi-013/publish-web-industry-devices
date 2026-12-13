@@ -41,11 +41,10 @@ function DateChip({ icon, value }: { icon: string; value: string }) {
   );
 }
 
-/** Read-only «یادداشت مدیر». */
 function NoteField({ value }: { value: string }) {
   return (
     <div className="flex flex-col gap-2 max-md:order-first" dir="rtl">
-      <span className="text-xs font-medium text-(--dash-muted)">یادداشت مدیر</span>
+      <span className="text-xs font-medium text-(--dash-muted)">یادداشت مأمور</span>
       <div className="min-h-[92px] rounded-[11px] bg-white px-[12px] py-2.5 text-right text-sm font-medium whitespace-pre-wrap text-(--dash-ink)">
         {value.trim() === "" ? "——" : value}
       </div>

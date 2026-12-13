@@ -123,6 +123,13 @@
   opacity: 0;
 }
 
+@layer components {
+  /* HeroUI buttons share the same hover and press feedback everywhere. */
+  .button {
+    @apply transition-all hover:opacity-90 active:scale-95;
+  }
+}
+
 @layer base {
   html,
   body,

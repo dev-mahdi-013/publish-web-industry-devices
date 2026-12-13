@@ -17,7 +17,7 @@ function SectionTitle({ children }: { children: string }) {
 
 function DetailRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex h-[35px] items-center justify-between gap-3 rounded-[10px] bg-white px-[18px]">
+    <div className="flex h-[35px] items-center justify-between gap-3 rounded-[18px] bg-(--dash-track-soft) px-[18px]">
       <span className="text-xs text-(--dash-muted)">{label}</span>
       <div className="flex truncate text-sm font-medium text-(--dash-ink)">{children}</div>
     </div>
@@ -85,7 +85,7 @@ export function ExitBillDetailDialog({
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2 md:gap-x-8">
                 <div className="flex flex-col gap-5">
                   <div className="flex items-center justify-between gap-4">
-                    <SectionTitle>اطلاعات صادر</SectionTitle>
+                    <SectionTitle>اطلاعات صدور</SectionTitle>
                     <div className="flex flex-col items-start gap-0.5">
                       <span className="text-micro text-(--dash-muted)">شماره قبض</span>
                       <span

@@ -3,6 +3,7 @@ import { PlaneIcon } from "@solar-icons/react/linear/plane";
 import { InboxLineIcon } from "@solar-icons/react/linear/inbox-line";
 import { ChatRoundCheckIcon } from "@solar-icons/react/linear/chat-round-check";
 import { CloseSquareIcon } from "@solar-icons/react/linear/close-square";
+import { HourglassLineIcon } from "@solar-icons/react/linear/hourglass-line";
 import { DocumentIcon } from "@solar-icons/react/linear/document";
 import { RefreshIcon } from "@solar-icons/react/linear/refresh";
 import { TransferHorizontalIcon } from '@solar-icons/react/linear/transfer-horizontal'
@@ -45,7 +46,7 @@ import {
 import type { LetterPriority, LetterTimelineItem, LetterTimelineTone, OfficeLetter } from "../data";
 import { letterStatusStyles } from "../data";
 import { FileChip, getExt, toFileExt, type FileItem } from "./FileChip";
-import { ClassificationChip, LetterStatusChip, PriorityChip } from "./LetterChip";
+import { LetterTimelineClassificationChip, LetterTimelineStatusChip, PriorityChip } from "./LetterChip";
 import { LetterFileDropzone } from "./LetterFileDropzone";
 import { SendToDialog } from "./SendToDialog";
 import { ReferralDialog } from "./ReferralDialog";
@@ -316,7 +317,9 @@ function LetterTimeline({ letter, onDownloadFile, onPreviewFile, downloadingKey 
         const color =
           step.status === "cancelled"
             ? "bg-[#FA5252]"
-            : fromOnly
+            : step.status === "submitted"
+              ? "bg-[#22B573]"
+              : fromOnly
               ? "bg-[#86DEDA]"
               : bothShown
                 ? "bg-[#EBAD6E]"
@@ -326,9 +329,11 @@ function LetterTimeline({ letter, onDownloadFile, onPreviewFile, downloadingKey 
             ? InboxLineIcon
             : step.status === "cancelled"
               ? CloseSquareIcon
-              : bothShown
-                ? TransferHorizontalIcon
-                : baseStyle.icon;
+              : step.status === "waiting"
+                ? HourglassLineIcon
+                : bothShown
+                  ? TransferHorizontalIcon
+                  : baseStyle.icon;
 
         const fromType = step.fromType ?? null;
         const toType = step.toType ?? null;
@@ -479,10 +484,19 @@ function ActionButtons({ actions, disabled, disabledActions, onRun }: { actions:
   return (
     <div className=" flex flex-wrap items-center justify-start gap-2 px-1" dir="ltr">
       {ACTIONS.filter(({ id }) => actions.includes(id)).map(({ id, label, className, Icon, iconClassName }) => (
-        <button key={id} disabled={disabled || (disabledActions?.includes(id) ?? false)} className={cn("inline-flex h-6 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-white shadow-sm transition-all hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50", className)} type="button" onClick={() => onRun(id)}>
+        <Button
+          key={id}
+          className={cn(
+            "inline-flex cursor-pointer items-center justify-center text-xs font-medium text-white",
+            className,
+          )}
+          isDisabled={disabled || (disabledActions?.includes(id) ?? false)}
+          type="button"
+          onPress={() => onRun(id)}
+        >
           <span className="whitespace-nowrap">{label}</span>
           <Icon className={cn("shrink-0", iconClassName ?? "size-3.5")} />
-        </button>
+        </Button>
       ))}
     </div>
   );
@@ -892,7 +906,7 @@ export function LetterDetailContent({
           </div>
 
           <DetailField label="وضعیت">
-            <LetterStatusChip status={letter.status} className={DETAIL_CHIP_CLASS} />
+            <LetterTimelineStatusChip status={letter.status} className={DETAIL_CHIP_CLASS} />
           </DetailField>
           <DetailField label="ارسال از">
             <span className="text-sm text-[#222222] md:text-base">{letter.sender || "---"}</span>
@@ -908,7 +922,7 @@ export function LetterDetailContent({
             <PriorityChip priority={letter.priority} className={DETAIL_CHIP_CLASS} />
           </DetailField>
           <DetailField label="طبقه بندی">
-            <ClassificationChip classification={letter.classification} className={DETAIL_CHIP_CLASS} />
+            <LetterTimelineClassificationChip classification={letter.classification} className={DETAIL_CHIP_CLASS} />
           </DetailField>
           <DetailField label="ارسال به">
             <span className="text-sm text-[#222222] md:text-base">{letter.receiver || "---"}</span>

@@ -84,22 +84,31 @@ const ownership = (isOwner?: boolean) =>
 const usage = (value?: number) =>
   value === undefined ? EMPTY : (usageLabels[value] ?? String(value));
 
-type ApiTown = { _id?: string; name?: string };
+type ApiCommunicationWays = { postalCode?: string; address?: string; tell?: string };
+type ApiTown = { _id?: string; name?: string; communicationWays?: ApiCommunicationWays | null };
 type TownList = { data?: ApiTown[] } | ApiTown[];
+type TownDetails = { name: string; communicationWays?: ApiCommunicationWays | null };
 
-/** Town ids in the companies response are only ids; the public town list carries their names. */
-async function fetchTownNames() {
+/** Town ids in the companies response are only ids; the public town list carries their details. */
+async function fetchTowns() {
   try {
     const body = await industryHttp<TownList>("/public/readTowns", { envelope: true });
     const towns = Array.isArray(body) ? body : (body?.data ?? []);
     return new Map(
       towns.flatMap((town) =>
-        town._id && town.name?.trim() ? [[town._id, town.name.trim()] as const] : [],
+        town._id
+          ? [
+              [
+                town._id,
+                { name: town.name?.trim() ?? "", communicationWays: town.communicationWays },
+              ] as const,
+            ]
+          : [],
       ),
     );
   } catch {
-    // The units list still works without the town names; the field then shows ---.
-    return new Map<string, string>();
+    // The units list still works without the town details; the fields then show ---.
+    return new Map<string, TownDetails>();
   }
 }
 
@@ -107,8 +116,12 @@ function unitOf(
   land: ApiLand,
   index: number,
   company: ApiCompany,
-  townNames: Map<string, string>,
+  towns: Map<string, TownDetails>,
 ): IndustrialUnit {
+  const town = land.townId ? towns.get(land.townId) : undefined;
+  const townContact = town?.communicationWays;
+  const companyContact = company.communicationWays;
+
   return {
     id: index + 1,
     title: companyFaName(company.name),
@@ -118,7 +131,7 @@ function unitOf(
     fields: [
       {
         label: unitFieldLabels.town,
-        value: land.townId ? (townNames.get(land.townId) ?? EMPTY) : EMPTY,
+        value: text(town?.name),
       },
       { label: unitFieldLabels.landCode, value: text(land.landCodeId) },
       { label: unitFieldLabels.meterage, value: meterage(land.landMeterage) },
@@ -127,15 +140,21 @@ function unitOf(
       { label: unitFieldLabels.usage, value: usage(company.industrialUse) },
       {
         label: unitFieldLabels.phone,
-        value: text(company.communicationWays?.tell ?? company.currentCeo?.phone),
+        value: text(companyContact?.tell?.trim() || townContact?.tell),
       },
-      { label: unitFieldLabels.postalCode, value: text(company.communicationWays?.postalCode) },
-      { label: unitFieldLabels.address, value: text(company.communicationWays?.address) },
+      {
+        label: unitFieldLabels.postalCode,
+        value: text(companyContact?.postalCode?.trim() || townContact?.postalCode),
+      },
+      {
+        label: unitFieldLabels.address,
+        value: text(companyContact?.address?.trim() || townContact?.address),
+      },
     ],
   };
 }
 
-function toRow(company: ApiCompany, townNames: Map<string, string>): IndustrialUnitRow {
+function toRow(company: ApiCompany, towns: Map<string, TownDetails>): IndustrialUnitRow {
   const lands = company.lands ?? [];
 
   return {
@@ -152,7 +171,7 @@ function toRow(company: ApiCompany, townNames: Map<string, string>): IndustrialU
     identityNumber: text(
       company.identityCodes?.data?.nationalId ?? company.identityCodes?.data?.nationalCode,
     ),
-    units: lands.map((land, index) => unitOf(land, index, company, townNames)),
+    units: lands.map((land, index) => unitOf(land, index, company, towns)),
   };
 }
 
@@ -164,12 +183,12 @@ export async function fetchIndustrialUnits(
   page = 1,
   searchKeyword = "",
 ): Promise<Paginated<IndustrialUnitRow>> {
-  const townNames = await fetchTownNames();
+  const towns = await fetchTowns();
 
   return industryPage<ApiCompany, IndustrialUnitRow>(
     "/tb/companies/read",
     { page, searchKeyword: searchKeyword.trim() || undefined },
-    (company) => toRow(company, townNames),
+    (company) => toRow(company, towns),
   );
 }
 

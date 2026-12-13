@@ -17,7 +17,7 @@ export function ContractDetailPage() {
   const { code = "" } = useParams();
   const navigate = useNavigate();
   // The tab and the page live in the URL, so Back from a company row lands on the same tab and page.
-  const [tab, setTab] = useUrlTab("tab", contractTabs, "ledger");
+  const [tab, setTab] = useUrlTab("tab", contractTabs, "companies");
   const [page, setPage] = useUrlPage();
   const pagerControl = { page, setPage };
 

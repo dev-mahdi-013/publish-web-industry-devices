@@ -17,8 +17,8 @@ export function CapacityCard() {
 
   const rows = [
     {
-      right: `${format(waterExcess)}/${format(waterUsage)} متر مکعب`,
-      left: `${format(waterUsage)} متر مکعب`,
+      right: `${format(waterUsage)} متر مکعب`,
+      left: `${format(waterExcess)} متر مکعب`,
       percent: waterPercent,
     },
     {
@@ -38,9 +38,9 @@ export function CapacityCard() {
         <div className="flex min-w-0 flex-1 flex-col justify-center gap-10">
           {rows.map((row) => (
             <div key={row.right}>
-              <div className="relative h-3.5 w-full rounded-full bg-(--dash-accent-track)">
+              <div className="relative h-3.5 w-full rounded-full bg-[#FF7F00]">
                 <div
-                  className="absolute inset-y-0 end-0 rounded-full bg-(--dash-accent)"
+                  className="absolute inset-y-0 left-0 rounded-full bg-(--dash-highlight)"
                   style={{ width: `${row.percent}%` }}
                 />
               </div>

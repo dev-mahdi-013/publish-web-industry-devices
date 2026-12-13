@@ -1,8 +1,9 @@
 import { Modal } from "@heroui/react";
 import { CloseIcon } from "@solar-icons/react/linear/close";
 import calendarIconUrl from "@/assets/images/icons/calendar.svg";
+import { cn } from "@/lib/cn";
 import type { IndustrialUnit, IndustrialUnitRow } from "../data";
-import { unitDialogLabels } from "../constants";
+import { unitDialogLabels, unitStatusLabels } from "../constants";
 
 function FieldRow({ label, value }: { label: string; value: string }) {
   return (
@@ -15,8 +16,16 @@ function FieldRow({ label, value }: { label: string; value: string }) {
 
 /** One card of the dialog: the unit header (status pill, date, title) and its field rows. */
 function UnitCard({ unit }: { unit: IndustrialUnit }) {
+  const isInactive = unit.status === unitStatusLabels.inactive;
+
   return (
-    <div className="flex flex-col gap-2 rounded-[16px] bg-(--dash-surface) p-6 pb-8" dir="rtl">
+    <div
+      className={cn(
+        "flex flex-col gap-2 rounded-[16px] bg-(--dash-surface) p-6 pb-8",
+        isInactive && "opacity-60",
+      )}
+      dir="rtl"
+    >
       <div className="flex items-center gap-2 px-1 pb-2">
         <span className="me-auto text-[13px] font-medium text-(--dash-ink)">{unit.title}</span>
         <span className="inline-flex h-6 items-center gap-1 rounded-[22px] bg-(--dash-meta-chip) px-2 text-xs whitespace-nowrap text-(--dash-text)">
@@ -25,7 +34,14 @@ function UnitCard({ unit }: { unit: IndustrialUnit }) {
             {unit.date}
           </span>
         </span>
-        <span className="inline-flex h-6 items-center rounded-full border border-(--dash-success-border) bg-(--dash-success-tint) px-2 text-xs text-(--dash-success)">
+        <span
+          className={cn(
+            "inline-flex h-6 items-center rounded-full border px-2 text-xs",
+            isInactive
+              ? "border-(--dash-status-border) bg-(--dash-status-fill) text-(--dash-muted)"
+              : "border-(--dash-success-border) bg-(--dash-success-tint) text-(--dash-success)",
+          )}
+        >
           {unit.status}
         </span>
       </div>

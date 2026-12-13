@@ -32,7 +32,7 @@ export const unitFieldLabels = {
   meterage: "متراژ",
   employees: "تعداد کارکنان",
   ownership: "نوع مالکیت",
-  usage: "نوع کاری",
+  usage: "نوع کاربری",
   phone: "تلفن",
   postalCode: "کد پستی",
   address: "آدرس",

@@ -48,7 +48,7 @@ function Chip({
   return (
     <span
       className={cn(
-        "inline-flex items-center justify-center rounded-full border px-2.5 py-1 text-micro leading-4 font-bold whitespace-nowrap",
+        "inline-flex items-center justify-center rounded-full border px-2.5 py-1 text-micro leading-4 whitespace-nowrap",
         className ? className : chipTones[tone],
       )}
     >
@@ -98,7 +98,7 @@ function DetailList({ items }: { items: { label: string; value: string }[] }) {
         >
           <span className="text-sm  whitespace-nowrap text-[#000] font-normal
           ">{item.label}</span>
-          <span className="text-sm  text-[#18181B] font-bold ">
+          <span className="text-sm  text-[#18181B] ">
             {item.value}
           </span>
         </div>
@@ -169,7 +169,7 @@ export function WaterMeterDialog({ row, contract, onOpenChange }: WaterMeterDial
                 <div className="flex flex-col gap-5">
                   <div className="mt-3 grid grid-cols-2 gap-4 min-[640px]:grid-cols-3 min-[640px]:gap-5">
                     <Field label="مالک">
-                      <span className="text-lg font-bold">{contract?.owner ?? row?.owner ?? "——"}</span>
+                      <span className="text-lg">{contract?.owner ?? row?.owner ?? "——"}</span>
                     </Field>
                     <Field align="center" label="وضعیت">
                       {/* Same pill as the «وضعیت» column of the readings table. */}
@@ -181,7 +181,7 @@ export function WaterMeterDialog({ row, contract, onOpenChange }: WaterMeterDial
                       </StatusChip>
                     </Field>
                     <Field className="col-span-2 min-[640px]:col-span-1" label="شماره / کد ملی">
-                      <span className="text-lg font-bold" dir="ltr">
+                      <span className="text-lg" dir="ltr">
                         {contract?.ownerNationalId ?? row?.ownerNationalId ?? "——"}
                       </span>
                     </Field>
@@ -197,7 +197,7 @@ export function WaterMeterDialog({ row, contract, onOpenChange }: WaterMeterDial
                           {row?.branchDisplaySize ?? "——"}
                         </span>
                       <span
-                          className="flex h-[18px] items-center rounded-t-[10px] border border-(--dash-ink) bg-(--dash-share-size-tint) px-2 pt-[6px] pb-1 text-xs font-bold whitespace-nowrap"
+                          className="flex h-[18px] items-center rounded-t-[10px] border border-(--dash-ink) bg-(--dash-share-size-tint) px-2 pt-[6px] pb-1 text-xs whitespace-nowrap"
                           dir="ltr"
                         >
                           {row?.branchSize ?? "——"}
@@ -205,7 +205,7 @@ export function WaterMeterDialog({ row, contract, onOpenChange }: WaterMeterDial
                       </div>
                     </Field>
                     <Field label="تعداد پرسنل">
-                      <span className="text-2xl font-bold">{contract?.ownerEmployees ?? row?.ownerEmployees ?? row?.personCount ?? 0}</span> نفر
+                      <span className="text-2xl">{contract?.ownerEmployees ?? row?.ownerEmployees ?? row?.personCount ?? 0}</span> نفر
                     </Field>
                     <Field label="وضعیت کنتور">
                       {row?.isBroken ? (

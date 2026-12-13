@@ -1,6 +1,7 @@
 import arrowLeftUrl from "@/assets/images/icons/arrow-left.svg";
 import confirmationReceiptUrl from "@/assets/images/icons/confirmation-receipt.svg";
 import invoiceExitUrl from "@/assets/images/icons/Invoice-exit.svg";
+import { cargoLabels, carModelLabels } from "@/features/exit-bill/data";
 import { Cell, Pie, PieChart } from "recharts";
 import { useBillsSummary } from "../hooks/useDashboardOverview";
 import { DashboardCard } from "./DashboardCard";
@@ -34,6 +35,18 @@ function BillValue({ icon, label, value }: { icon: React.ReactNode; label: strin
 export function BillsArcCard() {
   const { summary } = useBillsSummary();
   const format = (value: number | undefined) => (value ?? 0).toLocaleString("en-US");
+  // The yellow part of the arc is the share of the exit bills the guard has not accepted yet.
+  const exitBills = summary?.exitBills ?? 0;
+  const approvedBills = summary?.approvedBills ?? 0;
+  const unapprovedShare = exitBills
+    ? Math.min(Math.max((exitBills - approvedBills) / exitBills, 0), 1) * 100
+    : 0;
+  const unapprovedEndAngle = percentToAngle(unapprovedShare);
+  // The exit bill codes have names in `exit-bill/data`; a value without a name stays a number.
+  const named = (code: number | undefined, labels: Record<number, string>) => {
+    if (code === undefined || code === 0) return format(0);
+    return labels[code] ?? format(code);
+  };
 
   return (
     <DashboardCard className="h-full" title="ماهانه">
@@ -70,7 +83,7 @@ export function BillsArcCard() {
             cy={CY}
             data={CONFIRMED}
             dataKey="value"
-            endAngle={percentToAngle(88)}
+            endAngle={0}
             innerRadius={INNER_RADIUS}
             isAnimationActive={false}
             outerRadius={OUTER_RADIUS}
@@ -85,11 +98,11 @@ export function BillsArcCard() {
             cy={CY}
             data={OUTGOING}
             dataKey="value"
-            endAngle={percentToAngle(7)}
+            endAngle={unapprovedEndAngle}
             innerRadius={INNER_RADIUS}
             isAnimationActive={false}
             outerRadius={OUTER_RADIUS}
-            startAngle={percentToAngle(16)}
+            startAngle={percentToAngle(0)}
             stroke="none"
           >
             <Cell fill="var(--dash-highlight)" />
@@ -132,13 +145,13 @@ export function BillsArcCard() {
         </span>
         <span className="flex items-center gap-1.5 rounded-full border border-(--dash-border) bg-(--dash-track) px-2 py-1 text-[9px] sm:px-3 sm:py-1.5 sm:text-[11px] text-(--dash-muted-strong)">
           <img alt="" aria-hidden className="shrink-0" height={8} src={arrowLeftUrl} width={12} />
-          <span className="font-semibold text-foreground">قبض</span>
-          ۶۰۰ نسیه
+          <span className="font-semibold text-foreground">نوع خودرو</span>
+          {named(summary?.mostCarType, carModelLabels)}
         </span>
         <span className="flex items-center gap-1.5 rounded-full border border-(--dash-border) bg-(--dash-track) px-2 py-1 text-[9px] sm:px-3 sm:py-1.5 sm:text-[11px] text-(--dash-muted-strong)">
           <img alt="" aria-hidden className="shrink-0" height={8} src={arrowLeftUrl} width={12} />
-          <span className="font-semibold text-foreground">قبض</span>
-          ۶۰۰ پیش
+          <span className="font-semibold text-foreground">آیتم نوع بار</span>
+          {named(summary?.mostCargo, cargoLabels)}
         </span>
       </div>
     </DashboardCard>

@@ -85,7 +85,7 @@ export function InvoiceDialog({ row, onOpenChange }: InvoiceDialogProps) {
                 ) : document?.isImage ? (
                   <img
                     alt="فاکتور"
-                    className="h-[799px] w-full rounded-[20px] bg-white object-cover"
+                    className="h-[699px] w-full rounded-[20px] bg-white"
                     src={document.url}
                   />
                 ) : document ? (
@@ -117,7 +117,7 @@ export function InvoiceDialog({ row, onOpenChange }: InvoiceDialogProps) {
                   headerDividers
                   minWidthClassName="min-w-[300px]"
                   rows={payments.map((payment) => [
-                    <span className="font-bold whitespace-nowrap text-(--dash-ink)">
+                    <span className="whitespace-nowrap text-(--dash-ink)">
                       {formatAmount(payment.amount)} ریال
                     </span>,
                     <span className="whitespace-nowrap text-(--dash-muted)" dir="ltr">

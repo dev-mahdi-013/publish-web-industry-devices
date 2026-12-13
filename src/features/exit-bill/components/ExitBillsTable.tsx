@@ -68,7 +68,7 @@ export function ExitBillsTable({ rows, onView }: ExitBillsTableProps) {
   return (
     <DataTable
       columns={[
-        "شماره اشتراک",
+        "شماره قبض",
         "نام شرکت صادر کننده",
         "پلاک",
         "نوع خودرو",
@@ -89,7 +89,7 @@ export function ExitBillCard({ row, onView }: { row: ExitBillRow; onView: (row: 
   return (
     <article className="flex flex-col gap-3 rounded-[20px] border border-(--dash-border) bg-white p-4">
       <div className="flex flex-col gap-2.5">
-        <MobileField isBold isLtr label="شماره اشتراک" value={row.subscription} />
+        <MobileField isBold isLtr label="شماره قبض" value={row.subscription} />
         <MobileField isBold label="نام شرکت صادر کننده" value={row.issuer} />
         <div className="flex items-center justify-between gap-3">
           <span className="text-caption text-(--dash-muted)">پلاک</span>

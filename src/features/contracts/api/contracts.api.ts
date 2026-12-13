@@ -52,6 +52,8 @@ type ApiTransaction = {
       shortId?: string;
       invoiceId?: string;
       sourceId?: string;
+      refId?: string;
+      reason?: string;
       agentId?: string;
     };
   };
@@ -153,27 +155,37 @@ type ApiInvoice = {
 const MAX_PAGES = 20;
 const EMPTY = "——";
 
-type TransactionOriginData = NonNullable<NonNullable<ApiTransaction["transactionOrigin"]>["data"]>;
-
 /**
- * The «توضیحات» column: manual rows carry a free-text note, invoices are described by their short
- * id and gateway receipts by the id of the payment they were created from.
+ * Formats the «منشأ» and «توضیحات» of a wallet transaction from its `transactionOrigin`.
  */
-function transactionDescription(data: TransactionOriginData | undefined): string {
-  return data?.description?.trim() || data?.shortId || data?.sourceId || EMPTY;
+function getFormattedTransactionOriginData(transactionItem: ApiTransaction): {
+  originName: string;
+  originDecsription: string;
+} {
+  const kind = transactionItem.transactionOrigin?.kind;
+  const data = transactionItem.transactionOrigin?.data;
+  switch (kind) {
+    case "Invoice":
+      return { originName: "صدور فاکتور", originDecsription: `شماره فاکتور ${data?.shortId ?? ""}`.trim() };
+    case "InvoiceAdjustment":
+      return { originName: "اصلاح فاکتور", originDecsription: `شماره فاکتور ${data?.shortId ?? ""}`.trim() };
+    case "Manual":
+      return { originName: "توسط مدیر", originDecsription: data?.description ?? "" };
+    case "ManualPaymentReceipt":
+      return { originName: "رسید پرداختی", originDecsription: "----" };
+    case "PaymentGateway":
+      return { originName: "درگاه پرداخت", originDecsription: `شماره رهگیری ${data?.refId ?? data?.sourceId ?? ""}`.trim() };
+    case "System":
+      return { originName: "سیستم", originDecsription: data?.reason ?? data?.description ?? "" };
+    default:
+      return { originName: "نامشخص", originDecsription: "" };
+  }
 }
 
 /** `invoiceType` of the service, as the invoices' «بابت» column shows it. */
 const INVOICE_TYPES: Record<number, string> = {
   1: "آب و فاضلاب",
-  2: "خدمات ماهانه و پسماند",
-};
-
-/** `transactionOrigin.kind` of a wallet transaction, as the ledger's «منشأ» column shows it. */
-const TRANSACTION_ORIGINS: Record<string, string> = {
-  Manual: "دستی",
-  Invoice: "فاکتور",
-  ManualPaymentReceipt: "رسید پرداخت دستی",
+  2: "شارژ و نگهداری",
 };
 
 const ALERT_STATES: Record<number, WastewaterAlertStatus> = {
@@ -199,6 +211,7 @@ function toContract(land: ApiLand): Contract {
     access: { label: "ندارد", tone: land.limitedAccess ? "danger" : "success" },
     debtSince: land.negativeSince ?? null,
     limitEndsAt: land.limitedAccess?.endDate ?? null,
+    limitReason: land.limitedAccess?.description || undefined,
     shares: land.financialData?.waterBranches?.length ?? 0,
   };
 }
@@ -254,10 +267,11 @@ export async function fetchLedgerRows(landId: string): Promise<LedgerRow[]> {
     );
     for (const item of result.items) {
       index += 1;
+      const formatted = getFormattedTransactionOriginData(item);
       rows.push({
         id: index,
-        origin: TRANSACTION_ORIGINS[item.transactionOrigin?.kind ?? ""] ?? item.transactionOrigin?.kind ?? EMPTY,
-        description: transactionDescription(item.transactionOrigin?.data),
+        origin: formatted.originName,
+        description: formatted.originDecsription,
         allocated: item.allocatedAmount ? item.allocatedAmount : null,
         date: dateOf(item.createdDate),
         balance: item.balanceAfter ?? 0,
@@ -315,7 +329,20 @@ export async function fetchWaterRows(landId: string, page = 1): Promise<Paginate
       current: item.meter?.currentMeterNumber ?? 0,
       consumption: item.calculation?.waterUsage ?? 0,
       excess: item.calculation?.excessWaterUsage ?? 0,
-      agent: item.workflow?.find((step) => step.data?.userName)?.data?.userName ?? EMPTY,
+      agent: (() => {
+        const creator = item.workflow?.find(
+          (step) =>
+            step.kind === "CreatedByAgent" ||
+            step.kind === "CreateByAgent" ||
+            step.kind === "CreatedByCompany" ||
+            step.kind === "CreateByCompany" ||
+            /agent/i.test(step.kind ?? "") ||
+            /company/i.test(step.kind ?? ""),
+        );
+        if (/company/i.test(creator?.kind ?? "")) return "شرکت";
+        if (/agent/i.test(creator?.kind ?? "")) return "توسط";
+        return EMPTY;
+      })(),
       status: waterStatusByState[item.state ?? 1] ?? "registered",
       alerts: 0,
       date: dateOf(item.createdDate),

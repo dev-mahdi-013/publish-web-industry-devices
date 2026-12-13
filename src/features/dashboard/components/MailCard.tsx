@@ -29,7 +29,7 @@ function RingProgress({ percent, icon }: { percent: number; icon: "incoming" | "
         barSize={8}
         cx={SIZE / 2}
         cy={SIZE / 2}
-        data={[{ name: "progress", value: percent, fill: "var(--dash-accent)" }]}
+        data={[{ name: "progress", value: percent, fill: "#FFBB00" }]}
         endAngle={-270}
         height={SIZE}
         innerRadius={36}
@@ -46,7 +46,7 @@ function RingProgress({ percent, icon }: { percent: number; icon: "incoming" | "
         />
       </RadialBarChart>
       <span className="absolute inset-0 flex items-center justify-center">
-        <span className="flex size-9 items-center justify-center rounded-[12px] bg-(--dash-accent-tint) text-(--dash-accent)">
+        <span className="flex size-9 items-center justify-center rounded-[12px] bg-[#FFF3CD] text-[#FFBB00]">
           <MailIcon type={icon} />
         </span>
       </span>

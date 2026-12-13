@@ -1,5 +1,5 @@
-import { Button, Form, Modal } from "@heroui/react";
-import { useState } from "react";
+import { Button, Modal } from "@heroui/react";
+import { useEffect, useState } from "react";
 import { FormTextField } from "@/shared/components/FormTextField";
 import { isValidPhone, sanitizePhoneInput } from "@/lib/phone";
 import { usePhoneField } from "@/shared/hooks/usePhoneField";
@@ -14,27 +14,43 @@ const EMPTY_FORM = { name: "", phone: "" };
 
 export function AddAgentDialog({ isOpen, onOpenChange, onAdd }: AddAgentDialogProps) {
   const [form, setForm] = useState(EMPTY_FORM);
-  const [isSubmitted, setSubmitted] = useState(false);
   const [isSubmitting, setSubmitting] = useState(false);
   const [touched, setTouched] = useState({ name: false, phone: false });
+  const [isClosing, setIsClosing] = useState(false);
   // The phone field shows the «XXXX XXX XXXX» groups while the form keeps the digits.
   const phoneField = usePhoneField(form.phone, (phone) => setForm((prev) => ({ ...prev, phone })));
 
+  // Validation errors only appear after a field is blurred or after a failed submit.
+  // They are also hidden while the modal is closing, so the exit animation never flashes them.
   const nameError =
-    (isSubmitted || touched.name) && form.name.trim().length < 3 ? "نام و نام خانوادگی را وارد کنید" : null;
+    isOpen && !isClosing && touched.name && form.name.trim().length < 3
+      ? "نام و نام خانوادگی را وارد کنید"
+      : null;
   const phoneError =
-    (isSubmitted || touched.phone) && !isValidPhone(form.phone) ? "شماره موبایل معتبر نیست" : null;
+    isOpen && !isClosing && touched.phone && !isValidPhone(form.phone)
+      ? "شماره موبایل معتبر نیست"
+      : null;
 
   const close = () => {
+    setIsClosing(true);
     setForm(EMPTY_FORM);
-    setSubmitted(false);
     setTouched({ name: false, phone: false });
     onOpenChange(false);
   };
 
+  useEffect(() => {
+    if (isOpen) {
+      setIsClosing(false);
+      setForm(EMPTY_FORM);
+      setTouched({ name: false, phone: false });
+    }
+  }, [isOpen]);
+
   const submit = async () => {
-    setSubmitted(true);
-    if (form.name.trim().length < 3 || !isValidPhone(form.phone)) return;
+    if (form.name.trim().length < 3 || !isValidPhone(form.phone)) {
+      setTouched({ name: true, phone: true });
+      return;
+    }
     try {
       setSubmitting(true);
       await onAdd({ name: form.name.trim(), phone: sanitizePhoneInput(form.phone) });
@@ -59,17 +75,9 @@ export function AddAgentDialog({ isOpen, onOpenChange, onAdd }: AddAgentDialogPr
             <Modal.Heading className="text-lg font-bold">افزودن مامور</Modal.Heading>
           </Modal.Header>
 
-          <Form
-            className="contents"
-            validationBehavior="aria"
-            onSubmit={(event) => {
-              event.preventDefault();
-              submit();
-            }}
-          >
+          <div className="contents">
             <Modal.Body className="mt-3 flex flex-col gap-5 py-2">
               <FormTextField
-                autoFocus
                 error={nameError}
                 label="نام و نام خانوادگی"
                 name="name"
@@ -95,15 +103,15 @@ export function AddAgentDialog({ isOpen, onOpenChange, onAdd }: AddAgentDialogPr
               />
             </Modal.Body>
 
-            <Modal.Footer className="mt-3 justify-start gap-2">
-              <Button className="rounded-full px-5" isDisabled={isSubmitting} type="submit">
+            <Modal.Footer className="mt-3 justify-end gap-2">
+              <Button className="px-5" isDisabled={isSubmitting} type="button" onPress={submit}>
                 {isSubmitting ? "در حال ثبت..." : "تأیید"}
               </Button>
-              <Button className="rounded-full px-5" slot="close" variant="secondary">
+              <Button className="px-5" type="button" variant="secondary" onPress={close}>
                 لغو
               </Button>
             </Modal.Footer>
-          </Form>
+          </div>
         </Modal.Dialog>
       </Modal.Container>
     </Modal.Backdrop>

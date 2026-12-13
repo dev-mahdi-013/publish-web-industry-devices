@@ -27,11 +27,11 @@ export type LetterSortId = "newest" | "lastUpdated" | "oldest";
 
 export const letterSortOptions = [
   // 0x01 CreatedDateDesc
-  { id: "newest", label: "جدیدترین" },
+  { id: "newest", label: "جدیدترین ویرایش" },
   // 0x02 UpdatedDateDesc
   { id: "lastUpdated", label: "آخرین ویرایش" },
   // 0x03 UpdatedDateASC
-  { id: "oldest", label: "قدیمی‌ترین" },
+  { id: "oldest", label: "قدیمی‌ترین ویرایش" },
 ] as const;
 
 export type LetterStatus =

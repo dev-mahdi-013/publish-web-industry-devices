@@ -15,7 +15,7 @@ export function LedgerTable({ rows: rowsProp, isLoading }: LedgerTableProps = {}
   const rows = source.map((row) => [
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 font-bold whitespace-nowrap",
+        "inline-flex items-center gap-1.5 whitespace-nowrap",
         row.direction === "in" ? "text-(--dash-success)" : "text-(--dash-danger)",
       )}
     >

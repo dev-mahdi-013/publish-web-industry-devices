@@ -29,7 +29,7 @@ export function WastewaterAlertsTable({
     const status = wastewaterAlertStatusStyles[row.status];
 
     return [
-      <span className="font-bold whitespace-nowrap">{row.agent}</span>,
+      <span className="whitespace-nowrap">{row.agent}</span>,
       <span className="whitespace-nowrap">{row.description}</span>,
       <StatusChip tone={status.tone}>{status.label}</StatusChip>,
       <span className="whitespace-nowrap" dir="ltr">
