@@ -11,15 +11,6 @@ import { findProvince } from "@/shared/data/provinces";
 import { listLetterDepartments, searchCompanies, type LetterDepartment } from "../api/letters.api";
 import { useActiveRole } from "../hooks/useOfficeLetters";
 
-function SearchIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
-      <circle cx="11" cy="11" r="7" />
-      <path d="M16 16L21 21" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 function ChevronDownIcon({ className }: { className?: string }) {
   return (
     <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -32,6 +23,15 @@ function ChevronLeftIcon({ className }: { className?: string }) {
   return (
     <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
       <path d="M15 19l-7-7 7-7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function SearchIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
+      <circle cx="11" cy="11" r="7" />
+      <path d="M16 16L21 21" strokeLinecap="round" />
     </svg>
   );
 }
@@ -90,6 +90,8 @@ type SendToDialogProps = {
   hideSave?: boolean;
   sendLabel?: string;
   allowProvinceTarget?: boolean;
+  /** When true, hides the company search box (used for restore/referral). */
+  hideSearch?: boolean;
 };
 
 export function SendToDialog({
@@ -102,6 +104,7 @@ export function SendToDialog({
   hideSave = false,
   sendLabel = "ارسال نامه",
   allowProvinceTarget = false,
+  hideSearch = false,
 }: SendToDialogProps) {
   const [query, setQuery] = useState("");
   const [isInternalOpen, setIsInternalOpen] = useState(true);
@@ -136,13 +139,11 @@ export function SendToDialog({
   const companiesQuery = useQuery({
     queryKey: ["industry", "letters", "companies", role?.id, debouncedQuery],
     queryFn: () => searchCompanies(debouncedQuery, role),
-    enabled: isOpen && debouncedQuery.trim().length >= 3,
+    enabled: isOpen && !hideSearch && debouncedQuery.trim().length >= 3,
   });
 
   const handleToggle = (id: string) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
+    setSelectedIds((prev) => (prev.includes(id) ? [] : [id]));
   };
 
   // A department is also checked when one of its people is selected.
@@ -158,9 +159,9 @@ export function SendToDialog({
     setSelectedIds((prev) => {
       const checked = prev.includes(key) || personKeys.some((personKey) => prev.includes(personKey));
       if (checked) {
-        return prev.filter((id) => id !== key && !personKeys.includes(id));
+        return [];
       }
-      return [...prev, key];
+      return [key];
     });
   };
 
@@ -180,7 +181,6 @@ export function SendToDialog({
   };
 
   const handleClose = () => {
-    setQuery("");
     onOpenChange(false);
   };
 
@@ -222,118 +222,180 @@ export function SendToDialog({
               </button>
             </div>
 
-            <button
-              className="flex h-9 w-[396px] cursor-pointer items-center justify-between rounded-[10px] bg-[#EBEBEC] px-3.5 text-sm font-normal text-[#71717A] hover:bg-[#E0E0E2] transition-colors"
-              type="button"
-              onClick={() => setIsInternalOpen(!isInternalOpen)}
-            >
-              <span>داخلی</span>
-              {isInternalOpen ? (
-                <ChevronDownIcon className="size-3.5 text-[#9CA3AF]" />
-              ) : (
-                <ChevronLeftIcon className="size-3.5 text-[#9CA3AF]" />
-              )}
-            </button>
 
-            {!isInternalOpen && (
-              <div className="relative flex h-9 w-[396px] items-center rounded-[10px] bg-[#EBEBEC] px-3.5">
-                <input
-                  className="w-full bg-transparent pe-2 text-sm text-[#27272A] placeholder-[#71717A] outline-none text-right"
-                  placeholder="جست و جوی واحد صنعتی"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-                <SearchIcon className="size-4 text-[#71717A] shrink-0" />
-              </div>
-            )}
+            {hideSearch ? (
+              <>
+                <button
+                  className="flex h-9 w-[396px] cursor-pointer items-center justify-between rounded-[10px] bg-[#EBEBEC] px-3.5 text-sm font-normal text-[#71717A] hover:bg-[#E0E0E2] transition-colors"
+                  type="button"
+                  onClick={() => setIsInternalOpen(!isInternalOpen)}
+                >
+                  <span>داخلی</span>
+                  {isInternalOpen ? (
+                    <ChevronDownIcon className="size-3.5 text-[#9CA3AF]" />
+                  ) : (
+                    <ChevronLeftIcon className="size-3.5 text-[#9CA3AF]" />
+                  )}
+                </button>
 
-            <div className="flex  flex-1 flex-col gap-1 overflow-y-auto w-[396px] pe-0.5 pt-0.5">
-              {query.trim() !== "" && companiesQuery.isFetching ? (
-                <PickerStatus>در حال جستجو...</PickerStatus>
-              ) : query.trim() === "" && isInternalOpen && departmentsQuery.isFetching ? (
-                <PickerStatus>در حال دریافت لیست واحدها...</PickerStatus>
-              ) : query.trim() === "" && isInternalOpen && departmentsQuery.isError ? (
-                <PickerStatus>{getErrorMessage(departmentsQuery.error, "دریافت لیست واحدها انجام نشد")}</PickerStatus>
-              ) : query.trim() !== "" ? (
-                <>
-                  {!allowProvinceTarget && (
-                    <>
+                {isInternalOpen && (
+                  <div className="flex flex-1 flex-col gap-1 overflow-y-auto w-[396px] pe-0.5 pt-0.5">
+                {departmentsQuery.isFetching ? (
+                  <PickerStatus>در حال دریافت لیست واحدها...</PickerStatus>
+                ) : departmentsQuery.isError ? (
+                  <PickerStatus>{getErrorMessage(departmentsQuery.error, "دریافت لیست واحدها انجام نشد")}</PickerStatus>
+                ) : (
+                  <>
+                    {allowProvinceTarget && (
+                      <PickerRow
+                        className="w-full"
+                        isChecked={selectedIds.includes(PROVINCE_KEY)}
+                        label={provinceLabel}
+                        onToggle={() => handleToggle(PROVINCE_KEY)}
+                      />
+                    )}
 
-                      {departments
-                        .filter((department) => department.name.includes(query.trim()))
-                        .map((department) => (
-                          <PickerRow
-                            className="w-full"
-                            key={departmentKey(department.code)}
-                            isChecked={isDepartmentChecked(department)}
-                            label={department.name}
-                            onToggle={() => toggleDepartment(department)}
-                          />
+                    {!allowProvinceTarget && (
+                      <>
+                        {departments.map((department) => (
+                          <div key={departmentKey(department.code)} className="flex flex-col gap-1">
+                            <PickerRow
+                              className="mx-[22px]"
+                              isChecked={isDepartmentChecked(department)}
+                              label={department.name}
+                              onToggle={() => toggleDepartment(department)}
+                            />
+                            {(department.people ?? []).map((person) => (
+                              <PickerRow
+                                key={userKey(department.code, person.userRoleId)}
+                                className="mx-[54px]"
+                                isChecked={selectedIds.includes(userKey(department.code, person.userRoleId))}
+                                label={person.name || "بدون نام"}
+                                onToggle={() => handleToggle(userKey(department.code, person.userRoleId))}
+                              />
+                            ))}
+                          </div>
                         ))}
-                      {departments.flatMap((department) =>
-                        (department.people ?? [])
-                          .filter((person) => person.name.includes(query.trim()))
-                          .map((person) => (
+                      </>
+                    )}
+                  </>
+                )}
+              </div>
+                )}
+              </>
+            ) : (
+              <>
+                <button
+                  className="flex h-9 w-[396px] cursor-pointer items-center justify-between rounded-[10px] bg-[#EBEBEC] px-3.5 text-sm font-normal text-[#71717A] hover:bg-[#E0E0E2] transition-colors"
+                  type="button"
+                  onClick={() => setIsInternalOpen(!isInternalOpen)}
+                >
+                  <span>داخلی</span>
+                  {isInternalOpen ? (
+                    <ChevronDownIcon className="size-3.5 text-[#9CA3AF]" />
+                  ) : (
+                    <ChevronLeftIcon className="size-3.5 text-[#9CA3AF]" />
+                  )}
+                </button>
+
+                {!isInternalOpen && (
+                  <div className="relative flex h-9 w-[396px] items-center rounded-[10px] bg-[#EBEBEC] px-3.5">
+                    <input
+                      className="w-full bg-transparent pe-2 text-sm text-[#27272A] placeholder-[#71717A] outline-none text-right"
+                      placeholder="جست و جوی واحد صنعتی"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                    />
+                    <SearchIcon className="size-4 text-[#71717A] shrink-0" />
+                  </div>
+                )}
+
+                <div className="flex flex-1 flex-col gap-1 overflow-y-auto w-[396px] pe-0.5 pt-0.5">
+                  {query.trim() !== "" && companiesQuery.isFetching ? (
+                    <PickerStatus>در حال جستجو...</PickerStatus>
+                  ) : query.trim() === "" && isInternalOpen && departmentsQuery.isFetching ? (
+                    <PickerStatus>در حال دریافت لیست واحدها...</PickerStatus>
+                  ) : query.trim() === "" && isInternalOpen && departmentsQuery.isError ? (
+                    <PickerStatus>{getErrorMessage(departmentsQuery.error, "دریافت لیست واحدها انجام نشد")}</PickerStatus>
+                  ) : query.trim() !== "" ? (
+                    <>
+                      {!allowProvinceTarget && (
+                        <>
+                          {departments
+                            .filter((department) => department.name.includes(query.trim()))
+                            .map((department) => (
+                              <PickerRow
+                                className="w-full"
+                                key={departmentKey(department.code)}
+                                isChecked={isDepartmentChecked(department)}
+                                label={department.name}
+                                onToggle={() => toggleDepartment(department)}
+                              />
+                            ))}
+                          {departments.flatMap((department) =>
+                            (department.people ?? [])
+                              .filter((person) => person.name.includes(query.trim()))
+                              .map((person) => (
+                                <PickerRow
+                                  className="w-full"
+                                  key={userKey(department.code, person.userRoleId)}
+                                  isChecked={selectedIds.includes(userKey(department.code, person.userRoleId))}
+                                  label={`${person.name} — ${department.name}`}
+                                  onToggle={() => handleToggle(userKey(department.code, person.userRoleId))}
+                                />
+                              )),
+                          )}
+                          {(companiesQuery.data ?? []).map((company) => (
                             <PickerRow
                               className="w-full"
-                              key={userKey(department.code, person.userRoleId)}
-                              isChecked={selectedIds.includes(userKey(department.code, person.userRoleId))}
-                              label={`${person.name} — ${department.name}`}
-                              onToggle={() => handleToggle(userKey(department.code, person.userRoleId))}
-                            />
-                          )),
-                      )}
-                      {(companiesQuery.data ?? []).map((company) => (
-                        <PickerRow
-                          className="w-full"
-                          key={companyKey(company.id)}
-                          isChecked={selectedIds.includes(companyKey(company.id))}
-                          label={company.name}
-                          onToggle={() => handleToggle(companyKey(company.id))}
-                        />
-                      ))}
-                    </>
-                  )}
-                </>
-              ) : isInternalOpen ? (
-                <>
-                  {allowProvinceTarget && (
-                    <PickerRow
-                      className="w-full"
-                      isChecked={selectedIds.includes(PROVINCE_KEY)}
-                      label={provinceLabel}
-                      onToggle={() => handleToggle(PROVINCE_KEY)}
-                    />
-                  )}
-
-                  {!allowProvinceTarget && (
-                    <>
-
-                      {departments.map((department) => (
-                        <div key={departmentKey(department.code)} className="flex flex-col gap-1">
-                          <PickerRow
-                            className="mx-[22px]"
-                            isChecked={isDepartmentChecked(department)}
-                            label={department.name}
-                            onToggle={() => toggleDepartment(department)}
-                          />
-                          {(department.people ?? []).map((person) => (
-                            <PickerRow
-                              key={userKey(department.code, person.userRoleId)}
-                              className="mx-[54px]"
-                              isChecked={selectedIds.includes(userKey(department.code, person.userRoleId))}
-                              label={person.name || "بدون نام"}
-                              onToggle={() => handleToggle(userKey(department.code, person.userRoleId))}
+                              key={companyKey(company.id)}
+                              isChecked={selectedIds.includes(companyKey(company.id))}
+                              label={company.name}
+                              onToggle={() => handleToggle(companyKey(company.id))}
                             />
                           ))}
-                        </div>
-                      ))}
+                        </>
+                      )}
                     </>
-                  )}
-                </>
-              ) : null}
+                  ) : isInternalOpen ? (
+                    <>
+                      {allowProvinceTarget && (
+                        <PickerRow
+                          className="w-full"
+                          isChecked={selectedIds.includes(PROVINCE_KEY)}
+                          label={provinceLabel}
+                          onToggle={() => handleToggle(PROVINCE_KEY)}
+                        />
+                      )}
 
-            </div>
+                      {!allowProvinceTarget && (
+                        <>
+                          {departments.map((department) => (
+                            <div key={departmentKey(department.code)} className="flex flex-col gap-1">
+                              <PickerRow
+                                className="mx-[22px]"
+                                isChecked={isDepartmentChecked(department)}
+                                label={department.name}
+                                onToggle={() => toggleDepartment(department)}
+                              />
+                              {(department.people ?? []).map((person) => (
+                                <PickerRow
+                                  key={userKey(department.code, person.userRoleId)}
+                                  className="mx-[54px]"
+                                  isChecked={selectedIds.includes(userKey(department.code, person.userRoleId))}
+                                  label={person.name || "بدون نام"}
+                                  onToggle={() => handleToggle(userKey(department.code, person.userRoleId))}
+                                />
+                              ))}
+                            </div>
+                          ))}
+                        </>
+                      )}
+                    </>
+                  ) : null}
+                </div>
+              </>
+            )}
 
           </Modal.Body>
 

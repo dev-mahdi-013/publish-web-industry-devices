@@ -739,6 +739,7 @@ function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: 
         <SendToDialog
           isOpen
           hideSave
+          hideSearch
           error={error}
           isSending={isSubmitting}
           sendLabel="بازگردانی نامه"

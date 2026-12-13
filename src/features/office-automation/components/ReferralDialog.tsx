@@ -104,9 +104,7 @@ export function ReferralDialog({
   }));
 
   const handleToggle = (id: string) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
+    setSelectedIds((prev) => (prev.includes(id) ? [] : [id]));
   };
 
   const isDepartmentChecked = (department: LetterDepartment) =>
@@ -124,9 +122,9 @@ export function ReferralDialog({
       const checked =
         prev.includes(key) || personKeys.some((personKey) => prev.includes(personKey));
       if (checked) {
-        return prev.filter((id) => id !== key && !personKeys.includes(id));
+        return [];
       }
-      return [...prev, key];
+      return [key];
     });
   };
 

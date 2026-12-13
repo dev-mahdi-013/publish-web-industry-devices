@@ -65,12 +65,19 @@ const cropInvoiceWhitespace = async (blob: Blob): Promise<Blob> => {
   }
 };
 
-
 export function InvoiceDialog({ row, onOpenChange }: InvoiceDialogProps) {
   const payments = row?.paymentList ?? [];
   const landId = row?.landId;
   const invoiceId = row?.invoiceId;
 
+  const [originalBlob, setOriginalBlob] = useState<Blob | null>(null);
+  const [croppedBlob, setCroppedBlob] = useState<Blob | null>(null);
+  const [isImage, setIsImage] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== "undefined"
+      ? window.matchMedia("(min-width: 1024px)").matches
+      : true,
+  );
   const [document, setDocument] = useState<{
     url: string;
     isImage: boolean;
@@ -79,8 +86,19 @@ export function InvoiceDialog({ row, onOpenChange }: InvoiceDialogProps) {
   const [isDocumentLoading, setIsDocumentLoading] = useState(false);
   const [documentError, setDocumentError] = useState<string | null>(null);
 
+  // Track desktop/mobile so the cropped image only shows on desktop, even after resize.
+  useEffect(() => {
+    const mql = window.matchMedia("(min-width: 1024px)");
+    const handler = (event: MediaQueryListEvent) => setIsDesktop(event.matches);
+    mql.addEventListener("change", handler);
+    return () => mql.removeEventListener("change", handler);
+  }, []);
+
   useEffect(() => {
     if (!landId || !invoiceId) {
+      setOriginalBlob(null);
+      setCroppedBlob(null);
+      setIsImage(false);
       setDocument(null);
       setDocumentError(null);
       setIsDocumentLoading(false);
@@ -88,8 +106,10 @@ export function InvoiceDialog({ row, onOpenChange }: InvoiceDialogProps) {
     }
 
     let isActive = true;
-    let objectUrl: string | null = null;
 
+    setOriginalBlob(null);
+    setCroppedBlob(null);
+    setIsImage(false);
     setDocument(null);
     setDocumentError(null);
     setIsDocumentLoading(true);
@@ -98,20 +118,17 @@ export function InvoiceDialog({ row, onOpenChange }: InvoiceDialogProps) {
       .then(async (blob) => {
         if (!isActive) return;
 
-        const isImage = blob.type.startsWith("image/");
+        const img = blob.type.startsWith("image/");
+        setIsImage(img);
+        setOriginalBlob(blob);
 
-        const processedBlob = isImage
-          ? await cropInvoiceWhitespace(blob)
-          : blob;
-
-        if (!isActive) return;
-
-        objectUrl = URL.createObjectURL(processedBlob);
-
-        setDocument({
-          url: objectUrl,
-          isImage,
-        });
+        if (img) {
+          const cropped = await cropInvoiceWhitespace(blob);
+          if (!isActive) return;
+          setCroppedBlob(cropped);
+        } else {
+          setCroppedBlob(null);
+        }
       })
       .catch((error) => {
         if (!isActive) return;
@@ -126,12 +143,23 @@ export function InvoiceDialog({ row, onOpenChange }: InvoiceDialogProps) {
 
     return () => {
       isActive = false;
-
-      if (objectUrl) {
-        URL.revokeObjectURL(objectUrl);
-      }
     };
   }, [landId, invoiceId]);
+
+  // Build/rebuild the object URL when desktop/mobile changes.
+  useEffect(() => {
+    if (!originalBlob) {
+      setDocument(null);
+      return;
+    }
+
+    const blobToUse =
+      isImage && isDesktop && croppedBlob ? croppedBlob : originalBlob;
+    const url = URL.createObjectURL(blobToUse);
+    setDocument({ url, isImage });
+
+    return () => URL.revokeObjectURL(url);
+  }, [originalBlob, croppedBlob, isImage, isDesktop]);
 
   return (
     <Modal.Backdrop
@@ -164,7 +192,7 @@ export function InvoiceDialog({ row, onOpenChange }: InvoiceDialogProps) {
                 ) : document?.isImage ? (
                   <img
                     alt="فاکتور"
-                    className="mx-auto block h-auto w-full max-w-full rounded-[20px] bg-white object-contain"
+                    className="mx-auto block h-auto w-full max-w-full rounded-[20px] bg-white"
                     src={document.url}
                   />
                 ) : document ? (
