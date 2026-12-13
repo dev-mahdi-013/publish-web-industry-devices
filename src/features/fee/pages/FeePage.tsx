@@ -32,7 +32,7 @@ export function FeePage() {
   // The tab and the page live in the URL, so Back returns to the same tab of the same page.
   const [tab, setTab] = useUrlTab("tab", feeTabs);
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<BillStatusFilter>("approved");
+  const [status, setStatus] = useState<BillStatusFilter>("notApproved");
   const [page, setPage] = useUrlPage();
   /** Selected alert rows, by their row id. */
   const [selected, setSelected] = useState<Set<number>>(new Set());

@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { Spinner } from "@heroui/react";
-import { formatAmount, wasteStatusStyles } from "@/features/contracts/data";
+import { formatAmount } from "@/features/contracts/data";
 import { getErrorMessage } from "@/lib/http";
 import { DataTable } from "@/shared/components/DataTable";
 import { FeedLoader, MobileField } from "@/shared/components/MobileFeed";
 import { SimplePagination } from "@/shared/components/SimplePagination";
-import { StatusChip } from "@/shared/components/StatusChip";
 import {
   type PageControl,
   pageRowsOf,
@@ -22,8 +21,6 @@ import { useWasteBills } from "../hooks/useFeeBills";
 
 /** The same waste record as a card, for the mobile layout of the bills page. */
 function WasteBillCard({ row }: { row: WasteBillRow }) {
-  const status = wasteStatusStyles[row.status];
-
   return (
     <article className="flex flex-col gap-3 rounded-[20px] border border-(--dash-border) bg-white p-4">
       <div className="flex flex-col gap-2.5">
@@ -34,10 +31,6 @@ function WasteBillCard({ row }: { row: WasteBillRow }) {
         <MobileField label="هزینه زباله" value={`${formatAmount(row.wasteCost)} ریال`} />
         <MobileField label="هزینه نخاله" value={`${formatAmount(row.debrisCost)} ریال`} />
         <MobileField label="تاریخ" isLtr value={row.date} />
-      </div>
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-caption text-(--dash-muted)">وضعیت</span>
-        <StatusChip tone={status.tone}>{status.label}</StatusChip>
       </div>
     </article>
   );
@@ -65,8 +58,6 @@ export function WasteBillsTable({ query = "", status = "approved", pageControl }
   const items = pageRowsOf(list, page);
 
   const rows = items.map((row) => {
-    const rowStatus = wasteStatusStyles[row.status];
-
     return [
       <span className="font-medium whitespace-nowrap">{row.company}</span>,
       <span className="font-medium whitespace-nowrap" dir="ltr">
@@ -76,7 +67,6 @@ export function WasteBillsTable({ query = "", status = "approved", pageControl }
       <span className="whitespace-nowrap">{row.debrisCount}</span>,
       <span className="whitespace-nowrap">{formatAmount(row.wasteCost)} ریال</span>,
       <span className="whitespace-nowrap">{formatAmount(row.debrisCost)} ریال</span>,
-      <StatusChip tone={rowStatus.tone}>{rowStatus.label}</StatusChip>,
       <span className="whitespace-nowrap" dir="ltr">
         {row.date}
       </span>,
@@ -119,7 +109,6 @@ export function WasteBillsTable({ query = "", status = "approved", pageControl }
             "تعداد نخاله",
             "هزینه زباله",
             "هزینه نخاله",
-            "وضعیت",
             "تاریخ",
           ]}
           headerDividers

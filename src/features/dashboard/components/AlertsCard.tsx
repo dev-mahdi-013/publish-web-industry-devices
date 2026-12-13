@@ -15,8 +15,8 @@ import { useBillsSummary } from "../hooks/useDashboardOverview";
 export function AlertsCard() {
   const { summary } = useBillsSummary();
 
-  // The first item of the card shows the water used by the town last month.
-  const waterUsage = summary?.waterUsage ?? 0;
+  // The first item of the card counts the wastewater warns of last month.
+  const warnsTotal = summary?.warnsTotal ?? 0;
 
   const listRows = [
     {
@@ -38,7 +38,7 @@ export function AlertsCard() {
             <span className="text-[13px] font-bold text-(--dash-danger)">اخطار فاضلاب</span>
           </div>
           <span className="text-[14px] leading-none font-bold text-(--dash-danger)">
-            {waterUsage.toLocaleString("en-US")} متر مکعب
+            {warnsTotal.toLocaleString("en-US")}
           </span>
         </div>
 

@@ -85,7 +85,7 @@ export function InvoiceDialog({ row, onOpenChange }: InvoiceDialogProps) {
                 ) : document?.isImage ? (
                   <img
                     alt="فاکتور"
-                    className="h-[699px] w-full rounded-[20px] bg-white"
+                    className="mx-auto block h-auto w-full max-w-full rounded-[20px] bg-white object-contain"
                     src={document.url}
                   />
                 ) : document ? (
@@ -104,7 +104,7 @@ export function InvoiceDialog({ row, onOpenChange }: InvoiceDialogProps) {
                 )}
               </div>
 
-              <div className="flex flex-col gap-4 lg:w-[480px] lg:shrink-0">
+              <div className="order-first flex flex-col gap-4 lg:order-none lg:w-[480px] lg:shrink-0">
                 <span className="flex items-center justify-start gap-2 text-sm text-[#A4A4A4]">
                   <span className="size-2 rounded-full bg-[#A4A4A4]" />
                   لیست پرداختی ها

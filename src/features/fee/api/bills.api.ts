@@ -83,14 +83,14 @@ type ApiWarnBill = {
 };
 
 const WASTE_STATES: Record<number, WasteStatus> = {
-  1: "approved",
-  2: "registered",
+  1: "registered",
+  2: "approved",
   3: "notApplied",
 };
 
 const ALERT_STATES: Record<number, WastewaterAlertStatus> = {
-  1: "approved",
-  2: "registered",
+  1: "registered",
+  2: "approved",
   3: "notApplied",
 };
 
@@ -129,10 +129,10 @@ async function readAllPages<T>(path: string, params: IndustryListParams = {}) {
   return rows;
 }
 
-/** The `state` values the water list understands: 1 = approved, 2 = registered, 3 = not applied. */
+/** The `state` values the water list understands: 1 = registered, 2 = approved, 3 = not applied. */
 const WATER_STATE_BY_STATUS = {
-  approved: 1,
-  notApproved: 2,
+  approved: 2,
+  notApproved: 1,
 } as const;
 
 /** Every water bill of one state. The endpoint rejects a request without `state`. */
@@ -140,17 +140,17 @@ export async function readWaterBillsByState(state: number, searchKeyword?: strin
   return readAllPages<ApiWaterBill>("/tb/waterSewage/read", { state, searchKeyword });
 }
 
-/** The states the town lists are split into: 1 = approved, 2 = registered, 3 = not applied. */
+/** The states the town lists are split into: 1 = registered, 2 = approved, 3 = not applied. */
 const ALL_STATES = [1, 2, 3] as const;
 
 /**
  * The states each status filter needs, so a view reads only what it shows, in one request:
- * approved is state 1; not approved is registered (2). The list endpoints take a single
+ * approved is state 2; not approved is registered (1). The list endpoints take a single
  * `state`, so "not applied" (3) is not read here.
  */
 const STATES_BY_STATUS: Record<BillStatusFilter, readonly number[]> = {
-  approved: [1],
-  notApproved: [2],
+  approved: [2],
+  notApproved: [1],
 };
 
 /** Reads a town list for the given states, merged and de-duplicated by id. The endpoints reject a request without `state`. */
@@ -222,7 +222,7 @@ export async function fetchWaterBills(
           /agent/i.test(step.kind ?? "") || /company/i.test(step.kind ?? ""),
       );
       if (/company/i.test(creator?.kind ?? "")) return "شرکت";
-      if (/agent/i.test(creator?.kind ?? "")) return "توسط";
+      if (/agent/i.test(creator?.kind ?? "")) return "مامور";
       return EMPTY;
     })(),
     imageId: item.meterImage,

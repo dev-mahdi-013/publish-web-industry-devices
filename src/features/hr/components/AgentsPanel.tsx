@@ -148,7 +148,6 @@ export function AgentsPanel() {
           <div className="hidden lg:block">
             <AgentsTable
               agents={pageItems}
-              startIndex={(page - 1) * AGENT_PAGE_SIZE + 1}
               onRemove={remove}
               onToggle={toggle}
               deputyAccess={deputyAccess}

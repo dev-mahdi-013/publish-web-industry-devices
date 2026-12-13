@@ -1,5 +1,5 @@
 import { formatJalali } from "@/lib/date";
-import { fromEpoch, industryHttp, industryPage } from "@/lib/industry-http";
+import { fromEpoch, industryPage } from "@/lib/industry-http";
 import type { Paginated } from "@/shared/types/api";
 import type { IndustrialUnit, IndustrialUnitRow } from "../data";
 import {
@@ -25,9 +25,15 @@ type ApiLand = {
   _id?: string;
   landId: string;
   townId?: string;
+  townName?: string;
   landCodeId?: string;
   landMeterage?: number;
   employeesCount?: number;
+  /** Some rows carry the usage on the land instead of the company. */
+  industrialUse?: number | string;
+  /** The land's company list, as the contracts page reads the usage from. */
+  companiesDetailed?: { industrialUse?: number | string }[];
+  communicationWays?: { postalCode?: string; address?: string; tell?: string } | null;
   isOwner?: boolean;
   startDate?: number;
   endDate?: number;
@@ -37,7 +43,7 @@ type ApiCompany = {
   _id: string;
   name?: ApiCompanyName;
   /** Company usage; the service sends 1..4. */
-  industrialUse?: number;
+  industrialUse?: number | string;
   identityCodes?: ApiIdentityCodes;
   currentCeo?: { name?: string; phone?: string } | null;
   communicationWays?: { postalCode?: string; address?: string; tell?: string } | null;
@@ -81,46 +87,15 @@ const ownership = (isOwner?: boolean) =>
   isOwner === undefined ? EMPTY : isOwner ? ownershipLabels.owner : ownershipLabels.tenant;
 
 /** `industrialUse` of the company, as the contracts feature maps it. */
-const usage = (value?: number) =>
-  value === undefined ? EMPTY : (usageLabels[value] ?? String(value));
+const usage = (value?: number | string) => {
+  if (value === undefined || value === null || value === "") return EMPTY;
+  const code = Number(value);
+  return Number.isFinite(code) ? (usageLabels[code] ?? String(value)) : String(value);
+};
 
-type ApiCommunicationWays = { postalCode?: string; address?: string; tell?: string };
-type ApiTown = { _id?: string; name?: string; communicationWays?: ApiCommunicationWays | null };
-type TownList = { data?: ApiTown[] } | ApiTown[];
-type TownDetails = { name: string; communicationWays?: ApiCommunicationWays | null };
-
-/** Town ids in the companies response are only ids; the public town list carries their details. */
-async function fetchTowns() {
-  try {
-    const body = await industryHttp<TownList>("/public/readTowns", { envelope: true });
-    const towns = Array.isArray(body) ? body : (body?.data ?? []);
-    return new Map(
-      towns.flatMap((town) =>
-        town._id
-          ? [
-              [
-                town._id,
-                { name: town.name?.trim() ?? "", communicationWays: town.communicationWays },
-              ] as const,
-            ]
-          : [],
-      ),
-    );
-  } catch {
-    // The units list still works without the town details; the fields then show ---.
-    return new Map<string, TownDetails>();
-  }
-}
-
-function unitOf(
-  land: ApiLand,
-  index: number,
-  company: ApiCompany,
-  towns: Map<string, TownDetails>,
-): IndustrialUnit {
-  const town = land.townId ? towns.get(land.townId) : undefined;
-  const townContact = town?.communicationWays;
-  const companyContact = company.communicationWays;
+function unitOf(land: ApiLand, index: number, company: ApiCompany): IndustrialUnit {
+  // The town and contact fields come from the land itself.
+  const contact = land.communicationWays;
 
   return {
     id: index + 1,
@@ -131,30 +106,28 @@ function unitOf(
     fields: [
       {
         label: unitFieldLabels.town,
-        value: text(town?.name),
+        value: text(land.townName),
       },
       { label: unitFieldLabels.landCode, value: text(land.landCodeId) },
       { label: unitFieldLabels.meterage, value: meterage(land.landMeterage) },
       { label: unitFieldLabels.employees, value: employees(land.employeesCount) },
       { label: unitFieldLabels.ownership, value: ownership(land.isOwner) },
-      { label: unitFieldLabels.usage, value: usage(company.industrialUse) },
       {
-        label: unitFieldLabels.phone,
-        value: text(companyContact?.tell?.trim() || townContact?.tell),
+        label: unitFieldLabels.usage,
+        value: usage(
+          land.companiesDetailed?.[0]?.industrialUse ??
+            land.industrialUse ??
+            company.industrialUse,
+        ),
       },
-      {
-        label: unitFieldLabels.postalCode,
-        value: text(companyContact?.postalCode?.trim() || townContact?.postalCode),
-      },
-      {
-        label: unitFieldLabels.address,
-        value: text(companyContact?.address?.trim() || townContact?.address),
-      },
+      { label: unitFieldLabels.phone, value: text(contact?.tell) },
+      { label: unitFieldLabels.postalCode, value: text(contact?.postalCode) },
+      { label: unitFieldLabels.address, value: text(contact?.address) },
     ],
   };
 }
 
-function toRow(company: ApiCompany, towns: Map<string, TownDetails>): IndustrialUnitRow {
+function toRow(company: ApiCompany): IndustrialUnitRow {
   const lands = company.lands ?? [];
 
   return {
@@ -171,7 +144,7 @@ function toRow(company: ApiCompany, towns: Map<string, TownDetails>): Industrial
     identityNumber: text(
       company.identityCodes?.data?.nationalId ?? company.identityCodes?.data?.nationalCode,
     ),
-    units: lands.map((land, index) => unitOf(land, index, company, towns)),
+    units: lands.map((land, index) => unitOf(land, index, company)),
   };
 }
 
@@ -183,12 +156,10 @@ export async function fetchIndustrialUnits(
   page = 1,
   searchKeyword = "",
 ): Promise<Paginated<IndustrialUnitRow>> {
-  const towns = await fetchTowns();
-
   return industryPage<ApiCompany, IndustrialUnitRow>(
     "/tb/companies/read",
     { page, searchKeyword: searchKeyword.trim() || undefined },
-    (company) => toRow(company, towns),
+    (company) => toRow(company),
   );
 }
 

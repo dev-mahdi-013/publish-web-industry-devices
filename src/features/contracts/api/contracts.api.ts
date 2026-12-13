@@ -170,7 +170,7 @@ function getFormattedTransactionOriginData(transactionItem: ApiTransaction): {
     case "InvoiceAdjustment":
       return { originName: "اصلاح فاکتور", originDecsription: `شماره فاکتور ${data?.shortId ?? ""}`.trim() };
     case "Manual":
-      return { originName: "توسط مدیر", originDecsription: data?.description ?? "" };
+      return { originName: "مدیر مالی", originDecsription: data?.description ?? "" };
     case "ManualPaymentReceipt":
       return { originName: "رسید پرداختی", originDecsription: "----" };
     case "PaymentGateway":
@@ -340,7 +340,7 @@ export async function fetchWaterRows(landId: string, page = 1): Promise<Paginate
             /company/i.test(step.kind ?? ""),
         );
         if (/company/i.test(creator?.kind ?? "")) return "شرکت";
-        if (/agent/i.test(creator?.kind ?? "")) return "توسط";
+        if (/agent/i.test(creator?.kind ?? "")) return "مامور";
         return EMPTY;
       })(),
       status: waterStatusByState[item.state ?? 1] ?? "registered",

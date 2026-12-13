@@ -11,6 +11,11 @@ export function useUserSessions() {
     queryKey: authKeys.sessions(),
     queryFn: () => authApi.getSessions(tokenId),
     enabled: tokenId !== null,
+    // Active sessions change outside this tab; never show an old copy.
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
   });
 
   const endSession = useMutation({

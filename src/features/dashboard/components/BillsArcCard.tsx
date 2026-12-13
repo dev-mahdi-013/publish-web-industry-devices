@@ -145,13 +145,17 @@ export function BillsArcCard() {
         </span>
         <span className="flex items-center gap-1.5 rounded-full border border-(--dash-border) bg-(--dash-track) px-2 py-1 text-[9px] sm:px-3 sm:py-1.5 sm:text-[11px] text-(--dash-muted-strong)">
           <img alt="" aria-hidden className="shrink-0" height={8} src={arrowLeftUrl} width={12} />
-          <span className="font-semibold text-foreground">نوع خودرو</span>
-          {named(summary?.mostCarType, carModelLabels)}
+          <span className="font-semibold text-foreground">
+            {named(summary?.mostCarType, carModelLabels)}
+          </span>
+          <span>{format(summary?.mostCarTypeCount)}</span>
         </span>
         <span className="flex items-center gap-1.5 rounded-full border border-(--dash-border) bg-(--dash-track) px-2 py-1 text-[9px] sm:px-3 sm:py-1.5 sm:text-[11px] text-(--dash-muted-strong)">
           <img alt="" aria-hidden className="shrink-0" height={8} src={arrowLeftUrl} width={12} />
-          <span className="font-semibold text-foreground">آیتم نوع بار</span>
-          {named(summary?.mostCargo, cargoLabels)}
+          <span className="font-semibold text-foreground">
+            {named(summary?.mostCargo, cargoLabels)}
+          </span>
+          <span>{format(summary?.mostCargoCount)}</span>
         </span>
       </div>
     </DashboardCard>

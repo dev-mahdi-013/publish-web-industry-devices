@@ -6,7 +6,6 @@ import { DismissAgentButton } from "./DismissAgentButton";
 
 type AgentsTableProps = {
   agents: Agent[];
-  startIndex: number;
   onRemove: (agent: Agent) => void;
   onToggle: (agent: Agent) => void;
   /** The «دسترسی» column only exists for the «معاونت» tab. */
@@ -24,14 +23,12 @@ const cellClassName = "py-4 text-note whitespace-nowrap";
 /** Officers-style table of the HR page: white rounded card with a sticky header. */
 export function AgentsTable({
   agents,
-  startIndex,
   onRemove,
   onToggle,
   showAccess = false,
   deputyAccess = {},
   pendingAgentId,
 }: AgentsTableProps) {
-  const rows = agents.map((agent, index) => ({ ...agent, rowNumber: startIndex + index }));
   const cardRef = useRef<HTMLDivElement>(null);
   const scrollHeight = useFillHeight(cardRef);
 
@@ -52,11 +49,11 @@ export function AgentsTable({
               {showAccess && <Table.Column className={`${headerCellClassName} w-24`}>دسترسی</Table.Column>}
               <Table.Column className={`${headerCellClassName} w-24`}>اعمال</Table.Column>
             </Table.Header>
-            <Table.Body items={rows}>
+            <Table.Body items={agents}>
               {(agent) => (
                 <Table.Row id={agent.id}>
                   <Table.Cell className={cellClassName}>
-                    {agent.rowNumber}. {agent.name}
+                    {agent.name}
                   </Table.Cell>
                   <Table.Cell className={cellClassName}>
                     <span dir="ltr">{agent.phone}</span>
