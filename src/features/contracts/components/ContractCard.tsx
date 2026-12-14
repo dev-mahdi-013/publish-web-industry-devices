@@ -55,7 +55,7 @@ export function ContractCard({ contract, onOpen }: ContractCardProps) {
         onPress={onOpen}
       >
         <img alt="" aria-hidden className="size-4" src={informationIconUrl} />
-        اطلاعات
+        <span className="mt-1 text-[15px]">اطلاعات</span>
       </Button>
     </article>
   );

@@ -1,4 +1,5 @@
 import informationIconUrl from "@/assets/images/icons/information.svg";
+import { Button } from "@heroui/react";
 import { unitRowLabels, unitTableColumns } from "../constants";
 import { DataTable } from "@/shared/components/DataTable";
 import { MobileField } from "@/shared/components/MobileFeed";
@@ -6,18 +7,22 @@ import type { IndustrialUnitRow } from "../data";
 
 const identityChipClassName =
   "inline-flex h-6 items-center justify-center rounded-full bg-(--dash-meta-chip) px-2.5 text-xs whitespace-nowrap text-(--dash-muted)";
+// The mobile card shows the identity block smaller than the table does.
+const identityChipMobileClassName =
+  "inline-flex h-5 items-center justify-center rounded-full bg-(--dash-meta-chip) px-2 text-[10px] whitespace-nowrap text-(--dash-muted)";
 
 function ViewButton({ row, onClick }: { row: IndustrialUnitRow; onClick: () => void }) {
   return (
-    <button
+    <Button
       aria-label={`مشاهده واحدهای صنعتی ${row.company}`}
-      className="mx-auto mt-2 inline-flex h-[32px] w-full shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[16px] bg-(--dash-view-action) text-sm leading-4 whitespace-nowrap text-white transition-opacity hover:opacity-90 lg:mt-0 lg:w-[84px]"
-      type="button"
-      onClick={onClick}
+      className="w-full gap-1.5 lg:mx-auto lg:w-[84px]"
+      size="sm"
+      variant="primary"
+      onPress={onClick}
     >
-      <img alt="" aria-hidden className="size-[14px]" src={informationIconUrl} />
-      مشاهده
-    </button>
+      <img alt="" aria-hidden className="size-4" src={informationIconUrl} />
+      <span className="text-[13px] mt-1 md:mt-[2px]">مشاهده</span>
+    </Button>
   );
 }
 
@@ -69,9 +74,9 @@ export function IndustrialUnitCard({
         <MobileField isLtr label={unitRowLabels.phone} value={row.phone} />
         <div className="flex items-center justify-between gap-3">
           <span className="text-caption text-(--dash-muted)">{unitRowLabels.identity}</span>
-          <span className="flex items-center gap-2 whitespace-nowrap">
-            <span className={identityChipClassName}>{row.identity}</span>
-            <span className="text-(--dash-ink)" dir="ltr">
+          <span className="flex items-center gap-1.5 whitespace-nowrap">
+            <span className={identityChipMobileClassName}>{row.identity}</span>
+            <span className="text-xs text-(--dash-ink)" dir="ltr">
               {row.identityNumber}
             </span>
           </span>

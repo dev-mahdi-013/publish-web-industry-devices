@@ -87,12 +87,50 @@ export const router = createBrowserRouter([
                 lazy: async () => ({ Component: (await pages.TownInfoPage()).TownInfoPage }),
               },
               {
+                path: "/office-correspondence",
+                lazy: async () => ({
+                  Component: (await pages.OfficeCorrespondencePage()).OfficeCorrespondencePage,
+                }),
+              },
+              {
                 path: "/office-automation/new",
                 lazy: async () => ({ Component: (await pages.ComposeLetterPage()).ComposeLetterPage }),
               },
               {
                 path: "/office-automation/:id",
                 lazy: async () => ({ Component: (await pages.LetterDetailPage()).LetterDetailPage }),
+              },
+              {
+                path: "/office-correspondence/new",
+                lazy: async () => ({
+                  Component: (await pages.CorrespondenceComposeLetterPage())
+                    .CorrespondenceComposeLetterPage,
+                }),
+              },
+              {
+                path: "/office-correspondence/:id",
+                lazy: async () => ({
+                  Component: (await pages.CorrespondenceLetterDetailPage())
+                    .CorrespondenceLetterDetailPage,
+                }),
+              },
+              {
+                path: "/deputy-correspondence",
+                lazy: async () => ({
+                  Component: (await pages.DeputyCorrespondencePage()).DeputyCorrespondencePage,
+                }),
+              },
+              {
+                path: "/deputy-correspondence/new",
+                lazy: async () => ({
+                  Component: (await pages.DeputyComposeLetterPage()).DeputyComposeLetterPage,
+                }),
+              },
+              {
+                path: "/deputy-correspondence/:id",
+                lazy: async () => ({
+                  Component: (await pages.DeputyLetterDetailPage()).DeputyLetterDetailPage,
+                }),
               },
               {
                 path: "/financial/:code",

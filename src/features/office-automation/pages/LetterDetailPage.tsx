@@ -16,6 +16,9 @@ export function LetterDetailPage() {
   const stateLetter = routeState?.letter;
   // The tab and the page of the list the letter came from, so Back lands on the same spot.
   const listSearch = routeState?.listSearch ?? "";
+  const listBase = location.pathname.startsWith("/office-correspondence")
+    ? "/office-correspondence"
+    : "/office-automation";
   const fallback =
     stateLetter && String(stateLetter.apiId ?? stateLetter.id) === id ? stateLetter : undefined;
   // A letter created in this session has no API id yet, so its local record is enough.
@@ -30,7 +33,7 @@ export function LetterDetailPage() {
     <div className="flex flex-col gap-5 pb-6">
       <header className="flex items-center justify-between gap-3">
         <h1 className="text-body font-bold text-(--dash-ink)">جزئیات نامه</h1>
-        <BackToListButton onClick={() => navigate({ pathname: "/office-automation", search: listSearch })} />
+        <BackToListButton onClick={() => navigate({ pathname: listBase, search: listSearch })} />
       </header>
         
 

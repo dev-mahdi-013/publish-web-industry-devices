@@ -174,7 +174,7 @@ export function AgentsPanel() {
                       <Switch
                         aria-label="دسترسی"
                         isDisabled={pendingAccessAgentId === agent.userId || !agent.isActive}
-                        isSelected={Boolean(deputyAccess[agent.id])}
+                        isSelected={deputyAccess[agent.id] ?? agent.isActive}
                         size="sm"
                         onChange={() => toggle(agent)}
                       >

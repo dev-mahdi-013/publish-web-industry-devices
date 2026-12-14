@@ -13,6 +13,18 @@ export const pages = {
   SafetyStatusPage: () => import("@/features/safety-status/pages/SafetyStatusPage"),
   IndustrialUnitsPage: () => import("@/features/industrial-units/pages/IndustrialUnitsPage"),
   OfficeAutomationPage: () => import("@/features/office-automation/pages/OfficeAutomationPage"),
+  OfficeCorrespondencePage: () =>
+    import("@/features/office-automation/pages/OfficeCorrespondencePage"),
+  CorrespondenceLetterDetailPage: () =>
+    import("@/features/office-automation/pages/CorrespondenceLetterDetailPage"),
+  CorrespondenceComposeLetterPage: () =>
+    import("@/features/office-automation/pages/CorrespondenceComposeLetterPage"),
+  DeputyCorrespondencePage: () =>
+    import("@/features/office-automation/pages/DeputyCorrespondencePage"),
+  DeputyLetterDetailPage: () =>
+    import("@/features/office-automation/pages/DeputyLetterDetailPage"),
+  DeputyComposeLetterPage: () =>
+    import("@/features/office-automation/pages/DeputyComposeLetterPage"),
   LetterDetailPage: () => import("@/features/office-automation/pages/LetterDetailPage"),
   ComposeLetterPage: () => import("@/features/office-automation/pages/ComposeLetterPage"),
   TownInfoPage: () => import("@/features/town-info/pages/TownInfoPage"),

@@ -154,5 +154,5 @@ export const navItems: NavItem[] = [
 export const sidebarNavItems: NavItem[] = [
   { to: "/financial", label: "قراردادهای بهره برداری", icon: <OperationContractsIcon /> },
   { to: "/elections", label: "برگزاری انتخابات", icon: <ElectionsIcon /> },
-  { to: "/office-automation", label: "مکاتبات اداری", icon: <OfficeCorrespondenceIcon /> },
+  { to: "/office-correspondence", label: "مکاتبات اداری", icon: <OfficeCorrespondenceIcon /> },
 ];

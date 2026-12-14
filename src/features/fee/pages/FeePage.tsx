@@ -96,7 +96,7 @@ export function FeePage() {
             />
 
             {/* On mobile the status pill drops below the search field; from sm they share a line. */}
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-3 2xl:shrink-0">
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3 2xl:shrink-0">
               <div className="order-last w-full sm:order-none sm:w-auto sm:shrink-0">
                 <StatusFilterMenu
                   className="w-full justify-start gap-2 sm:w-auto"
@@ -128,9 +128,9 @@ export function FeePage() {
               )}
 
               {tab === "wastewater-alerts" && (
-                <div className="order-first w-full sm:order-none sm:shrink-0">
+                <div className="order-first w-full  sm:order-none sm:w-auto sm:shrink-0">
                   <Button
-                    className="h-10 w-full rounded-full bg-(--dash-action) px-10 text-base font-medium whitespace-nowrap text-white disabled:cursor-not-allowed disabled:opacity-50 sm:w-[240px] 2xl:w-[260px]"
+                    className="h-10 w-full max-w-full rounded-full bg-(--dash-action) px-6 text-base font-medium whitespace-nowrap text-white disabled:cursor-not-allowed disabled:opacity-50 sm:w-[200px] 2xl:w-[240px]"
                     isDisabled={selected.size === 0}
                     onPress={approve}
                   >

@@ -457,7 +457,7 @@ function linkSendTargetCompany(value: unknown): string | undefined {
 
 function SendToCompanyButton({ company, onClick, disabled }: { company: string; onClick?: () => void; disabled?: boolean }) {
   return (
-    <div className="flex max-w-full mt-5 justify-end">
+    <div className="flex max-w-full mt-5 justify-end md:pl-30">
       <button
         className="flex h-[40px] w-fit max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-full sm:gap-3 bg-[#0A84FF] ps-1 pe-4 text-white transition-opacity hover:opacity-90 active:opacity-80 disabled:cursor-not-allowed disabled:opacity-60"
         type="button"

@@ -195,11 +195,11 @@ export function SendToDialog({
       <Modal.Container placement="center">
         <Modal.Dialog
           aria-label="ارسال به"
-          className="relative w-[491px] h-[508px] max-w-[calc(100vw-2rem)] rounded-[28px] bg-white px-10 py-7 shadow-2xl flex flex-col justify-between"
+          className="relative flex h-auto max-h-[calc(100dvh-2rem)] w-[491px] max-w-[calc(100vw-1rem)] flex-col justify-between overflow-y-auto rounded-[28px] bg-white px-4 py-5 shadow-2xl sm:h-[508px] sm:max-w-[calc(100vw-2rem)] sm:px-10 sm:py-7"
           dir="rtl"
         >
-          <Modal.Body className="flex min-h-0 flex-1 flex-col gap-2.5 p-0 text-start w-[396px] mx-auto select-none">
-            <div className="flex h-11 items-center justify-between mb-8">
+          <Modal.Body className="mx-auto flex w-full min-h-0 max-w-[396px] flex-1 flex-col gap-2.5 p-0 text-start select-none">
+            <div className="mb-4 flex h-11 items-center justify-between gap-2 sm:mb-8">
               <div className="flex items-center gap-3">
                 <button
                   aria-label="بستن"
@@ -213,7 +213,7 @@ export function SendToDialog({
               </div>
 
               <button
-                className="flex h-11 cursor-pointer items-center gap-2 rounded-full bg-[#EBEBEC] px-5 text-sm font-medium text-(--dash-icon-strong) hover:bg-[#E0E0E2] transition-colors"
+                className="flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-full bg-[#EBEBEC] px-3 text-xs font-medium text-(--dash-icon-strong) whitespace-nowrap transition-colors hover:bg-[#E0E0E2] sm:h-11 sm:px-5 sm:text-sm"
                 type="button"
                 onClick={onBack}
               >
@@ -226,7 +226,7 @@ export function SendToDialog({
             {hideSearch ? (
               <>
                 <button
-                  className="flex h-9 w-[396px] cursor-pointer items-center justify-between rounded-[10px] bg-[#EBEBEC] px-3.5 text-sm font-normal text-[#71717A] hover:bg-[#E0E0E2] transition-colors"
+                  className="flex h-9 w-full cursor-pointer items-center justify-between rounded-[10px] bg-[#EBEBEC] px-3.5 text-sm font-normal text-[#71717A] transition-colors hover:bg-[#E0E0E2]"
                   type="button"
                   onClick={() => setIsInternalOpen(!isInternalOpen)}
                 >
@@ -239,7 +239,7 @@ export function SendToDialog({
                 </button>
 
                 {isInternalOpen && (
-                  <div className="flex flex-1 flex-col gap-1 overflow-y-auto w-[396px] pe-0.5 pt-0.5">
+                  <div className="flex w-full flex-1 flex-col gap-1 overflow-y-auto pe-0.5 pt-0.5">
                 {departmentsQuery.isFetching ? (
                   <PickerStatus>در حال دریافت لیست واحدها...</PickerStatus>
                 ) : departmentsQuery.isError ? (
@@ -286,7 +286,7 @@ export function SendToDialog({
             ) : (
               <>
                 <button
-                  className="flex h-9 w-[396px] cursor-pointer items-center justify-between rounded-[10px] bg-[#EBEBEC] px-3.5 text-sm font-normal text-[#71717A] hover:bg-[#E0E0E2] transition-colors"
+                  className="flex h-9 w-full cursor-pointer items-center justify-between rounded-[10px] bg-[#EBEBEC] px-3.5 text-sm font-normal text-[#71717A] transition-colors hover:bg-[#E0E0E2]"
                   type="button"
                   onClick={() => setIsInternalOpen(!isInternalOpen)}
                 >
@@ -299,7 +299,7 @@ export function SendToDialog({
                 </button>
 
                 {!isInternalOpen && (
-                  <div className="relative flex h-9 w-[396px] items-center rounded-[10px] bg-[#EBEBEC] px-3.5">
+                  <div className="relative flex h-9 w-full items-center rounded-[10px] bg-[#EBEBEC] px-3.5">
                     <input
                       className="w-full bg-transparent pe-2 text-sm text-[#27272A] placeholder-[#71717A] outline-none text-right"
                       placeholder="جست و جوی واحد صنعتی"
@@ -310,7 +310,7 @@ export function SendToDialog({
                   </div>
                 )}
 
-                <div className="flex flex-1 flex-col gap-1 overflow-y-auto w-[396px] pe-0.5 pt-0.5">
+                <div className="flex w-full flex-1 flex-col gap-1 overflow-y-auto pe-0.5 pt-0.5">
                   {query.trim() !== "" && companiesQuery.isFetching ? (
                     <PickerStatus>در حال جستجو...</PickerStatus>
                   ) : query.trim() === "" && isInternalOpen && departmentsQuery.isFetching ? (
@@ -399,7 +399,7 @@ export function SendToDialog({
 
           </Modal.Body>
 
-          <div className="flex w-[396px] mx-auto items-center justify-center gap-3 pt-2">
+          <div className="mx-auto flex w-full max-w-[396px] flex-wrap items-center justify-center gap-2 pt-2 sm:gap-3">
             <Button
               className="h-9 min-w-[145px] rounded-full bg-[#0085FF] px-6 text-sm font-normal text-white hover:bg-blue-600 transition-colors shadow-none"
               isDisabled={isSending}

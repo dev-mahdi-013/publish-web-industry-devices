@@ -1,4 +1,5 @@
 import eyeViewIconUrl from "@/assets/images/icons/eye-view.svg";
+import { Button } from "@heroui/react";
 import { EyeIcon } from "@solar-icons/react/linear/eye";
 import { DataTable } from "@/shared/components/DataTable";
 import { MobileField } from "@/shared/components/MobileFeed";
@@ -24,15 +25,16 @@ function RowActionButton({ row, onClick }: { row: OfficeLetter; onClick: () => v
 /** «مشاهده» action of a letter card, the same button the industrial units table uses. */
 function ViewButton({ row, onClick }: { row: OfficeLetter; onClick: () => void }) {
   return (
-    <button
+    <Button
       aria-label={`مشاهده نامه ${row.title}`}
-      className="mx-auto mt-2 inline-flex h-[32px] w-full shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[16px] bg-(--dash-view-action) text-sm leading-4 whitespace-nowrap text-white transition-opacity hover:opacity-90 lg:mt-0 lg:w-[84px]"
-      type="button"
-      onClick={onClick}
+      className=" w-full gap-1.5 lg:mx-auto lg:w-[84px]"
+      size="sm"
+      variant="primary"
+      onPress={onClick}
     >
-      <EyeIcon className="size-[14px]" strokeWidth={1.8} />
-      مشاهده
-    </button>
+      <EyeIcon className="size-[18px] lg:size-[14px]" strokeWidth={1.8} />
+      <span className="text-[13px] mt-1">مشاهده</span>
+    </Button>
   );
 }
 

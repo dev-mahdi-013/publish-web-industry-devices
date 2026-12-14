@@ -1,4 +1,5 @@
 import informationIconUrl from "@/assets/images/icons/information.svg";
+import { Button } from "@heroui/react";
 import { DataTable } from "@/shared/components/DataTable";
 import { DateTimeBadges } from "@/shared/components/DateTimeBadges";
 import { MobileField } from "@/shared/components/MobileFeed";
@@ -32,15 +33,16 @@ function SafetyScore({ score }: { score: number | null }) {
 
 function ViewButton({ row, onClick }: { row: SafetyRow; onClick: () => void }) {
   return (
-    <button
+    <Button
       aria-label={`مشاهده جزئیات وضعیت ایمنی ${row.companyCode}`}
-      className="mx-auto mt-2 inline-flex h-[32px] w-full shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[16px] bg-(--dash-view-action) text-sm leading-4 whitespace-nowrap text-white transition-opacity hover:opacity-90 lg:mt-0 lg:w-[84px]"
-      type="button"
-      onClick={onClick}
+      className="w-full gap-1.5 lg:mx-auto lg:w-[84px]"
+      size="sm"
+      variant="primary"
+      onPress={onClick}
     >
-      <img alt="" aria-hidden className="size-[14px]" src={informationIconUrl} />
-      مشاهده
-    </button>
+      <img alt="" aria-hidden className="size-4" src={informationIconUrl} />
+      <span className="text-[13px] mt-1 md:mt-[2px]">مشاهده</span>
+    </Button>
   );
 }
 

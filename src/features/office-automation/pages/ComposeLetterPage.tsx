@@ -22,7 +22,11 @@ export function ComposeLetterPage() {
   const listParams = new URLSearchParams(params);
   listParams.delete("draft");
   const listSearch = listParams.toString() || state?.listSearch || "";
-  const back = () => navigate({ pathname: "/office-automation", search: listSearch });
+  // The correspondence copy opens this same page, so it returns to that list when it came from there.
+  const listBase = location.pathname.startsWith("/office-correspondence")
+    ? "/office-correspondence"
+    : "/office-automation";
+  const back = () => navigate({ pathname: listBase, search: listSearch });
 
   // A draft reads its list page again; a new letter sends no request.
   const tabParam = params.get("tab");

@@ -583,6 +583,12 @@ export type LetterUpload = { fileId: string; name: string };
 /** The compose form values the draft endpoints need. */
 export type LetterDraftValues = {
   title: string;
+  /** The letter number typed in the form, sent as `letterNum`. */
+  number?: string;
+  /** The company shown in the sender line. */
+  company?: string;
+  /** Short text of the letter. */
+  description?: string;
   body: string;
   /** The editor's HTML; when set it is stored as the styled content (with its formatting). */
   bodyHtml?: string;
@@ -658,6 +664,8 @@ export async function saveLetterDraft(
   const prefix = automationPrefix(role);
   const body = {
     title: values.title,
+    letterNum: values.number || undefined,
+    description: values.description || undefined,
     content: values.body,
     styledContent: values.bodyHtml || `<p>${escapeHtml(values.body)}</p>`,
     issueDate: values.issueDate ?? 1,

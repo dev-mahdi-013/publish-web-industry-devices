@@ -67,7 +67,7 @@ export function AgentsTable({
                         <Switch
                           aria-label="دسترسی"
                           isDisabled={pendingAgentId === agent.userId || !agent.isActive}
-                          isSelected={Boolean(deputyAccess[agent.id])}
+                          isSelected={deputyAccess[agent.id] ?? agent.isActive}
                           size="sm"
                           onChange={() => onToggle(agent)}
                         >
