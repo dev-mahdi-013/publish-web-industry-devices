@@ -52,7 +52,7 @@ export function SelectField({
         )}
         isDisabled={isDisabled}
       >
-        <span className="truncate">{selected?.label ?? label}</span>
+        <span className="truncate text-foreground">{selected?.label ?? label}</span>
         <AltArrowDownIcon className="ms-auto size-4 shrink-0 text-muted" />
       </Dropdown.Trigger>
       <Dropdown.Popover

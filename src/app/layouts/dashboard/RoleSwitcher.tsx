@@ -1,9 +1,10 @@
-import { useState } from "react";
 import { AltArrowLeftIcon } from "@solar-icons/react/linear/alt-arrow-left";
 import { WidgetIcon } from "@solar-icons/react/linear/widget";
 import { Dropdown } from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
+import { usePickedRoleStore } from "@/shared/stores/picked-role.store";
+import { unpinDeputyMenu } from "./deputy-menu";
 import { useSessionStore } from "@/features/auth/stores/session.store";
 import { cn } from "@/lib/cn";
 import { singleSelectedKeys } from "@/shared/components/tableSelection";
@@ -62,7 +63,7 @@ function RoleText({ title, subtitle, large, singleLine }: RoleTextProps) {
     <span
       className={cn(
         "flex flex-1 text-start leading-5",
-        singleLine ? "flex-col items-start gap-1" : "flex-col gap-1",
+        singleLine ? "flex-col items-start gap-0 sm:gap-1" : "flex-col gap-0 sm:gap-1",
       )}
     >
       <span className={titleClass}>{title}</span>
@@ -76,8 +77,10 @@ export function RoleSwitcher() {
   const queryClient = useQueryClient();
   const setActiveRole = useSessionStore((state) => state.setActiveRole);
   const navigate = useNavigate();
-  // A doc role picked from the menu. It stays while the header is mounted (it lives across pages).
-  const [selectedAppRole, setSelectedAppRole] = useState<AppRole | null>(null);
+  // A doc role picked from the menu; the sidebar and the route guards read it too.
+  const selectedAppRole = usePickedRoleStore((state) =>
+    state.phone === profile.data?.phone ? state.appRole : null,
+  );
 
   const roles = profile.data?.roles ?? [];
   const sessionRole = roles.find((role) => role.id === profile.data?.activeRoleId);
@@ -126,14 +129,15 @@ export function RoleSwitcher() {
             const [appRole] = keys === "all" ? [] : [...keys];
             if (typeof appRole !== "string" || appRole === activeAppRole) return;
             const next = appRole as AppRole;
-            setSelectedAppRole(next);
+            usePickedRoleStore.setState({ appRole: next, phone: profile.data?.phone ?? null });
             // When the user really holds the role, switch the session to it so requests use its id.
             const held = roles.find((role) => appRoleOf(role) === next);
+            unpinDeputyMenu();
             if (held) setActiveRole(held.id);
             // Drop the cache instead of resetting it: resetting refetches the queries of the page being left.
             queryClient.clear();
             // Every role switch lands on the first item of the menu (the dashboard).
-            navigate("/");
+            navigate(next === "town-deputy" ? "/deputy-correspondence" : "/");
           }}
         >
           {visibleRoleOptions.map((option) => {

@@ -1,15 +1,19 @@
-import { Button, Checkbox, FieldError, Input, Label, Modal, TextField } from "@heroui/react";
+import { Button, Checkbox, FieldError, Input, Label, Modal, Spinner, TextField } from "@heroui/react";
 import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/cn";
 import { ApiError, getErrorMessage } from "@/lib/http";
 import { toast } from "@heroui/react";
 import { FormTextField } from "@/shared/components/FormTextField";
+import { SearchField } from "@/shared/components/SearchField";
+import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
 import { SelectField } from "@/shared/components/SelectField";
 import {
   deleteLetterDraft,
   deleteLetterDraftFile,
   findCompanyId,
   saveLetterDraft,
+  searchCompanies,
   sendLetter,
   uploadLetterFile,
   fetchLetterFileUrl,
@@ -17,6 +21,7 @@ import {
   type LetterUpload,
 } from "../api/letters.api";
 import { useActiveRole } from "../hooks/useOfficeLetters";
+
 import {
   letterDateOptions,
   letterPriorityStyles,
@@ -73,11 +78,25 @@ async function targetOf(key: string, role: ReturnType<typeof useActiveRole>["rol
 /**
  * «نامه جدید»: the letter form. It fills the new-letter page and edits a saved draft.
  */
-export function CorrespondenceComposeLetterForm({ letter = null, onDone }: ComposeLetterFormProps) {
+export function CorrespondenceComposeLetterForm({
+  letter = null,
+  onDone,
+  showNumber = true,
+  designLayout = false,
+}: ComposeLetterFormProps & {
+  /** Hides the letter number field, which the deputy's page does not show. */
+  showNumber?: boolean;
+  /** The deputy's design: number and description on the right, company and checkbox beside them. */
+  designLayout?: boolean;
+}) {
   const [title, setTitle] = useState("");
   const [number, setNumber] = useState("");
   const [company, setCompany] = useState("");
+  const [companyQuery, setCompanyQuery] = useState("");
   const [description, setDescription] = useState("");
+
+  const trimmedCompanyQuery = companyQuery.trim();
+  const delayedCompanyQuery = useDebouncedValue(trimmedCompanyQuery);
   // The doc's create-date enum: 1 = امروز, 2 = دیروز.
   const [issueDate, setIssueDate] = useState<string>("1");
   const [priority, setPriority] = useState<LetterPriority>("normal");
@@ -104,12 +123,20 @@ export function CorrespondenceComposeLetterForm({ letter = null, onDone }: Compo
 
   const titleError = attempted && !title.trim() ? "عنوان نامه الزامی است" : "";
   const bodyError = attempted && !body.trim() ? "متن نامه الزامی است" : "";
-  const numberError = touched.number && !number.trim() ? "شماره نامه را وارد کنید" : "";
+  const numberError = showNumber && touched.number && !number.trim() ? "شماره نامه را وارد کنید" : "";
   const companyError = touched.company && !company.trim() ? "شرکت گیرنده را وارد کنید" : "";
   const descriptionError =
     touched.description && !description.trim() ? "توضیحات را وارد کنید" : "";
 
   const { role } = useActiveRole();
+
+  const companySearchQuery = useQuery({
+    queryKey: ["industry", "letters", "companies", role?.id, delayedCompanyQuery],
+    queryFn: () => searchCompanies(delayedCompanyQuery, role),
+    enabled: delayedCompanyQuery.trim().length >= 3,
+  });
+  const companyResults =
+    delayedCompanyQuery.trim().length >= 3 ? (companySearchQuery.data ?? []) : [];
 
   // An attachment the draft already has is downloaded from the server.
   const downloadExisting = async (file: LetterAttachment) => {
@@ -145,6 +172,7 @@ export function CorrespondenceComposeLetterForm({ letter = null, onDone }: Compo
     setTitle("");
     setNumber("");
     setCompany("");
+    setCompanyQuery("");
     setDescription("");
     setBody("");
     setBodyHtml("");
@@ -191,7 +219,14 @@ export function CorrespondenceComposeLetterForm({ letter = null, onDone }: Compo
     if (letter) {
       setTitle(letter.title && letter.title !== "---" ? letter.title : "");
       setNumber(letter.number && letter.number !== "---" ? letter.number : "");
-      setCompany(letter.receiver && letter.receiver !== "---" ? letter.receiver : "");
+      const savedCompany =
+        letter.company && letter.company.trim()
+          ? letter.company
+          : letter.receiver && letter.receiver !== "---"
+            ? letter.receiver
+            : "";
+      setCompany(savedCompany);
+      setCompanyQuery(savedCompany);
       setDescription(letter.body && letter.body !== "---" ? letter.body : "");
       // A saved draft keeps the day the server stored.
       setIssueDate(letter.issueDay === 2 ? "2" : "1");
@@ -245,7 +280,13 @@ export function CorrespondenceComposeLetterForm({ letter = null, onDone }: Compo
 
   /** Returns the message of the first missing required field, or "" when the form can be saved. */
   const validate = () => {
-    if (title.trim() && body.trim() && number.trim() && company.trim() && description.trim()) {
+    if (
+      title.trim() &&
+      body.trim() &&
+      (!showNumber || number.trim()) &&
+      company.trim() &&
+      description.trim()
+    ) {
       return "";
     }
     setAttempted(true);
@@ -462,44 +503,9 @@ export function CorrespondenceComposeLetterForm({ letter = null, onDone }: Compo
           </div>
         )}
 
-        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 md:grid-cols-4">
-          <div className="md:col-span-2">
-            <FormTextField
-              label="شماره نامه"
-              name="number"
-              placeholder="شماره نامه"
-              value={number}
-              error={numberError}
-              onBlur={() => setTouched((prev) => ({ ...prev, number: true }))}
-              onChange={setNumber}
-            />
-          </div>
-          <div className="md:col-span-2">
-            <FormTextField
-              label="ارسال به شرکت"
-              name="company"
-              placeholder="شرکت"
-              value={company}
-              error={companyError}
-              onBlur={() => setTouched((prev) => ({ ...prev, company: true }))}
-              onChange={setCompany}
-            />
-          </div>
-          <div className="md:col-span-4">
-            <FormTextField
-              label="توضیحات"
-              name="description"
-              placeholder="توضیحات"
-              value={description}
-              error={descriptionError}
-              onBlur={() => setTouched((prev) => ({ ...prev, description: true }))}
-              onChange={setDescription}
-            />
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-          <div className="xl:w-[400px] xl:h-[91px]">
+        {designLayout ? (
+          <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
+            <div className="xl:w-[340px] xl:shrink-0">
             <LetterFileDropzone
               showFiles={false}
               files={attachments}
@@ -520,59 +526,314 @@ export function CorrespondenceComposeLetterForm({ letter = null, onDone }: Compo
               }}
               onRemoved={(file) => uploadsRef.current.delete(file)}
             />
-          </div>
+            </div>
 
-          {/* Two equal buttons per row on narrow screens, one row from `xl`. */}
-          <div className="grid w-full grid-cols-2 items-center gap-2 xl:flex xl:w-auto xl:flex-wrap xl:justify-end">
-            <Checkbox
-              aria-label="این نامه محرمانه است"
-              className="group col-span-2 justify-self-start xl:order-none xl:col-auto"
-              isSelected={isConfidential}
-              onChange={setConfidential}
-            >
-              <Checkbox.Content>
-                <Checkbox.Control className="size-4 rounded-[4px] border-(--dash-checkbox-border) bg-white [&_svg]:size-2.5 [&_svg]:text-(--dash-ink) group-data-[selected=true]:border-(--dash-action) group-data-[selected=true]:bg-(--dash-action)! group-data-[selected=true]:[&_svg]:text-white">
-                  <Checkbox.Indicator />
-                </Checkbox.Control>
-                <span className="text-sm text-(--dash-ink)">این نامه محرمانه است</span>
-              </Checkbox.Content>
-            </Checkbox>
-            {draftId && (
-              <Button
-                className="col-span-1 w-full rounded-full px-5 xl:order-none xl:w-auto"
-                isDisabled={isSaving}
-                variant="danger"
-                onPress={() => void handleDelete()}
-              >
-                حذف
-              </Button>
-            )}
-            <Button
-              className={cn(
-                "h-9 w-full rounded-full bg-(--dash-action) px-6 text-xs text-white xl:order-none xl:col-auto xl:w-auto xl:min-w-[153px]",
-                draftId ? "col-span-1" : "col-span-2",
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <div className={cn("flex flex-wrap items-start gap-4", showNumber ? "order-2" : "order-1")}>
+                <div className={showNumber ? "max-w-[277px] flex-1" : "flex-1"}>
+                  <FormTextField
+                    label="توضیحات"
+                    name="description"
+                    placeholder="توضیحات"
+                    value={description}
+                    error={descriptionError}
+                    onBlur={() => setTouched((prev) => ({ ...prev, description: true }))}
+                    onChange={setDescription}
+                  />
+                </div>
+                {showNumber && (
+                  <Checkbox
+                    aria-label="این نامه محرمانه است"
+                    className="group mt-9 justify-self-start"
+                    isSelected={isConfidential}
+                    onChange={setConfidential}
+                  >
+                    <Checkbox.Content>
+                      <Checkbox.Control className="size-4">
+                        <Checkbox.Indicator />
+                      </Checkbox.Control>
+                      <span className="text-sm text-(--dash-ink)">این نامه محرمانه است</span>
+                    </Checkbox.Content>
+                  </Checkbox>
+                )}
+              </div>
+                            <div className={cn("flex flex-wrap items-start gap-4", showNumber ? "order-1" : "order-2")}>
+                <div className="max-w-[300px] flex-1">
+                  <span className="mb-1 block text-sm font-medium text-(--dash-ink-strong)">ارسال به شرکت</span>
+                  <SearchField
+                    className={cn("w-full", company.trim() ? "" : "")}
+                    isMuted
+                    rounded="xl"
+                    placeholder="جستجوی شرکت"
+                    value={companyQuery}
+                    onChange={(value) => {
+                      setCompanyQuery(value);
+                      setCompany("");
+                      setTouched((prev) => ({ ...prev, company: true }));
+                    }}
+                  />
+                  {company.trim() && company.trim() === companyQuery.trim() ? null : trimmedCompanyQuery.length > 0 && trimmedCompanyQuery.length < 3 ? (
+                    <p className="mt-[3ch] text-caption text-(--dash-muted)">حداقل ۳ کاراکتر وارد کنید</p>
+                  ) : delayedCompanyQuery.trim().length >= 3 && companySearchQuery.isFetching ? (
+                    <div className="flex items-center justify-center gap-2 py-2 text-caption text-(--dash-muted)">
+                      <Spinner size="sm" />
+                      در حال جستجو...
+                    </div>
+                  ) : companyResults.length > 0 ? (
+                    <div className="flex w-full flex-col gap-1 overflow-y-auto pe-0.5 pt-0.5">
+                      {companyResults.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            setCompany(item.name);
+                            setCompanyQuery(item.name);
+                          }}
+                          className={cn(
+                            "flex h-9 w-full cursor-pointer items-center justify-between rounded-[10px] px-3.5 text-start transition-colors",
+                            company === item.name
+                              ? "bg-[#DCEBFF]"
+                              : "bg-[#E8E8E8] hover:bg-[#E0E0E0]",
+                          )}
+                        >
+                          <span className="truncate text-xs text-[#71717A]">{item.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : delayedCompanyQuery.trim().length >= 3 && companySearchQuery.isSuccess ? (
+                    <p className="text-caption text-(--dash-muted)">شرکتی یافت نشد</p>
+                  ) : null}
+                  {companyError && (
+                    <p className="mt-[3ch] text-xs text-(--dash-danger)" role="alert">
+                      {companyError}
+                    </p>
+                  )}
+                </div>
+                {showNumber && (
+                  <div className="min-w-0 flex-1">
+                    <FormTextField
+                      label="شماره نامه"
+                      name="number"
+                      placeholder="شماره نامه"
+                      value={number}
+                      error={numberError}
+                      onBlur={() => setTouched((prev) => ({ ...prev, number: true }))}
+                      onChange={setNumber}
+                    />
+                  </div>
+                )}
+                {!showNumber && (
+                  <Checkbox
+                    aria-label="این نامه محرمانه است"
+                    className="group mt-9 justify-self-start"
+                    isSelected={isConfidential}
+                    onChange={setConfidential}
+                  >
+                    <Checkbox.Content>
+                      <Checkbox.Control className="size-4 rounded-[4px] border-(--dash-checkbox-border) bg-white [&_svg]:size-2.5 [&_svg]:text-(--dash-ink) group-data-[selected=true]:border-(--dash-action) group-data-[selected=true]:bg-(--dash-action)! group-data-[selected=true]:[&_svg]:text-white">
+                        <Checkbox.Indicator />
+                      </Checkbox.Control>
+                      <span className="text-sm text-(--dash-ink)">این نامه محرمانه است</span>
+                    </Checkbox.Content>
+                  </Checkbox>
+                )}
+              </div>
+            </div>
+
+            <div className="grid w-full grid-cols-2 gap-x-2 gap-y-7 mt-7 xl:w-[250px] xl:shrink-0">
+              {draftId && (
+                <Button className="w-full rounded-full px-5" isDisabled={isSaving} variant="danger" onPress={() => void handleDelete()}>
+                  حذف
+                </Button>
               )}
-              isDisabled={isSaving}
-              onPress={() => {
-                // The recipient picker opens only after the title and body are filled in.
-                if (!validate()) setSendOpen(true);
+              <Button
+                className={cn(
+                  "h-9 w-full rounded-full bg-(--dash-action) px-6 text-xs text-white",
+                  draftId ? "" : "col-span-2",
+                )}
+                isDisabled={isSaving}
+                onPress={() => {
+                  // The recipient picker opens only after the title and body are filled in.
+                  if (!validate()) setSendOpen(true);
+                }}
+              >
+                ارسال نامه
+              </Button>
+              <Button className="w-full rounded-full bg-[#EBEBEC] px-5 text-[#0B5CAD]" isDisabled={isSaving} variant="secondary" onPress={submit}>
+                ذخیره
+              </Button>
+              <Button className="w-full rounded-full bg-[#EBEBEC] px-5 text-[#0B5CAD]" variant="secondary" onPress={close}>
+                لغو
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <>
+        {showNumber && (
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 md:grid-cols-4">
+            <div className="md:col-span-2">
+              <FormTextField
+                label="شماره نامه"
+                name="number"
+                placeholder="شماره نامه"
+                value={number}
+                error={numberError}
+                onBlur={() => setTouched((prev) => ({ ...prev, number: true }))}
+                onChange={setNumber}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* The fields sit on the right and the actions on the left, as in the deputy design. */}
+        <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
+          {/* The file box sits on the right of the fields, as in the design. */}
+          <div className="xl:w-[340px] xl:shrink-0">
+            <LetterFileDropzone
+              showFiles={false}
+              files={attachments}
+              savedFiles={existingAttachments.map((file, index) => ({
+                key: file.apiFileId ?? file.fileId ?? `${file.name}-${index}`,
+                item: { name: file.name, size: formatFileSize(file.size), ext: toFileExt(file.name) },
+                isLoading:
+                  downloadingFileId === file.fileId || removingFileId === (file.apiFileId ?? file.fileId),
+                onDownload: () => void downloadExisting(file),
+                onRemove: () => void removeExisting(file),
+              }))}
+              surfaceClassName="!bg-[#F4F4F4]"
+              tileClassName="bg-[#EFEFF0]"
+              onChange={setAttachments}
+              uploader={(file, onProgress) => uploadLetterFile(file, role, onProgress)}
+              onUploaded={(file, result) => {
+                uploadsRef.current.set(file, result as LetterUpload);
               }}
-            >
-              ارسال نامه
-            </Button>
-            <Button
-              className="col-span-1 w-full rounded-full px-5 xl:order-none xl:w-auto"
-              isDisabled={isSaving}
-              variant="secondary"
-              onPress={submit}
-            >
-              ذخیره
-            </Button>
-            <Button className="col-span-1 w-full rounded-full px-5 xl:order-none xl:w-auto" variant="secondary" onPress={close}>
-              لغو
-            </Button>
+              onRemoved={(file) => uploadsRef.current.delete(file)}
+            />
+        </div>
+
+          <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between w-full">
+            <div className="flex  flex-1 flex-col gap-2 ">
+              <FormTextField
+                label="توضیحات"
+                name="description"
+                placeholder="توضیحات"
+                value={description}
+                error={descriptionError}
+                onBlur={() => setTouched((prev) => ({ ...prev, description: true }))}
+                onChange={setDescription}
+              />
+              <div className="flex flex-wrap items-start gap-4">
+                <div className="max-w-[300px] flex-1">
+                  <span className="mb-1 block text-sm font-medium text-(--dash-ink-strong)">ارسال به شرکت</span>
+                  <SearchField
+                    className={cn("w-full", company.trim() ? "" : "")}
+                    isMuted
+                    rounded="xl"
+                    placeholder="جستجوی شرکت"
+                    value={companyQuery}
+                    onChange={(value) => {
+                      setCompanyQuery(value);
+                      setCompany("");
+                      setTouched((prev) => ({ ...prev, company: true }));
+                    }}
+                  />
+                  {company.trim() && company.trim() === companyQuery.trim() ? null : trimmedCompanyQuery.length > 0 && trimmedCompanyQuery.length < 3 ? (
+                    <p className="mt-[3ch] text-caption text-(--dash-muted)">حداقل ۳ کاراکتر وارد کنید</p>
+                  ) : delayedCompanyQuery.trim().length >= 3 && companySearchQuery.isFetching ? (
+                    <div className="flex items-center justify-center gap-2 py-2 text-caption text-(--dash-muted)">
+                      <Spinner size="sm" />
+                      در حال جستجو...
+                    </div>
+                  ) : companyResults.length > 0 ? (
+                    <div className="flex w-full flex-col gap-1 overflow-y-auto pe-0.5 pt-0.5">
+                      {companyResults.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            setCompany(item.name);
+                            setCompanyQuery(item.name);
+                          }}
+                          className={cn(
+                            "flex h-9 w-full cursor-pointer items-center justify-between rounded-[10px] px-3.5 text-start transition-colors",
+                            company === item.name
+                              ? "bg-[#DCEBFF]"
+                              : "bg-[#E8E8E8] hover:bg-[#E0E0E0]",
+                          )}
+                        >
+                          <span className="truncate text-xs text-[#71717A]">{item.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : delayedCompanyQuery.trim().length >= 3 && companySearchQuery.isSuccess ? (
+                    <p className="text-caption text-(--dash-muted)">شرکتی یافت نشد</p>
+                  ) : null}
+                  {companyError && (
+                    <p className="mt-[3ch] text-xs text-(--dash-danger)" role="alert">
+                      {companyError}
+                    </p>
+                  )}
+                </div>
+                <Checkbox
+                  aria-label="این نامه محرمانه است"
+                  className="group mt-9"
+                  isSelected={isConfidential}
+                  onChange={setConfidential}
+                >
+                  <Checkbox.Content>
+                    <Checkbox.Control>
+                      <Checkbox.Indicator />
+                    </Checkbox.Control>
+                    <span className="text-sm text-(--dash-ink)">این نامه محرمانه است</span>
+                  </Checkbox.Content>
+                </Checkbox>
+              </div>
+            </div>
+
+            <div className="grid w-full grid-cols-2 gap-x-2 gap-y-7 xl:w-[250px] xl:shrink-0 mt-6">
+              {draftId && (
+                <Button
+                  className="w-full rounded-full px-5"
+                  isDisabled={isSaving}
+                  variant="danger"
+                  onPress={() => void handleDelete()}
+                >
+                  حذف
+                </Button>
+              )}
+              <Button
+                className={cn(
+                  "h-9 w-full rounded-full bg-(--dash-action) px-6 text-xs text-white",
+                  draftId ? "" : "col-span-2",
+                )}
+                isDisabled={isSaving}
+                onPress={() => {
+                  // The recipient picker opens only after the title and body are filled in.
+                  if (!validate()) setSendOpen(true);
+                }}
+              >
+                ارسال نامه
+              </Button>
+              <Button
+                className="w-full rounded-full bg-[#EBEBEC] px-5 text-[#0B5CAD]"
+                isDisabled={isSaving}
+                variant="secondary"
+                onPress={submit}
+              >
+                ذخیره
+              </Button>
+              <Button
+                className="w-full rounded-full bg-[#EBEBEC] px-5 text-[#0B5CAD]"
+                variant="secondary"
+                onPress={close}
+              >
+                لغو
+              </Button>
+            </div>
           </div>
         </div>
+          </>
+        )}
       </div>
 
       {confirmDelete && (

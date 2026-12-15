@@ -16,6 +16,7 @@ type FormTextFieldProps = {
   maxLength?: number;
   pattern?: string;
   ltr?: boolean;
+  readOnly?: boolean;
   className?: string;
   onChange: (value: string) => void;
   onBlur?: () => void;
@@ -34,6 +35,7 @@ export function FormTextField({
   maxLength,
   pattern,
   ltr,
+  readOnly,
   className,
   onChange,
   onBlur,
@@ -42,6 +44,7 @@ export function FormTextField({
     <TextField
       autoFocus={autoFocus}
       isInvalid={!!error}
+      isReadOnly={readOnly}
       name={name ?? label}
       value={value}
       onBlur={onBlur}

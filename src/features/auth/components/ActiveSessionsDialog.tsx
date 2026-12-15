@@ -1,5 +1,5 @@
 import { DevicesIcon } from "@solar-icons/react/linear/devices";
-import { Modal, Skeleton } from "@heroui/react";
+import {Modal, ScrollShadow, Skeleton} from "@heroui/react";
 import { relativeTimeFromNow } from "@/lib/relative-time";
 import { useUserSessions } from "../hooks/useUserSessions";
 
@@ -41,53 +41,53 @@ export function ActiveSessionsDialog({ isOpen, onOpenChange }: ActiveSessionsDia
                 دریافت لیست نشست ها ممکن نشد.
               </p>
             ) : sessions.length === 0 ? (
-              <p className="rounded-2xl bg-(--panel) px-4 py-6 text-center text-xs text-muted">نشست فعالی یافت نشد.</p>
+              <p className="rounded-2xl bg-(--panel) text-center text-xs text-muted">نشست فعالی یافت نشد.</p>
             ) : (
-              <ul dir="ltr" className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1">
-                {sessions.map((session) => (
-                  <li key={session.id} className="flex min-h-[100px] shrink-0 flex-col overflow-hidden rounded-2xl bg-(--panel)">
-                    <div className="relative flex flex-1 items-center justify-between gap-3 px-4 py-4">
-                      <div className="min-w-0">
-                        <p className="truncate text-base font-bold text-foreground">{session.deviceName}</p>
-                        <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 whitespace-nowrap text-sm text-muted">
-                          {session.ip ? <span dir="ltr">{session.ip}</span> : null}
-                          {session.ip && session.lastActiveAt ? (
-                            <span aria-hidden className="size-1 shrink-0 rounded-full bg-current" />
-                          ) : null}
-                          {session.lastActiveAt ? <span dir="rtl">{relativeTimeFromNow(session.lastActiveAt)}</span> : null}
-                          {session.panel && (session.ip || session.lastActiveAt) ? (
-                            <span aria-hidden className="size-1 shrink-0 rounded-full bg-current" />
-                          ) : null}
-                          {session.panel ? (
-                            <span
-                              dir="rtl"
-                              className="rounded-full bg-(--heading-bullet) px-2.5 py-0.5 text-xs leading-5 text-foreground"
-                            >
-                              {session.panel}
-                            </span>
-                          ) : null}
-                        </p>
-                      </div>
-                      {session.isCurrent ? (
-                        <span className="absolute right-4 top-[6px] flex h-[30px] min-w-[72px] items-center justify-center whitespace-nowrap rounded-full bg-(--status-finished-bg) px-[10px] py-[5px] text-xs text-(--status-finished)">
-                          دستگاه فعلی
-                        </span>
-                      ) : null}
-                    </div>
+                <ScrollShadow className="w-full px-0.5 py-0.5" size={40}>
+                  <ul dir="ltr" className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1">
+                    {sessions.map((session) => (
+                        <li key={session.id} className="flex shrink-0 flex-col overflow-hidden rounded-2xl bg-(--panel)">
+                          <div className="relative flex flex-1 items-center justify-between gap-3 px-3 py-3">
+                            <div className="min-w-0">
+                              <p className="truncate text-base text-foreground">{session.deviceName}</p>
+                              <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 whitespace-nowrap text-xs text-muted">
+                                {session.ip ? <span dir="ltr">{session.ip}</span> : null}
+                                {session.ip && session.lastActiveAt ? (
+                                    <span aria-hidden className="size-1 shrink-0 rounded-full bg-current" />
+                                ) : null}
+                                {session.isCurrent ? <span>دستگاه فعلی</span> :
+                                    session.lastActiveAt ? <span dir="rtl">{relativeTimeFromNow(session.lastActiveAt)}</span> : null
+                                }
+                                {!session.isCurrent ? (
+                                    <span aria-hidden className="size-1 shrink-0 rounded-full bg-current" />
+                                ) : null}
+                                {session.panel && !session.isCurrent ? <span>{session.panel}</span> : null}
+                              </p>
+                            </div>
+                            {
+                              session.isCurrent ? (
+                                  <span className="relative flex h-2.5 w-2.5">
+                                    <span className="absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75 animate-ping"></span>
+                                    <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-green-500"></span>
+                                  </span>
+                              ) : null
+                            }
+                          </div>
 
-                    {session.isCurrent ? null : (
-                      <button
-                        className="w-full  cursor-pointer bg-(--status-canceled-bg) px-4 py-2 text-right text-sm leading-5 text-(--status-canceled) transition-opacity hover:opacity-80 disabled:cursor-default disabled:opacity-50"
-                        disabled={endingSessionId === session.id}
-                        type="button"
-                        onClick={() => endSession(session.id)}
-                      >
-                        پایان دادن به نشست
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
+                          {session.isCurrent ? null : (
+                              <button
+                                  className="w-full  cursor-pointer bg-(--status-canceled-bg) px-4 py-2 text-right text-sm leading-5 text-(--status-canceled) transition-opacity hover:opacity-80 disabled:cursor-default disabled:opacity-50"
+                                  disabled={endingSessionId === session.id}
+                                  type="button"
+                                  onClick={() => endSession(session.id)}
+                              >
+                                پایان دادن به نشست
+                              </button>
+                          )}
+                        </li>
+                    ))}
+                  </ul>
+                </ScrollShadow>
             )}
           </Modal.Body>
         </Modal.Dialog>

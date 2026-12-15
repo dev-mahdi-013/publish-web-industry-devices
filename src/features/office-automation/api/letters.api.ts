@@ -489,6 +489,7 @@ function toOfficeLetter(raw: ApiLetter, tab: LetterTabId, index: number): Office
     // Only the town name belongs in these two columns; company names and titles are not senders here.
     sender: partyLabelOf(item.from ?? item.sender) || "---",
     receiver: receiverLabelOf(item, tab) || "---",
+    company: textOf(item.senderName, item.company) || undefined,
     fromParty: (item.from ?? item.sender ?? null) as OfficeLetter["fromParty"],
     toParty: (item.to ?? item.receiver ?? null) as OfficeLetter["toParty"],
     letterFlow: (item.letterFlow ?? []) as NonNullable<OfficeLetter["letterFlow"]>,
@@ -665,7 +666,8 @@ export async function saveLetterDraft(
   const body = {
     title: values.title,
     letterNum: values.number || undefined,
-    description: values.description || undefined,
+    senderName: values.company || undefined,
+    comment: values.description || undefined,
     content: values.body,
     styledContent: values.bodyHtml || `<p>${escapeHtml(values.body)}</p>`,
     issueDate: values.issueDate ?? 1,

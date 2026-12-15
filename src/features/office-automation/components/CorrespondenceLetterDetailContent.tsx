@@ -469,7 +469,7 @@ function ReplyLetterButton() {
       type="button"
       onPress={() => navigate(`${replyBase}/new`)}
     >
-      <span className="whitespace-nowrap text-xs">پاسخ نامه</span>
+      <span className="whitespace-nowrap text-xs">پذیرش نامه</span>
       <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white text-[#0485F7]">
         <CheckIcon className="size-5" />
       </span>

@@ -167,6 +167,7 @@ export type OfficeLetter = {
   sender: string;
   /** ارسال به */
   receiver: string;
+  company?: string;
   /** Raw parties and flow are retained for role-aware operation permissions. */
   fromParty?: LetterFromTo | null;
   toParty?: LetterFromTo | null;

@@ -53,7 +53,7 @@ export function DeputyComposeLetterPage() {
       </header>
 
       <div className="rounded-[26px] bg-[#F8F8F8] p-3 lg:p-5">
-        <CorrespondenceComposeLetterForm letter={letter} onDone={back} />
+        <CorrespondenceComposeLetterForm letter={letter} designLayout showNumber={false} onDone={back} />
       </div>
     </div>
   );

@@ -65,7 +65,7 @@ function ReceiptIcon() {
   );
 }
 
-function FactoryIcon() {
+export function FactoryIcon() {
   return (
     <svg {...iconProps}>
       <path d="M3.4 20.6V9.8l5.2 3.1V9.8l5.2 3.1V9.8l5.2 3.1v7.7" />
@@ -127,16 +127,7 @@ function ElectionsIcon() {
   );
 }
 
-function OfficeCorrespondenceIcon() {
-  return (
-    <svg {...iconProps}>
-      <circle cx="12" cy="5.6" r="2.1" />
-      <circle cx="5.6" cy="18.4" r="2.1" />
-      <circle cx="18.4" cy="18.4" r="2.1" />
-      <path d="M10.6 7.4 6.9 16.4M13.4 7.4l3.7 9" />
-    </svg>
-  );
-}
+export const OfficeCorrespondenceIcon = AutomationIcon;
 
 export const navItems: NavItem[] = [
   { to: "/", label: "پیشخوان", icon: <HomeIcon /> },
@@ -146,7 +137,7 @@ export const navItems: NavItem[] = [
   { to: "/exit-bill", label: "قبض خروج", icon: <ReceiptIcon /> },
   { to: "/safety-status", label: "وضعیت ایمنی", icon: <ShieldIcon /> },
   { to: "/industrial-units", label: "واحدهای صنعتی (کاربران)", icon: <FactoryIcon /> },
-  { to: "/office-automation", label: "مکاتبات اداری", icon: <AutomationIcon /> },
+  { to: "/office-automation", label: "اتوماسیون اداری", icon: <AutomationIcon /> },
   { to: "/town-info", label: "اطلاعات شهرک صنعتی", icon: <InfoIcon /> },
 ];
 
@@ -156,3 +147,25 @@ export const sidebarNavItems: NavItem[] = [
   { to: "/elections", label: "برگزاری انتخابات", icon: <ElectionsIcon /> },
   { to: "/office-correspondence", label: "مکاتبات اداری", icon: <OfficeCorrespondenceIcon /> },
 ];
+
+/** The menu of the town deputy (معاون شهرک), in the order and labels of its design. */
+export const townDeputyNavItems: NavItem[] = [
+  { to: "/", label: "پیشخوان", icon: <HomeIcon /> },
+  { to: "/financial", label: "لیست قراردادها", icon: <WalletIcon /> },
+  { to: "/fee", label: "فنی", icon: <SettingsIcon /> },
+  { to: "/exit-bill", label: "قبض خروج", icon: <ReceiptIcon /> },
+  { to: "/safety-status", label: "وضعیت ایمنی", icon: <ShieldIcon /> },
+  { to: "/industrial-units", label: "واحدهای صنعتی", icon: <FactoryIcon /> },
+  { to: "/office-automation", label: "اتوماسیون اداری", icon: <AutomationIcon /> },
+  { to: "/town-info", label: "اطلاعات شهرک صنعتی", icon: <InfoIcon /> },
+];
+
+/** The menu of the contract registration agent (مأمور ثبت قرارداد): the contracts entry opens the new registration design. */
+export const landsAgentNavItems: NavItem[] = navItems.map((item) =>
+  item.to === "/financial" ? { ...item, to: "/contract-registration" } : item,
+);
+
+/** The menu of the company verification agent (مأمور تأیید شرکت): industrial units opens its own page. */
+export const companiesRegistererNavItems: NavItem[] = navItems.map((item) =>
+  item.to === "/industrial-units" ? { ...item, to: "/company-units", label: "واحدهای صنعتی" } : item,
+);

@@ -42,7 +42,7 @@ export function ConfirmModal({
           <Modal.Body className="p-0">
             <p className="text-sm">{message}</p>
           </Modal.Body>
-          <Modal.Footer className="justify-start gap-2 p-0 pt-4">
+          <Modal.Footer className="justify-end gap-2 p-0 pt-4">
             <Button
               className="rounded-full px-4"
               isDisabled={isDisabled}

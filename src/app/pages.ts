@@ -8,10 +8,13 @@ export const pages = {
   ContractsPage: () => import("@/features/contracts/pages/ContractsPage"),
   ContractDetailPage: () => import("@/features/contracts/pages/ContractDetailPage"),
   HrPage: () => import("@/features/hr/pages/HrPage"),
+  ContractRegistrationPage: () =>
+    import("@/features/contract-registration/pages/ContractRegistrationPage"),
   FeePage: () => import("@/features/fee/pages/FeePage"),
   ExitBillPage: () => import("@/features/exit-bill/pages/ExitBillPage"),
   SafetyStatusPage: () => import("@/features/safety-status/pages/SafetyStatusPage"),
   IndustrialUnitsPage: () => import("@/features/industrial-units/pages/IndustrialUnitsPage"),
+  CompanyUnitsPage: () => import("@/features/company-units/pages/CompanyUnitsPage"),
   OfficeAutomationPage: () => import("@/features/office-automation/pages/OfficeAutomationPage"),
   OfficeCorrespondencePage: () =>
     import("@/features/office-automation/pages/OfficeCorrespondencePage"),

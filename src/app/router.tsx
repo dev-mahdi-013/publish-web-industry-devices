@@ -1,8 +1,11 @@
 import { createBrowserRouter, Navigate } from "react-router";
+import { lazy, Suspense } from "react";
 import { ComingSoonPage } from "@/pages/ComingSoonPage";
 import { FullScreenLoader } from "@/shared/components/FullScreenLoader";
-import { GuestOnly, RequireAuth } from "./guards";
+import { GuestOnly, RequireAppRole, RequireAuth } from "./guards";
 import { DashboardLayout } from "./layouts/dashboard/DashboardLayout";
+import { useSessionStore } from "@/features/auth/stores/session.store";
+import { appRoleOf } from "@/shared/profile/roles";
 import { navItems } from "./layouts/dashboard/nav-items";
 import { RootLayout } from "./layouts/RootLayout";
 import { pages } from "./pages";
@@ -19,9 +22,30 @@ const sectionRoutes = navItems
       item.to !== "/safety-status" &&
       item.to !== "/industrial-units" &&
       item.to !== "/office-automation" &&
-      item.to !== "/town-info",
+      item.to !== "/town-info" &&
+      item.to !== "/contract-registration",
   )
   .map((item) => ({ path: item.to, Component: ComingSoonPage }));
+
+const DashboardPageLazy = lazy(async () => {
+  const mod = await pages.DashboardPage();
+  return { default: mod.DashboardPage };
+});
+
+function IndexRoute() {
+  const session = useSessionStore((state) => state.session);
+  const activeRoleId = useSessionStore((state) => state.activeRoleId);
+  const activeRole =
+    session?.user.roles.find((item) => item.id === activeRoleId) ?? session?.user.roles[0];
+  if (appRoleOf(activeRole) === "companies-registerer") {
+    return <Navigate replace to="/deputy-correspondence" />;
+  }
+  return (
+    <Suspense fallback={<FullScreenLoader />}>
+      <DashboardPageLazy />
+    </Suspense>
+  );
+}
 
 export const router = createBrowserRouter([
   {
@@ -48,11 +72,17 @@ export const router = createBrowserRouter([
             children: [
               {
                 index: true,
-                lazy: async () => ({ Component: (await pages.DashboardPage()).DashboardPage }),
+                element: <IndexRoute />,
               },
               {
                 path: "/hr",
                 lazy: async () => ({ Component: (await pages.HrPage()).HrPage }),
+              },
+              {
+                path: "/contract-registration",
+                lazy: async () => ({
+                  Component: (await pages.ContractRegistrationPage()).ContractRegistrationPage,
+                }),
               },
               {
                 path: "/financial",
@@ -73,6 +103,16 @@ export const router = createBrowserRouter([
               {
                 path: "/industrial-units",
                 lazy: async () => ({ Component: (await pages.IndustrialUnitsPage()).IndustrialUnitsPage }),
+              },
+              {
+                // Only for the company verification agent.
+                element: <RequireAppRole roles={["companies-registerer"]} />,
+                children: [
+                  {
+                    path: "/company-units",
+                    lazy: async () => ({ Component: (await pages.CompanyUnitsPage()).CompanyUnitsPage }),
+                  },
+                ],
               },
               {
                 path: "/office-automation",

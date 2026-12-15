@@ -75,7 +75,7 @@ export function ThinScrollMenu({ className, ...props }: ThinScrollMenuProps) {
       {thumb.visible && (
         <div
           aria-hidden
-          className="absolute end-0.5 w-[3px] cursor-grab touch-none rounded-full bg-black/25 hover:bg-black/40"
+          className="absolute end-0 w-[4px] cursor-grab touch-none rounded-full bg-black/25 hover:bg-black/40"
           style={{ top: thumb.top, height: thumb.height }}
           onPointerDown={startDrag}
         />

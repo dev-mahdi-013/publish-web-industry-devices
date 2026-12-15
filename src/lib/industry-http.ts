@@ -9,6 +9,7 @@ const messages: Record<string, string> = {
   "town not found": "شهرک صنعتی پیدا نشد",
   "company not found": "شرکت پیدا نشد",
   "land not found": "زمین صنعتی پیدا نشد",
+  "lands management locked until poll end": "مدیریت اراضی تا پایان انتخابات قفل است",
   "invoice not found": "فاکتور پیدا نشد",
   "no exit bill found with this id": "قبض خروجی با این شناسه پیدا نشد",
   "no safety data found for this company in land":

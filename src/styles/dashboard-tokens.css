@@ -29,6 +29,8 @@
   --dash-success-tint: #e7f8ef;
   /* Outline of the status pill of the industrial unit cards. */
   --dash-success-border: #b9e6c9;
+  /* Default background of the town list radio buttons. */
+  --dash-radio-bg: #ebebec;
   /* Row checkbox of the tables (its selected fill is --dash-action). */
   --dash-checkbox: #f9f9f9;
   --dash-checkbox-border: #c1c1c1;
