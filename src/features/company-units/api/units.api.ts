@@ -26,6 +26,7 @@ type ApiLand = {
   _id?: string;
   landId: string;
   townId?: string;
+  townName?: string;
   province?: number;
   landCodeId?: string;
   landMeterage?: number;
@@ -99,7 +100,11 @@ const usage = (value?: number | string) => {
   return Number.isFinite(code) ? (usageLabels[code] ?? String(value)) : String(value);
 };
 
-function unitOf(land: ApiLand, index: number, company: ApiCompany): CompanyUnit {
+function unitOf(
+  land: ApiLand,
+  index: number,
+  company: ApiCompany,
+): CompanyUnit {
   // The contact fields come from the land when the service sends them.
   const contact = land.communicationWays;
   const usageSource = land.companiesDetailed?.[0]?.industrialUse ?? land.industrialUse ?? company.industrialUse;
@@ -111,13 +116,17 @@ function unitOf(land: ApiLand, index: number, company: ApiCompany): CompanyUnit 
     title: companyFaName(company.name),
     // A land whose lease has ended is not active any more.
     status: land.endDate ? unitStatusLabels.inactive : unitStatusLabels.active,
+    startDate: typeof land.startDate === "number" ? land.startDate : 0,
     date: landDate(land),
     employeesCount: typeof land.employeesCount === "number" ? land.employeesCount : null,
     usageCode: usageCodeOf(usageSource),
     isOwner: typeof land.isOwner === "boolean" ? land.isOwner : null,
     fields: [
-      // The companies list sends the town id only; its name is not in this response.
-      { label: unitFieldLabels.town, value: EMPTY },
+      // The companies list sends the town id only, so the name comes from the towns list.
+      {
+        label: unitFieldLabels.town,
+        value: text(land.townName),
+      },
       { label: unitFieldLabels.landCode, value: text(land.landCodeId) },
       { label: unitFieldLabels.meterage, value: meterage(land.landMeterage) },
       { label: unitFieldLabels.employees, value: employees(land.employeesCount), editable: true },
@@ -133,7 +142,12 @@ function unitOf(land: ApiLand, index: number, company: ApiCompany): CompanyUnit 
 const rawName = (value: string | undefined) => (value ?? "").trim();
 
 function toRow(company: ApiCompany): CompanyUnitRow {
-  const lands = company.lands ?? [];
+  const lands = [...(company.lands ?? [])].sort((a, b) => {
+    const aInactive = !!a.endDate;
+    const bInactive = !!b.endDate;
+    if (aInactive !== bInactive) return aInactive ? 1 : -1;
+    return (a.startDate ?? 0) - (b.startDate ?? 0);
+  });
   const type = company.identityCodes?.type?.toLowerCase();
   const name = company.name;
 
@@ -170,6 +184,84 @@ export async function fetchCompanyUnits(
     { page, searchKeyword: searchKeyword.trim() || undefined },
     (company) => toRow(company),
   );
+}
+
+/**
+ * Reads the company row from an edit/add response, so the list needs no new `readCompanies`
+ * request. Returns null when the response does not carry a full company.
+ */
+export function companyRowFromPayload(payload: unknown): CompanyUnitRow | null {
+  if (!payload || typeof payload !== "object") return null;
+  const record = payload as Record<string, unknown>;
+  const candidates = [record.company, record.data, payload];
+  const found = candidates.find(
+    (item): item is ApiCompany =>
+      !!item &&
+      typeof item === "object" &&
+      typeof (item as ApiCompany)._id === "string" &&
+      ("name" in item || "lands" in item || "identityCodes" in item),
+  );
+  if (!found) return null;
+  return toRow(found);
+}
+
+/**
+ * Builds the new land card from an `addToLand` response. The response carries the linked land
+ * (with its town), so the list needs no new `readCompanies` request.
+ */
+export function addedUnitFromPayload(
+  payload: unknown,
+  row: CompanyUnitRow,
+  input: LandLinkInput,
+  landId: string,
+): CompanyUnit | null {
+  if (!payload || typeof payload !== "object") return null;
+  const record = payload as Record<string, unknown>;
+  const candidate = (record.land ?? record.data ?? payload) as Record<string, unknown>;
+  if (!candidate || typeof candidate !== "object") return null;
+
+  const town = candidate.town as Record<string, unknown> | string | undefined;
+  const townName =
+    typeof candidate.townName === "string"
+      ? candidate.townName
+      : typeof town === "string"
+        ? town
+        : typeof town?.name === "string"
+          ? town.name
+          : typeof town?.fa === "string"
+            ? town.fa
+            : undefined;
+
+  const land: ApiLand = {
+    _id: typeof candidate._id === "string" ? candidate._id : undefined,
+    landId: typeof candidate.landId === "string" ? candidate.landId : landId,
+    townId: typeof candidate.townId === "string" ? candidate.townId : undefined,
+    townName: townName,
+    landCodeId:
+      typeof candidate.landCodeId === "string"
+        ? candidate.landCodeId
+        : typeof candidate.codeId === "string"
+          ? candidate.codeId
+          : undefined,
+    landMeterage:
+      typeof candidate.landMeterage === "number"
+        ? candidate.landMeterage
+        : typeof candidate.meterage === "number"
+          ? candidate.meterage
+          : undefined,
+    employeesCount: input.employeesCount,
+    industrialUse: input.industrialUse,
+    isOwner: input.isOwner,
+    startDate: typeof candidate.startDate === "number" ? candidate.startDate : Date.now(),
+    endDate: typeof candidate.endDate === "number" ? candidate.endDate : undefined,
+    communicationWays: candidate.communicationWays as ApiLand["communicationWays"],
+  };
+  const company: ApiCompany = {
+    _id: row.id,
+    name: { fa: row.nameFa, en: row.nameEn },
+    industrialUse: input.industrialUse,
+  };
+  return unitOf(land, row.units.length, company);
 }
 
 export type FoundLand = {
@@ -223,11 +315,8 @@ export type CompanyEditInput = {
 
 /** `POST /cr/companies/{companyId}/edit` with the names and the identity code. */
 export function updateCompany(companyId: string, input: CompanyEditInput) {
-  // The docs use `nationalCode` for real persons; legal entities use `nationalId`, as in createCompany.
-  const data =
-    input.identity === "Real"
-      ? { nationalCode: input.identityNumber }
-      : { nationalId: input.identityNumber };
+  // The service expects `nationalId` for both real persons and legal entities.
+  const data = { nationalId: input.identityNumber };
 
   return industryHttp(`/cr/companies/${companyId}/edit`, {
     method: "POST",
@@ -255,11 +344,8 @@ export async function createCompany(
   input: CreateCompanyInput,
   idempotencyKey = crypto.randomUUID(),
 ) {
-  // The docs use `nationalCode` for real persons; legal entities use `nationalId`, as in edit.
-  const data =
-    input.identity === "Real"
-      ? { nationalCode: input.identityNumber }
-      : { nationalId: input.identityNumber };
+  // The service expects `nationalId` for both real persons and legal entities.
+  const data = { nationalId: input.identityNumber };
 
   return industryHttp("/cr/companies/createCompany", {
     method: "POST",

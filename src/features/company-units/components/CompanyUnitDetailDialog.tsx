@@ -1,8 +1,10 @@
-import { Button, Modal } from "@heroui/react";
+import { Button, Modal, Popover } from "@heroui/react";
 import { CloseIcon } from "@solar-icons/react/linear/close";
 import { PenIcon } from "@solar-icons/react/linear/pen";
+import { useRef, useState } from "react";
 import calendarIconUrl from "@/assets/images/icons/calendar.svg";
 import { cn } from "@/lib/cn";
+import { OpaqueBackdrop } from "@/shared/components/OpaqueBackdrop";
 import type { CompanyUnit, CompanyUnitRow } from "../data";
 import { unitDialogLabels, unitEditLabels, unitStatusLabels } from "../constants";
 
@@ -29,13 +31,29 @@ function FieldRow({ label, value, onEdit }: { label: string; value: string; onEd
 
 type LandCardProps = {
   unit: CompanyUnit;
-  onRemove?: (unit: CompanyUnit) => void;
+  onRemove?: (unit: CompanyUnit) => void | Promise<unknown>;
   onEdit?: (unit: CompanyUnit) => void;
 };
 
 /** One land card of the dialog: status pill, date and title in the header, then its field rows. */
 function LandCard({ unit, onRemove, onEdit }: LandCardProps) {
   const isInactive = unit.status === unitStatusLabels.inactive;
+  const [isConfirmOpen, setConfirmOpen] = useState(false);
+  const [isRemoving, setRemoving] = useState(false);
+  const removeTriggerRef = useRef<HTMLButtonElement>(null);
+
+  const confirmRemove = async () => {
+    if (!onRemove) return;
+    setRemoving(true);
+    try {
+      await onRemove(unit);
+      setConfirmOpen(false);
+    } catch {
+      // The mutation error already surfaces the backend message; keep the popover open.
+    } finally {
+      setRemoving(false);
+    }
+  };
 
   return (
     <div
@@ -45,15 +63,54 @@ function LandCard({ unit, onRemove, onEdit }: LandCardProps) {
       )}
       dir="rtl"
     >
-      {onRemove && (
-        <button
-          aria-label={`${unitDialogLabels.removeLand} ${unit.title}`}
-          className="absolute -top-2 -start-2 z-10 flex size-7 cursor-pointer items-center justify-center rounded-full bg-(--dash-danger) text-white transition-opacity hover:opacity-90"
-          type="button"
-          onClick={() => onRemove(unit)}
-        >
-          <CloseIcon className="size-3" />
-        </button>
+      {onRemove && !isInactive && (
+        <>
+          <OpaqueBackdrop isOpen={isConfirmOpen} />
+          <Popover isOpen={isConfirmOpen} onOpenChange={setConfirmOpen}>
+            <button
+              ref={removeTriggerRef}
+              aria-expanded={isConfirmOpen}
+              aria-label={`${unitDialogLabels.removeLand} ${unit.title}`}
+              className="absolute -top-2 -start-2 z-10 flex size-7 cursor-pointer items-center justify-center rounded-full bg-(--dash-danger) text-white transition-opacity hover:opacity-90"
+              type="button"
+              onClick={() => setConfirmOpen(!isConfirmOpen)}
+            >
+              <CloseIcon className="size-3" />
+            </button>
+            <Popover.Content
+              className="w-[256px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl! bg-white shadow-(--box-shadow)"
+              offset={8}
+              placement="bottom end"
+              shouldFlip
+              triggerRef={removeTriggerRef}
+            >
+              <Popover.Dialog className="relative py-4 ps-4 pe-2 outline-none" dir="rtl">
+                <p className="text-sm">آیا حذف {unit.title} را تأیید می‌کنید؟</p>
+                <div className="flex justify-end gap-2 pt-6">
+                  <Button
+                    className="rounded-full px-4"
+                    isDisabled={isRemoving}
+                    isPending={isRemoving}
+                    size="sm"
+                    variant="danger"
+                    onPress={confirmRemove}
+                  >
+                    حذف
+                  </Button>
+                  <Button
+                    className="rounded-full px-4"
+                    isDisabled={isRemoving}
+                    size="sm"
+                    variant="secondary"
+                    onPress={() => setConfirmOpen(false)}
+                  >
+                    لغو
+                  </Button>
+                </div>
+              </Popover.Dialog>
+            </Popover.Content>
+          </Popover>
+        </>
       )}
 
       <div className="flex items-center gap-2 px-1 pb-2">
@@ -82,7 +139,7 @@ function LandCard({ unit, onRemove, onEdit }: LandCardProps) {
             key={field.label}
             label={field.label}
             value={field.value}
-            onEdit={field.editable && onEdit ? () => onEdit(unit) : undefined}
+            onEdit={!isInactive && field.editable && onEdit ? () => onEdit(unit) : undefined}
           />
         ))}
       </div>

@@ -1,4 +1,4 @@
-import { Button, Checkbox, Modal, Radio, RadioGroup, Spinner } from "@heroui/react";
+import { Button, Checkbox, Modal, Radio, RadioGroup, ScrollShadow, Spinner } from "@heroui/react";
 import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { cn } from "@/lib/cn";
@@ -116,9 +116,12 @@ export function AddCompanyUnitDialog({ isOpen, onOpenChange }: AddCompanyUnitDia
   const showErrors = isOpen && !isClosing;
   const faNameError =
     showErrors && touched.faName && form.faName.trim() === "" ? "نام واحد صنعتی را وارد کنید" : null;
+  // The code is «شناسه ملی» for a legal person and «کد ملی» for a real person.
+  const identityNumberLabel =
+    form.identity === "Legal" ? "شناسه ملی" : unitCreateLabels.identityNumber;
   const identityNumberError =
     showErrors && touched.identityNumber && !/^\d+$/.test(form.identityNumber.trim())
-      ? "کد ملی را درست وارد کنید"
+      ? `${identityNumberLabel} را درست وارد کنید`
       : null;
   const employeesError =
     showErrors &&
@@ -228,8 +231,8 @@ export function AddCompanyUnitDialog({ isOpen, onOpenChange }: AddCompanyUnitDia
                     در حال جستجو...
                   </div>
                 ) : results.length > 0 ? (
-                  <div className="relative">
-                    <div className="grid auto-cols-[173px] grid-flow-col gap-3 overflow-x-auto">
+                  <ScrollShadow orientation="horizontal" className="w-full" size={40}>
+                    <div className="flex w-max flex-nowrap items-stretch gap-3">
                     {results.map((row) => {
                       const isSelected = selected?.id === row.id;
                       const name = row.nameFa || row.company;
@@ -238,7 +241,7 @@ export function AddCompanyUnitDialog({ isOpen, onOpenChange }: AddCompanyUnitDia
                           key={row.id}
                           aria-label={name}
                           className={cn(
-                            "group w-[173px] cursor-pointer rounded-[16px] border px-4 py-3 text-start transition-colors",
+                            "group w-[173px] shrink-0 cursor-pointer rounded-[16px] border px-4 py-3 text-start transition-colors",
                             isSelected
                               ? "border-(--dash-action) bg-white"
                               : "border-transparent bg-(--field-muted) hover:bg-(--dash-track)",
@@ -275,22 +278,7 @@ export function AddCompanyUnitDialog({ isOpen, onOpenChange }: AddCompanyUnitDia
                       );
                     })}
                     </div>
-                    <div
-                      aria-hidden
-                      className="pointer-events-none absolute inset-y-0 right-0 w-12"
-                      style={{
-                        background: "linear-gradient(270deg, rgba(255, 255, 255, 0) 0%, #FFFFFF 100%)",
-                        transform: "rotate(-180deg)",
-                      }}
-                    />
-                    <div
-                      aria-hidden
-                      className="pointer-events-none absolute inset-y-0 left-0 w-12"
-                      style={{
-                        background: "linear-gradient(270deg, rgba(255, 255, 255, 0) 0%, #FFFFFF 100%)",
-                      }}
-                    />
-                  </div>
+                  </ScrollShadow>
                 ) : searchKeyword.trim().length >= 3 && companySearch.isSuccess ? (
                   <p className="text-caption text-(--dash-muted)">{unitCreateLabels.emptySearch}</p>
                 ) : null}
@@ -337,9 +325,9 @@ export function AddCompanyUnitDialog({ isOpen, onOpenChange }: AddCompanyUnitDia
                   <FormTextField
                     error={identityNumberError}
                     inputMode="numeric"
-                    label={unitCreateLabels.identityNumber}
+                    label={identityNumberLabel}
                     ltr
-                    placeholder={unitCreateLabels.identityNumber}
+                    placeholder={identityNumberLabel}
                     value={form.identityNumber}
                     onBlur={() => setTouched((prev) => ({ ...prev, identityNumber: true }))}
                     onChange={(value) =>
@@ -368,7 +356,13 @@ export function AddCompanyUnitDialog({ isOpen, onOpenChange }: AddCompanyUnitDia
                 onChange={handleCodeChange}
               />
               <p className="text-center text-caption text-(--dash-muted)">{unitCreateLabels.landHint}</p>
-              {showErrors && formError && (
+              {lookup.isPending && (
+                <div className="flex items-center justify-center gap-2 py-1 text-caption text-(--dash-muted)">
+                  <Spinner size="sm" />
+                  در حال جستجو...
+                </div>
+              )}
+              {showErrors && formError && !lookup.isPending && (
                 <p className="text-center text-caption text-(--dash-danger)">{formError}</p>
               )}
             </div>

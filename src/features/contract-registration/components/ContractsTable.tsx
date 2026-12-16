@@ -1,6 +1,7 @@
 import { Input, Spinner, Table, TextField } from "@heroui/react";
 import { useRef, type ReactNode } from "react";
 import { useFillHeight } from "@/shared/hooks/useFillHeight";
+import { formatNumberInput, useNumberField } from "@/shared/hooks/useNumberField";
 import type { ContractRow } from "../data";
 
 type ContractsTableProps = {
@@ -9,6 +10,8 @@ type ContractsTableProps = {
   /** The row whose detail code is being edited, if any. */
   editingId: string | null;
   draftCode: string;
+  /** The metrage being edited on the selected row. */
+  draftArea: string;
   /** Rows of the mobile feed; it grows as the user scrolls. */
   mobileRows: ContractRow[];
   /** Rendered after the mobile cards, e.g. the sentinel of the endless feed. */
@@ -19,6 +22,7 @@ type ContractsTableProps = {
   emptyMessage?: ReactNode;
   onSelect: (id: string) => void;
   onDraftChange: (value: string) => void;
+  onDraftAreaChange: (value: string) => void;
 };
 
 const headerCellClassName =
@@ -26,38 +30,74 @@ const headerCellClassName =
 const cellClassName = "py-4 text-sm whitespace-nowrap";
 
 /** Code of a row: the edit input while editing, a grey box when selected, plain text otherwise. */
-function CodeValue({ row, isSelected, isEditing, draftCode, onDraftChange }: {
+function NumberInput({
+  ariaLabel,
+  value,
+  maxLength,
+  autoFocus,
+  onChange,
+}: {
+  ariaLabel: string;
+  value: string;
+  maxLength?: number;
+  autoFocus?: boolean;
+  onChange: (value: string) => void;
+}) {
+  const field = useNumberField(value, onChange, maxLength);
+  return (
+    <TextField
+      aria-label={ariaLabel}
+      autoFocus={autoFocus}
+      value={field.value}
+      onChange={field.onChange}
+    >
+      <Input
+        className="input-ltr-type h-8 w-40 rounded-xl bg-(--field-muted) px-3 text-left text-sm text-(--dash-ink)"
+        inputMode="numeric"
+        dir="ltr"
+        onClick={(event) => event.stopPropagation()}
+      />
+    </TextField>
+  );
+}
+
+function CodeValue({ row, isEditing, draftCode, onDraftChange }: {
   row: ContractRow;
-  isSelected: boolean;
   isEditing: boolean;
   draftCode: string;
   onDraftChange: (value: string) => void;
 }) {
   if (isEditing) {
     return (
-      <TextField
-        aria-label="کد تفصیلی"
+      <NumberInput
+        ariaLabel="کد تفصیلی"
         autoFocus
+        maxLength={8}
         value={draftCode}
         onChange={onDraftChange}
-      >
-        <Input
-          className="h-8 w-40 rounded-xl bg-(--field-muted) px-3 text-sm text-(--dash-ink)"
-          dir="ltr"
-          onClick={(event) => event.stopPropagation()}
-        />
-      </TextField>
+      />
     );
   }
-  if (isSelected) {
-    // The selected row shows its code in a grey box, as in the design.
+  return <>{formatNumberInput(row.code)}</>;
+}
+
+/** Metrage of a row: an editable input while editing, plain text otherwise. */
+function AreaValue({ row, isEditing, draftArea, onDraftAreaChange }: {
+  row: ContractRow;
+  isEditing: boolean;
+  draftArea: string;
+  onDraftAreaChange: (value: string) => void;
+}) {
+  if (isEditing) {
     return (
-      <span className="inline-block rounded-xl border border-(--dash-border) bg-(--dash-track) px-3 py-1">
-        {row.code}
-      </span>
+      <NumberInput
+        ariaLabel="متراژ"
+        value={draftArea}
+        onChange={onDraftAreaChange}
+      />
     );
   }
-  return <>{row.code}</>;
+  return <>{row.area.toLocaleString("en-US")}</>;
 }
 
 /**
@@ -69,12 +109,14 @@ export function ContractsTable({
   selectedId,
   editingId,
   draftCode,
+  draftArea,
   mobileRows,
   mobileFooter,
   isLoading = false,
   emptyMessage,
   onSelect,
   onDraftChange,
+  onDraftAreaChange,
 }: ContractsTableProps) {
   // The table body only re-renders its cells when the item objects change, so the selection and
   // the editing state travel inside the items.
@@ -84,6 +126,7 @@ export function ContractsTable({
       isSelected: row.id === selectedId,
       isEditing: row.id === editingId,
       draftCode: row.id === editingId ? draftCode : "",
+      draftArea: row.id === editingId ? draftArea : "",
     }));
   const items = decorate(rows);
   const mobileItems = decorate(mobileRows);
@@ -125,12 +168,18 @@ export function ContractsTable({
                       <CodeValue
                         draftCode={row.draftCode}
                         isEditing={row.isEditing}
-                        isSelected={row.isSelected}
                         row={row}
                         onDraftChange={onDraftChange}
                       />
                     </Table.Cell>
-                    <Table.Cell className={cellClassName}>{row.area.toLocaleString("en-US")}</Table.Cell>
+                    <Table.Cell className={cellClassName}>
+                      <AreaValue
+                        draftArea={row.draftArea}
+                        isEditing={row.isEditing}
+                        row={row}
+                        onDraftAreaChange={onDraftAreaChange}
+                      />
+                    </Table.Cell>
                   </Table.Row>
                 )}
               </Table.Body>
@@ -158,7 +207,6 @@ export function ContractsTable({
                 <CodeValue
                   draftCode={row.draftCode}
                   isEditing={row.isEditing}
-                  isSelected={row.isSelected}
                   row={row}
                   onDraftChange={onDraftChange}
                 />
@@ -166,7 +214,14 @@ export function ContractsTable({
             </div>
             <div className="flex items-center justify-between gap-3">
               <span className="shrink-0 text-caption text-(--dash-muted)">متراژ(متر)</span>
-              <span className="min-w-0 text-label text-foreground">{row.area.toLocaleString("en-US")}</span>
+              <span className="min-w-0 text-label text-foreground">
+                <AreaValue
+                  draftArea={row.draftArea}
+                  isEditing={row.isEditing}
+                  row={row}
+                  onDraftAreaChange={onDraftAreaChange}
+                />
+              </span>
             </div>
           </article>
         ))}

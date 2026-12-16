@@ -184,6 +184,8 @@ type ApiLetter = {
   linkedCompanies?: unknown[];
   company?: unknown;
   linkSendTarget?: unknown;
+  /** The draft's recipient company, as the API returns it: `{ to: "Company", data: { companyName } }`. */
+  linkTarget?: unknown;
   seen?: unknown;
   updatedDate?: number | string;
   updated_date?: number | string;
@@ -498,7 +500,7 @@ function toOfficeLetter(raw: ApiLetter, tab: LetterTabId, index: number): Office
       (Array.isArray(item.linkedCompanies) && item.linkedCompanies.length > 0) ||
       item.company
     ),
-    linkSendTarget: item.linkSendTarget,
+    linkSendTarget: item.linkSendTarget ?? item.linkTarget,
     seen: (() => {
       const seen = item.seen ?? raw.seen;
       return seen && typeof seen === "object" && !Array.isArray(seen)
@@ -599,6 +601,8 @@ export type LetterDraftValues = {
   isConfidential: boolean;
  date?: string;
   files: LetterUpload[];
+  /** The recipient company of the draft, sent as `linkTarget` (docs: draft/new). */
+  linkTarget?: { to: "Company"; data: { companyId: string } };
 };
 
 /** Send targets documented in the town docs (`letter/{id}/send`). */
@@ -674,6 +678,7 @@ export async function saveLetterDraft(
     priority: PRIORITY_CODE[values.priority],
     isConfidential: values.isConfidential,
     files: values.files,
+    linkTarget: values.linkTarget,
   };
 
   if (draftId) {

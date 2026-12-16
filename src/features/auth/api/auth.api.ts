@@ -38,6 +38,7 @@ type ApiRole = {
   /** Scope name of the role: a town name for town roles, a company name for company roles. */
   townName?: string;
   town?: { name?: string };
+  townDeputyHaveAccess?: boolean;
   companyName?: string;
   company?: { name?: string };
 };
@@ -48,6 +49,7 @@ type OtpVerifyResponse = {
   tokenId: string;
   sessionToken: string;
   roles?: ApiRole[];
+  townDeputyHaveAccess?: boolean;
 };
 
 type ApiSessionDevice = {
@@ -204,7 +206,14 @@ export const authApi = {
     return {
       accessToken: data.sessionToken,
       tokenId: data.tokenId,
-      user: { name: data.name, phone: data.phone, roles: (data.roles ?? []).map(toUserRole) },
+      user: {
+        name: data.name,
+        phone: data.phone,
+        roles: (data.roles ?? []).map(toUserRole),
+        townDeputyHaveAccess:
+          data.townDeputyHaveAccess === true ||
+          (data.roles ?? []).some((role) => role.townDeputyHaveAccess === true),
+      },
     };
   },
 

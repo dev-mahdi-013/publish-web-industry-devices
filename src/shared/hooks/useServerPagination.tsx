@@ -10,11 +10,19 @@ import type { Paginated } from "@/shared/types/api";
  * back from a letter page reads that page first, then fills the earlier ones in the background so
  * «قبلی» has rows too.
  */
+export type ServerListOptions = {
+  staleTime?: number;
+  refetchOnMount?: boolean | "always";
+  refetchOnWindowFocus?: boolean;
+  refetchOnReconnect?: boolean;
+};
+
 export function useServerList<T>(
   queryKey: readonly unknown[],
   fetchPage: (page: number) => Promise<Paginated<T>>,
   enabled = true,
   startPage = 1,
+  options: ServerListOptions = {},
 ) {
   const queryClient = useQueryClient();
   const query = useInfiniteQuery({
@@ -24,11 +32,12 @@ export function useServerList<T>(
     getNextPageParam: (lastPage) =>
       lastPage.page < lastPage.totalPages ? lastPage.page + 1 : undefined,
     enabled,
-    // The rows are read again on every mount and every return to the tab, never from an old copy.
-    staleTime: 0,
-    refetchOnMount: "always",
-    refetchOnWindowFocus: true,
-    refetchOnReconnect: true,
+    // The rows are read again on every mount and every return to the tab, never from an old copy,
+    // unless the caller keeps the cached copy.
+    staleTime: options.staleTime ?? 0,
+    refetchOnMount: options.refetchOnMount ?? "always",
+    refetchOnWindowFocus: options.refetchOnWindowFocus ?? true,
+    refetchOnReconnect: options.refetchOnReconnect ?? true,
   });
 
   // Kept in ascending order, so the first page is the lowest one and the last is the highest.

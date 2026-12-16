@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Button, Spinner } from "@heroui/react";
 import { getErrorMessage } from "@/lib/http";
-import { ConfirmModal } from "@/shared/components/ConfirmModal";
 import { FeedLoader } from "@/shared/components/MobileFeed";
 import { SearchField } from "@/shared/components/SearchField";
 import { SimplePagination } from "@/shared/components/SimplePagination";
@@ -18,12 +17,10 @@ import { CompanyUnitDetailDialog } from "../components/CompanyUnitDetailDialog";
 import { CompanyUnitCard, CompanyUnitsTable } from "../components/CompanyUnitsTable";
 import { EditCompanyDialog } from "../components/EditCompanyDialog";
 import { EditLandDialog } from "../components/EditLandDialog";
-import { unitDialogLabels, unitPageLabels } from "../constants";
-import type { CompanyUnit, CompanyUnitRow } from "../data";
+import { unitPageLabels } from "../constants";
+import type { CompanyUnitRow } from "../data";
 import { useRemoveLandFromCompany } from "../hooks/useCompanyLandMutations";
 import { useCompanyUnits } from "../hooks/useCompanyUnits";
-
-type PendingRemoval = { company: CompanyUnitRow; unit: CompanyUnit };
 
 /** Companies of the industrial town with their lands, read from the companies registerer API. */
 export function CompanyUnitsPage() {
@@ -36,7 +33,6 @@ export function CompanyUnitsPage() {
   const [editingLandId, setEditingLandId] = useState<number | null>(null);
   const [addLandFor, setAddLandFor] = useState<CompanyUnitRow | null>(null);
   const [isAddUnitOpen, setAddUnitOpen] = useState(false);
-  const [pendingRemoval, setPendingRemoval] = useState<PendingRemoval | null>(null);
 
   // The search goes to the server after a short pause, so typing does not send a request per key.
   const trimmedQuery = query.trim();
@@ -139,8 +135,9 @@ export function CompanyUnitsPage() {
         onOpenChange={(isOpen) => {
           if (!isOpen) setSelectedId(null);
         }}
-        onRemoveLand={(unit) => {
-          if (selected) setPendingRemoval({ company: selected, unit });
+        onRemoveLand={async (unit) => {
+          if (!selected) return;
+          await removeLand.mutateAsync({ companyId: selected.id, landId: unit.landId });
         }}
       />
 
@@ -171,23 +168,6 @@ export function CompanyUnitsPage() {
         }}
       />
 
-      <ConfirmModal
-        confirmLabel={unitDialogLabels.removeLand}
-        confirmVariant="danger"
-        isOpen={pendingRemoval !== null}
-        isPending={removeLand.isPending}
-        message={`این زمین از شرکت ${pendingRemoval?.company.company ?? ""} جدا شود؟`}
-        onConfirm={() => {
-          if (!pendingRemoval) return;
-          removeLand.mutate(
-            { companyId: pendingRemoval.company.id, landId: pendingRemoval.unit.landId },
-            { onSuccess: () => setPendingRemoval(null) },
-          );
-        }}
-        onOpenChange={(isOpen) => {
-          if (!isOpen) setPendingRemoval(null);
-        }}
-      />
     </div>
   );
 }

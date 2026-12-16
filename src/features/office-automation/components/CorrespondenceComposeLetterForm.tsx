@@ -1,11 +1,11 @@
-import { Button, Checkbox, FieldError, Input, Label, Modal, Spinner, TextField } from "@heroui/react";
+import { Button, Checkbox, FieldError, Input, Label, Modal, TextField } from "@heroui/react";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/cn";
 import { ApiError, getErrorMessage } from "@/lib/http";
 import { toast } from "@heroui/react";
 import { FormTextField } from "@/shared/components/FormTextField";
-import { SearchField } from "@/shared/components/SearchField";
+import { SearchableComboboxField } from "@/shared/components/SearchableComboboxField";
 import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
 import { SelectField } from "@/shared/components/SelectField";
 import {
@@ -35,6 +35,7 @@ import { PaperclipIcon } from "@solar-icons/react/linear/paperclip";
 import { LetterFileDropzone } from "./LetterFileDropzone";
 import { LetterEditor } from "./LetterEditor";
 import { SendToDialog } from "./SendToDialog";
+import { requiresSendConfirmation, SEND_CONFIRMATION_MESSAGE } from "../utils/letterPermissions";
 
 export type ComposeLetterValues = {
   title: string;
@@ -111,6 +112,8 @@ export function CorrespondenceComposeLetterForm({
   const [downloadingFileId, setDownloadingFileId] = useState<string | null>(null);
   const [removingFileId, setRemovingFileId] = useState<string | null>(null);
   const [isSendOpen, setSendOpen] = useState(false);
+  // Recipients waiting for the person's confirmation before the letter is sent.
+  const [pendingRecipients, setPendingRecipients] = useState<string[] | null>(null);
   const [draftId, setDraftId] = useState<string | null>(null);
   const [isSaving, setSaving] = useState(false);
   const [isDeleting, setDeleting] = useState(false);
@@ -118,15 +121,9 @@ export function CorrespondenceComposeLetterForm({
   const [error, setError] = useState("");
   // Field errors are shown only after the first save or send attempt.
   const [attempted, setAttempted] = useState(false);
-  // Errors of the new fields show after their blur too, like the add-agent dialog.
-  const [touched, setTouched] = useState({ number: false, company: false, description: false });
 
   const titleError = attempted && !title.trim() ? "عنوان نامه الزامی است" : "";
   const bodyError = attempted && !body.trim() ? "متن نامه الزامی است" : "";
-  const numberError = showNumber && touched.number && !number.trim() ? "شماره نامه را وارد کنید" : "";
-  const companyError = touched.company && !company.trim() ? "شرکت گیرنده را وارد کنید" : "";
-  const descriptionError =
-    touched.description && !description.trim() ? "توضیحات را وارد کنید" : "";
 
   const { role } = useActiveRole();
 
@@ -137,6 +134,22 @@ export function CorrespondenceComposeLetterForm({
   });
   const companyResults =
     delayedCompanyQuery.trim().length >= 3 ? (companySearchQuery.data ?? []) : [];
+  const companyOptions = companyResults.map((item) => ({ value: item.name, label: item.name }));
+  const companySelectedOptions =
+    company.trim() && !companyOptions.some((option) => option.value === company)
+      ? [...companyOptions, { value: company, label: company }]
+      : companyOptions;
+  const companySearch = {
+    options: companyOptions,
+    isSearching: companySearchQuery.isFetching,
+    emptyMessage:
+      trimmedCompanyQuery.length > 0 && trimmedCompanyQuery.length < 3
+        ? "حداقل ۳ کاراکتر وارد کنید"
+        : undefined,
+    onQueryChange: (query: string) => {
+      setCompanyQuery(query);
+    },
+  };
 
   // An attachment the draft already has is downloaded from the server.
   const downloadExisting = async (file: LetterAttachment) => {
@@ -185,7 +198,6 @@ export function CorrespondenceComposeLetterForm({
     setDraftId(null);
     setError("");
     setAttempted(false);
-    setTouched({ number: false, company: false, description: false });
     uploadsRef.current = new Map();
     idempotencyKeyRef.current = null;
   };
@@ -219,12 +231,19 @@ export function CorrespondenceComposeLetterForm({
     if (letter) {
       setTitle(letter.title && letter.title !== "---" ? letter.title : "");
       setNumber(letter.number && letter.number !== "---" ? letter.number : "");
+      // The recipient company is read from the linked send target; older drafts kept it in the sender field.
+      const linked = letter.linkSendTarget as
+        | { companyName?: string; data?: { companyName?: string } }
+        | undefined;
+      const linkedName = linked?.data?.companyName ?? linked?.companyName ?? "";
       const savedCompany =
-        letter.company && letter.company.trim()
-          ? letter.company
-          : letter.receiver && letter.receiver !== "---"
-            ? letter.receiver
-            : "";
+        linkedName.trim()
+          ? linkedName.trim()
+          : letter.company && letter.company.trim()
+            ? letter.company
+            : letter.receiver && letter.receiver !== "---"
+              ? letter.receiver
+              : "";
       setCompany(savedCompany);
       setCompanyQuery(savedCompany);
       setDescription(letter.body && letter.body !== "---" ? letter.body : "");
@@ -280,18 +299,11 @@ export function CorrespondenceComposeLetterForm({
 
   /** Returns the message of the first missing required field, or "" when the form can be saved. */
   const validate = () => {
-    if (
-      title.trim() &&
-      body.trim() &&
-      (!showNumber || number.trim()) &&
-      company.trim() &&
-      description.trim()
-    ) {
+    if (title.trim() && body.trim()) {
       return "";
     }
     setAttempted(true);
-    setTouched({ number: true, company: true, description: true });
-    return "عنوان، شماره، شرکت گیرنده، توضیحات و متن نامه را وارد کنید";
+    return "عنوان و متن نامه را وارد کنید";
   };
 
   /** Uploads the new attachments and saves the form as a draft; returns the draft id. */
@@ -308,13 +320,19 @@ export function CorrespondenceComposeLetterForm({
     const files = newFiles;
 
     if (!draftId) idempotencyKeyRef.current ??= crypto.randomUUID();
+    const companyName = company.trim();
+    const linkTarget =
+      designLayout && companyName
+        ? { to: "Company" as const, data: { companyId: await findCompanyId(companyName, role) } }
+        : undefined;
     const id = await saveLetterDraft(
       {
         title,
         body,
         bodyHtml,
         number: number.trim(),
-        company: company.trim(),
+        company: designLayout ? "" : companyName,
+        linkTarget,
         description: description.trim(),
         issueDate: Number(issueDate),
         priority,
@@ -376,6 +394,23 @@ export function CorrespondenceComposeLetterForm({
     }
   };
 
+  // For the listed roles the send waits for «تایید»; other roles send at once.
+  const requestSend = (recipients: string[]) => {
+    if (isSaving) return;
+    if (requiresSendConfirmation(role)) {
+      setPendingRecipients(recipients);
+      return;
+    }
+    void finish(recipients);
+  };
+
+  const confirmSend = () => {
+    const recipients = pendingRecipients;
+    if (!recipients) return;
+    setPendingRecipients(null);
+    void finish(recipients);
+  };
+
   return (
     <>
       {isSendOpen ? (
@@ -386,9 +421,33 @@ export function CorrespondenceComposeLetterForm({
           error={error}
           isSending={isSaving}
           onSave={submit}
-          onSend={finish}
+          onSend={requestSend}
         />
       ) : null}
+
+      {pendingRecipients !== null && (
+        <Modal.Backdrop
+          isOpen
+          variant="blur"
+          onOpenChange={(open) => !open && !isSaving && setPendingRecipients(null)}
+        >
+          <Modal.Container placement="center">
+            <Modal.Dialog aria-label="تایید ارسال" className="max-w-[420px] rounded-[24px] bg-white p-5" dir="rtl">
+              <Modal.Body className="flex flex-col gap-4 p-0">
+                <p className="text-base font-medium text-(--dash-ink)">{SEND_CONFIRMATION_MESSAGE}</p>
+                <div className="flex items-center justify-end gap-3">
+                  <Button className="rounded-full px-6" variant="secondary" isDisabled={isSaving} onPress={() => setPendingRecipients(null)}>
+                    لغو
+                  </Button>
+                  <Button className="rounded-full bg-(--dash-action) px-6 text-white" isDisabled={isSaving} onPress={confirmSend}>
+                    تایید
+                  </Button>
+                </div>
+              </Modal.Body>
+            </Modal.Dialog>
+          </Modal.Container>
+        </Modal.Backdrop>
+      )}
 
       <div className="flex min-w-0 flex-col gap-5" dir="rtl">
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 md:grid-cols-4">
@@ -504,8 +563,8 @@ export function CorrespondenceComposeLetterForm({
         )}
 
         {designLayout ? (
-          <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
-            <div className="xl:w-[340px] xl:shrink-0">
+          <div className="flex flex-col gap-5 2xl:flex-row 2xl:items-start 2xl:justify-between">
+            <div className="w-full 2xl:w-[340px] 2xl:shrink-0">
             <LetterFileDropzone
               showFiles={false}
               files={attachments}
@@ -529,22 +588,21 @@ export function CorrespondenceComposeLetterForm({
             </div>
 
             <div className="flex min-w-0 flex-1 flex-col gap-2">
-              <div className={cn("flex flex-wrap items-start gap-4", showNumber ? "order-2" : "order-1")}>
-                <div className={showNumber ? "max-w-[277px] flex-1" : "flex-1"}>
+              <div className={cn("flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:gap-4", showNumber ? "order-2" : "order-1")}>
+                <div className={showNumber ? "w-full min-w-0 sm:w-[300px] sm:flex-none" : "w-full min-w-0 sm:flex-1"}>
                   <FormTextField
+                    className="!h-9"
                     label="توضیحات"
                     name="description"
                     placeholder="توضیحات"
                     value={description}
-                    error={descriptionError}
-                    onBlur={() => setTouched((prev) => ({ ...prev, description: true }))}
                     onChange={setDescription}
                   />
                 </div>
                 {showNumber && (
                   <Checkbox
                     aria-label="این نامه محرمانه است"
-                    className="group mt-9 justify-self-start"
+                    className="group self-start sm:self-end sm:pb-2"
                     isSelected={isConfidential}
                     onChange={setConfidential}
                   >
@@ -557,67 +615,29 @@ export function CorrespondenceComposeLetterForm({
                   </Checkbox>
                 )}
               </div>
-                            <div className={cn("flex flex-wrap items-start gap-4", showNumber ? "order-1" : "order-2")}>
-                <div className="max-w-[300px] flex-1">
+                            <div className={cn("flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:gap-4", showNumber ? "order-1" : "order-2")}>
+                <div className="w-full min-w-0 sm:w-[300px] sm:flex-none">
                   <span className="mb-1 block text-sm font-medium text-(--dash-ink-strong)">ارسال به شرکت</span>
-                  <SearchField
-                    className={cn("w-full", company.trim() ? "" : "")}
-                    isMuted
-                    rounded="xl"
+                  <SearchableComboboxField
+                    label="ارسال به شرکت"
+                    options={companySelectedOptions}
                     placeholder="جستجوی شرکت"
-                    value={companyQuery}
+                    search={companySearch}
+                    value={company}
                     onChange={(value) => {
-                      setCompanyQuery(value);
-                      setCompany("");
-                      setTouched((prev) => ({ ...prev, company: true }));
+                      setCompany(value);
+                      setCompanyQuery("");
                     }}
                   />
-                  {company.trim() && company.trim() === companyQuery.trim() ? null : trimmedCompanyQuery.length > 0 && trimmedCompanyQuery.length < 3 ? (
-                    <p className="mt-[1ch] text-caption text-(--dash-muted)">حداقل ۳ کاراکتر وارد کنید</p>
-                  ) : delayedCompanyQuery.trim().length >= 3 && companySearchQuery.isFetching ? (
-                    <div className="flex items-center justify-center gap-2 py-2 text-caption text-(--dash-muted)">
-                      <Spinner size="sm" />
-                      در حال جستجو...
-                    </div>
-                  ) : companyResults.length > 0 ? (
-                    <div className="flex w-full flex-col gap-1 overflow-y-auto pe-0.5 pt-0.5">
-                      {companyResults.map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => {
-                            setCompany(item.name);
-                            setCompanyQuery(item.name);
-                          }}
-                          className={cn(
-                            "flex h-9 w-full cursor-pointer items-center justify-between rounded-[10px] px-3.5 text-start transition-colors",
-                            company === item.name
-                              ? "bg-[#DCEBFF]"
-                              : "bg-[#E8E8E8] hover:bg-[#E0E0E0]",
-                          )}
-                        >
-                          <span className="truncate text-xs text-[#71717A]">{item.name}</span>
-                        </button>
-                      ))}
-                    </div>
-                  ) : delayedCompanyQuery.trim().length >= 3 && companySearchQuery.isSuccess ? (
-                    <p className="text-caption text-(--dash-muted)">شرکتی یافت نشد</p>
-                  ) : null}
-                  {companyError && (
-                    <p className="mt-[1ch] text-xs text-(--dash-danger)" role="alert">
-                      {companyError}
-                    </p>
-                  )}
                 </div>
                 {showNumber && (
-                  <div className="min-w-0 flex-1">
+                  <div className="w-full min-w-0 sm:flex-1">
                     <FormTextField
+                      className="!h-9"
                       label="شماره نامه"
                       name="number"
                       placeholder="شماره نامه"
                       value={number}
-                      error={numberError}
-                      onBlur={() => setTouched((prev) => ({ ...prev, number: true }))}
                       onChange={setNumber}
                     />
                   </div>
@@ -625,7 +645,7 @@ export function CorrespondenceComposeLetterForm({
                 {!showNumber && (
                   <Checkbox
                     aria-label="این نامه محرمانه است"
-                    className="group mt-9 justify-self-start"
+                    className="group self-start sm:self-end sm:pb-2"
                     isSelected={isConfidential}
                     onChange={setConfidential}
                   >
@@ -640,7 +660,7 @@ export function CorrespondenceComposeLetterForm({
               </div>
             </div>
 
-            <div className="grid w-full grid-cols-2 gap-x-2 gap-y-7 mt-7 xl:w-[250px] xl:shrink-0">
+            <div className="mt-1 grid w-full grid-cols-2 gap-x-2 gap-y-3 sm:mt-6 sm:gap-y-7 2xl:w-[250px] 2xl:shrink-0">
               {draftId && (
                 <Button className="w-full rounded-full px-5" isDisabled={isSaving} variant="danger" onPress={() => void handleDelete()}>
                   حذف
@@ -653,8 +673,16 @@ export function CorrespondenceComposeLetterForm({
                 )}
                 isDisabled={isSaving}
                 onPress={() => {
-                  // The recipient picker opens only after the title and body are filled in.
-                  if (!validate()) setSendOpen(true);
+                  // The design layout picks its company inline, so sending goes straight to the confirmation.
+                  if (validate()) {
+                    setAttempted(true);
+                    return;
+                  }
+                  if (!company.trim()) {
+                    toast.danger("شرکت گیرنده را انتخاب کنید");
+                    return;
+                  }
+                  requestSend([company.trim()]);
                 }}
               >
                 ارسال نامه
@@ -673,12 +701,11 @@ export function CorrespondenceComposeLetterForm({
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 md:grid-cols-4">
             <div className="md:col-span-2">
               <FormTextField
+                className="!h-9"
                 label="شماره نامه"
                 name="number"
                 placeholder="شماره نامه"
                 value={number}
-                error={numberError}
-                onBlur={() => setTouched((prev) => ({ ...prev, number: true }))}
                 onChange={setNumber}
               />
             </div>
@@ -686,9 +713,9 @@ export function CorrespondenceComposeLetterForm({
         )}
 
         {/* The fields sit on the right and the actions on the left, as in the deputy design. */}
-        <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
+        <div className="flex flex-col gap-5 2xl:flex-row 2xl:items-start 2xl:justify-between">
           {/* The file box sits on the right of the fields, as in the design. */}
-          <div className="xl:w-[340px] xl:shrink-0">
+          <div className="w-full 2xl:w-[340px] 2xl:shrink-0">
             <LetterFileDropzone
               showFiles={false}
               files={attachments}
@@ -711,72 +738,34 @@ export function CorrespondenceComposeLetterForm({
             />
         </div>
 
-          <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between w-full">
+          <div className="flex flex-col gap-5 2xl:flex-row 2xl:items-start 2xl:justify-between w-full">
             <div className="flex  flex-1 flex-col gap-2 ">
               <FormTextField
+                className="!h-9"
                 label="توضیحات"
                 name="description"
                 placeholder="توضیحات"
                 value={description}
-                error={descriptionError}
-                onBlur={() => setTouched((prev) => ({ ...prev, description: true }))}
                 onChange={setDescription}
               />
-              <div className="flex flex-wrap items-start gap-4">
-                <div className="max-w-[300px] flex-1">
+              <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:gap-4">
+                <div className="w-full min-w-0 sm:w-[300px] sm:flex-none">
                   <span className="mb-1 block text-sm font-medium text-(--dash-ink-strong)">ارسال به شرکت</span>
-                  <SearchField
-                    className={cn("w-full", company.trim() ? "" : "")}
-                    isMuted
-                    rounded="xl"
+                  <SearchableComboboxField
+                    label="ارسال به شرکت"
+                    options={companySelectedOptions}
                     placeholder="جستجوی شرکت"
-                    value={companyQuery}
+                    search={companySearch}
+                    value={company}
                     onChange={(value) => {
-                      setCompanyQuery(value);
-                      setCompany("");
-                      setTouched((prev) => ({ ...prev, company: true }));
+                      setCompany(value);
+                      setCompanyQuery("");
                     }}
                   />
-                  {company.trim() && company.trim() === companyQuery.trim() ? null : trimmedCompanyQuery.length > 0 && trimmedCompanyQuery.length < 3 ? (
-                    <p className="mt-[1ch] text-caption text-(--dash-muted)">حداقل ۳ کاراکتر وارد کنید</p>
-                  ) : delayedCompanyQuery.trim().length >= 3 && companySearchQuery.isFetching ? (
-                    <div className="flex items-center justify-center gap-2 py-2 text-caption text-(--dash-muted)">
-                      <Spinner size="sm" />
-                      در حال جستجو...
-                    </div>
-                  ) : companyResults.length > 0 ? (
-                    <div className="flex w-full flex-col gap-1 overflow-y-auto pe-0.5 pt-0.5">
-                      {companyResults.map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => {
-                            setCompany(item.name);
-                            setCompanyQuery(item.name);
-                          }}
-                          className={cn(
-                            "flex h-9 w-full cursor-pointer items-center justify-between rounded-[10px] px-3.5 text-start transition-colors",
-                            company === item.name
-                              ? "bg-[#DCEBFF]"
-                              : "bg-[#E8E8E8] hover:bg-[#E0E0E0]",
-                          )}
-                        >
-                          <span className="truncate text-xs text-[#71717A]">{item.name}</span>
-                        </button>
-                      ))}
-                    </div>
-                  ) : delayedCompanyQuery.trim().length >= 3 && companySearchQuery.isSuccess ? (
-                    <p className="text-caption text-(--dash-muted)">شرکتی یافت نشد</p>
-                  ) : null}
-                  {companyError && (
-                    <p className="mt-[1ch] text-xs text-(--dash-danger)" role="alert">
-                      {companyError}
-                    </p>
-                  )}
                 </div>
                 <Checkbox
                   aria-label="این نامه محرمانه است"
-                  className="group mt-9"
+                  className="group self-start sm:self-end sm:pb-2"
                   isSelected={isConfidential}
                   onChange={setConfidential}
                 >
@@ -790,7 +779,7 @@ export function CorrespondenceComposeLetterForm({
               </div>
             </div>
 
-            <div className="grid w-full grid-cols-2 gap-x-2 gap-y-7 xl:w-[250px] xl:shrink-0 mt-6">
+            <div className="mt-1 grid w-full grid-cols-2 gap-x-2 gap-y-3 sm:mt-6 sm:gap-y-7 2xl:w-[250px] 2xl:shrink-0">
               {draftId && (
                 <Button
                   className="w-full rounded-full px-5"

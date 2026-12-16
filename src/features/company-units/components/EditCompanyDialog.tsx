@@ -19,7 +19,19 @@ type EditCompanyDialogProps = {
   onOpenChange: (isOpen: boolean) => void;
 };
 
-const EMPTY_TOUCHED = { faName: false, identityNumber: false };
+const EMPTY_TOUCHED = { faName: false, enName: false, identityNumber: false };
+
+/** English name must be 4..50 characters of Latin letters, digits, spaces or common punctuation. */
+const EN_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 &.,'()/+-]*$/;
+
+function enNameErrorOf(value: string) {
+  const trimmed = value.trim();
+  if (trimmed === "") return "نام واحد صنعتی به انگلیسی را وارد کنید";
+  if (trimmed.length < 4 || trimmed.length > 50)
+    return "نام واحد صنعتی به انگلیسی باید بین ۴ تا ۵۰ کاراکتر باشد";
+  if (!EN_NAME_PATTERN.test(trimmed)) return "نام واحد صنعتی به انگلیسی معتبر نیست";
+  return null;
+}
 
 function formOf(company: CompanyUnitRow): CompanyForm {
   return {
@@ -51,9 +63,13 @@ export function EditCompanyDialog({ company, onOpenChange }: EditCompanyDialogPr
     isOpen && form && touched.faName && form.faName.trim() === ""
       ? "نام واحد صنعتی را وارد کنید"
       : null;
+  // The code is «شناسه ملی» for a legal person and «کد ملی» for a real person.
+  const identityNumberLabel =
+    form?.identity === "Legal" ? "شناسه ملی" : unitEditLabels.identityNumber;
+  const enNameError = isOpen && form && touched.enName ? enNameErrorOf(form.enName) : null;
   const identityNumberError =
     isOpen && form && touched.identityNumber && !/^\d+$/.test(form.identityNumber.trim())
-      ? "کد ملی را درست وارد کنید"
+      ? `${identityNumberLabel} را درست وارد کنید`
       : null;
 
   const close = () => {
@@ -63,8 +79,12 @@ export function EditCompanyDialog({ company, onOpenChange }: EditCompanyDialogPr
 
   const submit = () => {
     if (!company || !form) return;
-    if (form.faName.trim() === "" || !/^\d+$/.test(form.identityNumber.trim())) {
-      setTouched({ faName: true, identityNumber: true });
+    if (
+      form.faName.trim() === "" ||
+      enNameErrorOf(form.enName) !== null ||
+      !/^\d+$/.test(form.identityNumber.trim())
+    ) {
+      setTouched({ faName: true, enName: true, identityNumber: true });
       return;
     }
     update.mutate(
@@ -118,11 +138,13 @@ export function EditCompanyDialog({ company, onOpenChange }: EditCompanyDialogPr
                 />
 
                 <FormTextField
+                  error={enNameError}
                   label={unitEditLabels.enName}
                   ltr
                   name="enName"
                   placeholder={unitEditLabels.enName}
                   value={form.enName}
+                  onBlur={() => setTouched((prev) => ({ ...prev, enName: true }))}
                   onChange={(value) => setForm({ ...form, enName: value })}
                 />
 
@@ -154,10 +176,10 @@ export function EditCompanyDialog({ company, onOpenChange }: EditCompanyDialogPr
                   <FormTextField
                     error={identityNumberError}
                     inputMode="numeric"
-                    label={unitEditLabels.identityNumber}
+                    label={identityNumberLabel}
                     ltr
                     name="identityNumber"
-                    placeholder={unitEditLabels.identityNumber}
+                    placeholder={identityNumberLabel}
                     value={form.identityNumber}
                     onBlur={() => setTouched((prev) => ({ ...prev, identityNumber: true }))}
                     onChange={(value) =>

@@ -23,6 +23,43 @@ type SelectFieldProps = {
   isDisabled?: boolean;
 };
 
+/** The option rows of a select; shared by `SelectField` and the searchable combobox. */
+export function SelectMenu({
+  label,
+  value,
+  options,
+  onChange,
+  menuClassName,
+}: {
+  label: string;
+  value: string;
+  options: SelectFieldOption[];
+  onChange: (value: string) => void;
+  menuClassName?: string;
+}) {
+  return (
+    <RadioGroup
+      aria-label={label}
+      className={cn("flex flex-col gap-0 [&_[data-slot=radio]]:!mt-0", menuClassName)}
+      value={value}
+      onChange={(next) => {
+        if (next !== value) onChange(next);
+      }}
+    >
+      {options.map((option) => (
+        <Radio key={option.value} value={option.value}>
+          <Radio.Content className="flex w-full flex-row-reverse justify-between gap-3 rounded-xl px-4 py-2 text-[#18181B] hover:bg-(--dash-track)">
+            <Radio.Control>
+              <Radio.Indicator />
+            </Radio.Control>
+            <span className="truncate">{option.label}</span>
+          </Radio.Content>
+        </Radio>
+      ))}
+    </RadioGroup>
+  );
+}
+
 /** A dropdown styled like the muted form fields, for one-of-many values picked inside a form. */
 export function SelectField({
   label,

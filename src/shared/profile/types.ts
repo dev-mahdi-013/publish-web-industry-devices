@@ -11,6 +11,8 @@ export type UserRole = {
   townName?: string | null;
   /** Company of a company-scoped role (`Ceo`, `Secretary`). */
   companyName?: string | null;
+  /** Shows the «دسترسی مدیریت شهرک» menu when it is true on any role. */
+  townDeputyHaveAccess?: boolean;
 };
 
 export type Profile = {
@@ -18,4 +20,5 @@ export type Profile = {
   phone: string;
   roles: UserRole[];
   activeRoleId: string | null;
+  townDeputyHaveAccess: boolean;
 };

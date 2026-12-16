@@ -29,6 +29,7 @@ import { PaperclipIcon } from "@solar-icons/react/linear/paperclip";
 import { LetterFileDropzone } from "./LetterFileDropzone";
 import { LetterEditor } from "./LetterEditor";
 import { SendToDialog } from "./SendToDialog";
+import { requiresSendConfirmation, SEND_CONFIRMATION_MESSAGE } from "../utils/letterPermissions";
 
 export type ComposeLetterValues = {
   title: string;
@@ -88,6 +89,8 @@ export function ComposeLetterForm({ letter = null, onDone }: ComposeLetterFormPr
   const [downloadingFileId, setDownloadingFileId] = useState<string | null>(null);
   const [removingFileId, setRemovingFileId] = useState<string | null>(null);
   const [isSendOpen, setSendOpen] = useState(false);
+  // Recipients waiting for the person's confirmation before the letter is sent.
+  const [pendingRecipients, setPendingRecipients] = useState<string[] | null>(null);
   const [draftId, setDraftId] = useState<string | null>(null);
   const [isSaving, setSaving] = useState(false);
   const [isDeleting, setDeleting] = useState(false);
@@ -304,6 +307,23 @@ export function ComposeLetterForm({ letter = null, onDone }: ComposeLetterFormPr
     }
   };
 
+  // For the listed roles the send waits for «تایید»; other roles send at once.
+  const requestSend = (recipients: string[]) => {
+    if (isSaving) return;
+    if (requiresSendConfirmation(role)) {
+      setPendingRecipients(recipients);
+      return;
+    }
+    void finish(recipients);
+  };
+
+  const confirmSend = () => {
+    const recipients = pendingRecipients;
+    if (!recipients) return;
+    setPendingRecipients(null);
+    void finish(recipients);
+  };
+
   return (
     <>
       {isSendOpen ? (
@@ -314,9 +334,33 @@ export function ComposeLetterForm({ letter = null, onDone }: ComposeLetterFormPr
           error={error}
           isSending={isSaving}
           onSave={submit}
-          onSend={finish}
+          onSend={requestSend}
         />
       ) : null}
+
+      {pendingRecipients !== null && (
+        <Modal.Backdrop
+          isOpen
+          variant="blur"
+          onOpenChange={(open) => !open && !isSaving && setPendingRecipients(null)}
+        >
+          <Modal.Container placement="center">
+            <Modal.Dialog aria-label="تایید ارسال" className="max-w-[420px] rounded-[24px] bg-white p-5" dir="rtl">
+              <Modal.Body className="flex flex-col gap-4 p-0">
+                <p className="text-base font-medium text-(--dash-ink)">{SEND_CONFIRMATION_MESSAGE}</p>
+                <div className="flex items-center justify-end gap-3">
+                  <Button className="rounded-full px-6" variant="secondary" isDisabled={isSaving} onPress={() => setPendingRecipients(null)}>
+                    لغو
+                  </Button>
+                  <Button className="rounded-full bg-(--dash-action) px-6 text-white" isDisabled={isSaving} onPress={confirmSend}>
+                    تایید
+                  </Button>
+                </div>
+              </Modal.Body>
+            </Modal.Dialog>
+          </Modal.Container>
+        </Modal.Backdrop>
+      )}
 
       <div className="flex min-w-0 flex-col gap-5" dir="rtl">
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 md:grid-cols-4">

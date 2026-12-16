@@ -75,18 +75,30 @@ export function setActiveRoleIdGetter(getter: () => string | null) {
   getActiveRoleId = getter;
 }
 
-function readMessage(data: unknown) {
-  if (!data || typeof data !== "object") return null;
-  if ("message" in data && typeof data.message === "string" && data.message) return data.message;
-
-  for (const value of Object.values(data)) {
-    if (Array.isArray(value)) {
-      const message = value.find((item): item is string => typeof item === "string" && item.length > 0);
+function firstNestedMessage(value: unknown): string | null {
+  if (!value || typeof value !== "object") return null;
+  for (const item of Object.values(value)) {
+    if (Array.isArray(item)) {
+      const message = item.find((entry): entry is string => typeof entry === "string" && entry.length > 0);
+      if (message) return message;
+    } else {
+      const message = firstNestedMessage(item);
       if (message) return message;
     }
   }
-
   return null;
+}
+
+function readMessage(data: unknown) {
+  if (!data || typeof data !== "object") return null;
+  const top =
+    "message" in data && typeof data.message === "string" && data.message ? data.message : null;
+  // Field validation errors (e.g. `{ message: "Validation error", data: { enName: ["..."] } }`)
+  // carry the useful text in the nested `data` arrays, so use it before the generic title.
+  const nested = firstNestedMessage(data);
+  if (nested && (!top || top.toLowerCase() === "validation error")) return nested;
+  if (top) return top;
+  return nested;
 }
 
 export function createHttpClient({ baseUrl, authorization, unwrapEnvelope, translateMessage }: HttpClientOptions) {

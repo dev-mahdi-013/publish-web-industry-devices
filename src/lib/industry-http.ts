@@ -30,6 +30,10 @@ const messages: Record<string, string> = {
     "پیش‌نویس پیدا نشد یا دسترسی به آن ندارید",
   "draft letter not found or you not access to it":
     "پیش‌نویس پیدا نشد یا دسترسی به آن ندارید",
+  "english name is invalid": "نام واحد صنعتی به انگلیسی معتبر نیست",
+  "must be between 4 and 50 len": "نام واحد صنعتی به انگلیسی باید بین ۴ تا ۵۰ کاراکتر باشد",
+  "company already in this land": "این شرکت در این زمین ثبت شده است",
+  "the national id already exists": "این شناسه ملی قبلاً ثبت شده است",
 };
 
 /** Authorization is the session token joined to the role the user is acting as, like the commerce service. */
@@ -40,6 +44,11 @@ function translateIndustryMessage(message: string) {
     return "سرویس در حال حاضر در دسترس نیست، چند لحظه بعد دوباره تلاش کنید";
   if (key.includes("not allowed in this time")) return "انجام این عملیات در این زمان مجاز نیست";
   if (key.includes("not access to modify")) return "نامه پیدا نشد یا اجازهٔ ویرایش آن را ندارید";
+  if (key.includes("english name is invalid")) return "نام واحد صنعتی به انگلیسی معتبر نیست";
+  if (key.includes("must be between 4 and 50 len"))
+    return "نام واحد صنعتی به انگلیسی باید بین ۴ تا ۵۰ کاراکتر باشد";
+  if (key.includes("company already in this land")) return "این شرکت در این زمین ثبت شده است";
+  if (key.includes("national id already exists")) return "این شناسه ملی قبلاً ثبت شده است";
   return message;
 }
 

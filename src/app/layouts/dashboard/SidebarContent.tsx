@@ -5,9 +5,8 @@ import { useActiveRole } from "@/features/office-automation/hooks/useOfficeLette
 import { cn } from "@/lib/cn";
 import { IndustryBrandLogo } from "@/shared/components/IndustryBrandLogo";
 import { appRoleOf } from "@/shared/profile/roles";
-import type { UserRole } from "@/shared/profile/types";
+import { useProfile } from "@/shared/profile/hooks/useProfile";
 import { usePickedRoleStore } from "@/shared/stores/picked-role.store";
-import { pinDeputyMenu, pinnedDeputyRoleId } from "./deputy-menu";
 import {
   FactoryIcon,
   landsAgentNavItems,
@@ -36,14 +35,13 @@ export function SidebarContent({ onNavigate, onRequestLogout, onRequestSessions 
   // The town secretariat has its own copy of the correspondence page.
   const isTownSecretariat = appRoleOf(role) === "town-secretariat";
 
+  const profile = useProfile();
+  // The «دسترسی مدیریت شهرک» menu shows for every user whose flag is true; the active role stays as it is.
+  const isDeputyMenu = profile.data?.townDeputyHaveAccess === true;
+
   const roles = session?.user.roles ?? [];
-  const deputyRole = roles.find((item) => appRoleOf(item) === "town-deputy");
   const bossRole = roles.find((item) => appRoleOf(item) === "town-boss");
   const registererRole = roles.find((item) => appRoleOf(item) === "companies-registerer");
-  // The deputy menu stays on screen for the whole time the deputy works in it.
-  const isDeputyMenu =
-    !!deputyRole &&
-    (appRoleOf(role) === "town-deputy" || pinnedDeputyRoleId() === deputyRole.id);
   // The contract registration agent gets the same menu, with the contracts entry on the new design.
   const isLandsAgent = appRoleOf(role) === "lands-agent";
   const pickedRole = usePickedRoleStore((state) =>
@@ -61,7 +59,15 @@ export function SidebarContent({ onNavigate, onRequestLogout, onRequestSessions 
             ...navItems,
             { to: "/company-units", label: "واحدهای صنعتی", icon: <FactoryIcon /> },
           ]
-        : navItems;
+        : isTownSecretariat
+          ? [
+              {
+                to: "/office-correspondence",
+                label: "مکاتبات اداری",
+                icon: <OfficeCorrespondenceIcon />,
+              },
+            ]
+          : navItems;
   // Top entries: industrial unit and administrative correspondence.
   const topRoutes = isCompaniesRegisterer
     ? new Set(["/company-units", "/office-automation"])
@@ -73,30 +79,19 @@ export function SidebarContent({ onNavigate, onRequestLogout, onRequestSessions 
           ...item,
           label:
             item.to === "/industrial-units" || item.to === "/company-units"
-              ? "واحد صنعتی"
+              ? "واحدهای صنعتی"
               : "مکاتبات اداری",
           to: item.to === "/office-automation" ? "/deputy-correspondence" : item.to,
         }))
+        // Industrial units sits on top; administrative correspondence comes below it.
+        .sort((a, b) => Number(a.to === "/deputy-correspondence") - Number(b.to === "/deputy-correspondence"))
     : [];
   // Grey panel entries: everything except the top entries.
   const panelItems = isDeputyMenu
     ? items
     : useDeputyLayout
-      ? items.filter(
-          (item) => item.to !== "/office-automation" && item.to !== "/company-units",
-        )
+      ? items.filter((item) => item.to !== "/company-units")
       : items;
-  // The deputy menu stays on screen while its entries act as a role: the town boss for the entries,
-  // the deputy itself for «مکاتبات اداری», which is the deputy's own page.
-  const actAs = (target: UserRole | undefined) => {
-    if (!deputyRole || !target) return;
-    pinDeputyMenu(deputyRole.id);
-    if (target.id === activeRoleId) return;
-    setActiveRole(target.id);
-    // Drop the cached data so the page reads it again with the new role.
-    queryClient.clear();
-  };
-
   const navLinks = panelItems.map(({ to, label, icon }) => {
     const href = isTownSecretariat && to === "/office-automation" ? "/office-correspondence" : to;
 
@@ -106,7 +101,7 @@ export function SidebarContent({ onNavigate, onRequestLogout, onRequestSessions 
         className={({ isActive }) =>
           cn(
             itemClassName,
-            isActive
+            isActive || (isTownSecretariat && href === "/office-correspondence")
               ? "bg-white font-bold text-foreground shadow-[0_2px_10px_rgba(0,0,0,0.07)]"
               : "font-normal text-(--sidebar-muted) hover:bg-white/70",
           )
@@ -114,8 +109,7 @@ export function SidebarContent({ onNavigate, onRequestLogout, onRequestSessions 
         end={href === "/"}
         to={href}
         onClick={() => {
-          if (isDeputyMenu) actAs(bossRole ?? deputyRole);
-          else if (isCompaniesRegisterer && bossRole && bossRole.id !== activeRoleId) {
+          if (!isDeputyMenu && isCompaniesRegisterer && bossRole && bossRole.id !== activeRoleId) {
             setActiveRole(bossRole.id);
             queryClient.clear();
           }
@@ -150,10 +144,7 @@ export function SidebarContent({ onNavigate, onRequestLogout, onRequestSessions 
                   )
                 }
                 to="/deputy-correspondence"
-                onClick={() => {
-                  actAs(deputyRole);
-                  onNavigate?.();
-                }}
+                onClick={() => onNavigate?.()}
               >
                 <span className="flex size-[22px] shrink-0 items-center justify-center">
                   <OfficeCorrespondenceIcon />

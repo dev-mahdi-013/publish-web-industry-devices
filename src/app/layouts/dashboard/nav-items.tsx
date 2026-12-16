@@ -151,19 +151,20 @@ export const sidebarNavItems: NavItem[] = [
 /** The menu of the town deputy (معاون شهرک), in the order and labels of its design. */
 export const townDeputyNavItems: NavItem[] = [
   { to: "/", label: "پیشخوان", icon: <HomeIcon /> },
+  { to: "/hr", label: "مدیریت منابع انسانی", icon: <UsersIcon /> },
   { to: "/financial", label: "لیست قراردادها", icon: <WalletIcon /> },
   { to: "/fee", label: "فنی", icon: <SettingsIcon /> },
   { to: "/exit-bill", label: "قبض خروج", icon: <ReceiptIcon /> },
   { to: "/safety-status", label: "وضعیت ایمنی", icon: <ShieldIcon /> },
-  { to: "/industrial-units", label: "واحدهای صنعتی", icon: <FactoryIcon /> },
+  { to: "/industrial-units", label: "واحدهای صنعتی (کاربران)", icon: <FactoryIcon /> },
   { to: "/office-automation", label: "اتوماسیون اداری", icon: <AutomationIcon /> },
   { to: "/town-info", label: "اطلاعات شهرک صنعتی", icon: <InfoIcon /> },
 ];
 
-/** The menu of the contract registration agent (مأمور ثبت قرارداد): the contracts entry opens the new registration design. */
-export const landsAgentNavItems: NavItem[] = navItems.map((item) =>
-  item.to === "/financial" ? { ...item, to: "/contract-registration" } : item,
-);
+/** The menu of the contract registration agent (مأمور ثبت قرارداد): only the contract list. */
+export const landsAgentNavItems: NavItem[] = [
+  { to: "/contract-registration", label: "لیست قرارداد", icon: <WalletIcon /> },
+];
 
 /** The menu of the company verification agent (مأمور تأیید شرکت): industrial units opens its own page. */
 export const companiesRegistererNavItems: NavItem[] = navItems.map((item) =>

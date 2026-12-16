@@ -1,3 +1,29 @@
+import { appRoleOf, type AppRole } from "@/shared/profile/roles";
+import type { UserRole } from "@/shared/profile/types";
+
+/**
+ * Roles whose «ارسال نامه» asks for confirmation before the letter is sent:
+ * secretariat, deputy, company approver, finance, technical, guard and safety.
+ */
+const SEND_CONFIRMATION_APP_ROLES: readonly AppRole[] = [
+  "town-secretariat",
+  "town-deputy",
+  "companies-registerer",
+  "financial-agent",
+  "technical-manager",
+  "technical-agent",
+  "guard",
+  "guard-agent",
+  "safety-agent",
+];
+
+export const SEND_CONFIRMATION_MESSAGE = "آیا مطمئن هستید که می‌خواهید این نامه را ارسال کنید؟";
+
+/** True when the active role must confirm before `letter/{id}/send` is called. */
+export function requiresSendConfirmation(role?: UserRole) {
+  return !!role && SEND_CONFIRMATION_APP_ROLES.includes(appRoleOf(role));
+}
+
 export type LetterRole =
   | "townManager"
   | "townDepartment"

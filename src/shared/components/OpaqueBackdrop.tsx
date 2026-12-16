@@ -11,7 +11,7 @@ export function OpaqueBackdrop({ isOpen }: OpaqueBackdropProps) {
   return createPortal(
     <div
       aria-hidden
-      className="animate-fade-in pointer-events-none fixed inset-0 z-[calc(var(--z-index-overlay)-1)] bg-backdrop"
+      className="animate-fade-in pointer-events-none fixed inset-0 z-[var(--z-index-overlay)] bg-backdrop"
     />,
     document.body,
   );

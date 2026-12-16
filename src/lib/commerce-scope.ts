@@ -28,11 +28,19 @@ export function commerceScopeFor(role: AppRole): CommerceScope {
 function profileFromSession(): Profile | undefined {
   const { session, activeRoleId } = useSessionStore.getState();
   if (!session) return undefined;
+  const activeRole = activeRoleOf({
+    fullName: session.user.name,
+    phone: session.user.phone,
+    roles: session.user.roles,
+    activeRoleId,
+    townDeputyHaveAccess: false,
+  });
   return {
     fullName: session.user.name,
     phone: session.user.phone,
     roles: session.user.roles,
     activeRoleId,
+    townDeputyHaveAccess: activeRole?.townDeputyHaveAccess === true,
   };
 }
 

@@ -136,8 +136,18 @@ export function RoleSwitcher() {
             if (held) setActiveRole(held.id);
             // Drop the cache instead of resetting it: resetting refetches the queries of the page being left.
             queryClient.clear();
-            // Every role switch lands on the first item of the menu (the dashboard).
-            navigate(next === "town-deputy" ? "/deputy-correspondence" : "/");
+            // Every role switch lands on the first item of the top menu.
+            navigate(
+              next === "town-secretariat"
+                ? "/office-correspondence"
+                : held?.townDeputyHaveAccess === true || next === "town-deputy"
+                  ? "/deputy-correspondence"
+                  : next === "companies-registerer"
+                    ? "/company-units"
+                    : next === "lands-agent"
+                      ? "/contract-registration"
+                      : "/",
+            );
           }}
         >
           {visibleRoleOptions.map((option) => {

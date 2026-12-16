@@ -25,6 +25,7 @@ export type AuthUser = {
   name: string;
   phone: string;
   roles: UserRole[];
+  townDeputyHaveAccess?: boolean;
 };
 
 export type AuthSession = {

@@ -18,6 +18,7 @@ export function ContractRegistrationPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftCode, setDraftCode] = useState("");
+  const [draftArea, setDraftArea] = useState("");
 
   const activeRoleId = useSessionStore((state) => state.activeRoleId);
   const session = useSessionStore((state) => state.session);
@@ -45,12 +46,18 @@ export function ContractRegistrationPage() {
     setForm((current) => ({ ...current, [field]: value }));
 
   const selectRow = (id: string) => {
-    if (id !== selectedId) setEditingId(null);
     setSelectedId(id);
+    if (editingId === id) return;
+    const row = list.rows.find((item) => item.id === id);
+    if (!row) return;
+    setDraftCode(row.code);
+    setDraftArea(String(row.area));
+    setEditingId(row.id);
   };
 
   const selectTown = (townId: string) => {
     setEditingId(null);
+    setDraftArea("");
     setSelectedId(null);
     setPage(1);
     updateField("townId", townId);
@@ -61,6 +68,7 @@ export function ContractRegistrationPage() {
     if (editLand.isPending) return;
     if (editingId) {
       const code = draftCode.trim();
+      const area = draftArea.replace(/\D/g, "");
       if (!code) {
         setEditingId(null);
         return;
@@ -69,14 +77,23 @@ export function ContractRegistrationPage() {
         toast.danger("کد تفصیلی باید ۸ رقم باشد");
         return;
       }
+      if (!area) {
+        toast.danger("متراژ را وارد کنید");
+        return;
+      }
       const row = list.rows.find((item) => item.id === editingId);
       if (row) {
         editLand.mutate(
           {
             landId: row.id,
-            input: { codeId: code, meterage: row.area, location: row.location ?? [] },
+            input: { codeId: code, meterage: Number(area), location: row.location ?? [] },
           },
-          { onSuccess: () => setEditingId(null) },
+          {
+            onSuccess: () => {
+              setEditingId(null);
+              setDraftArea("");
+            },
+          },
         );
       }
       return;
@@ -84,6 +101,7 @@ export function ContractRegistrationPage() {
     const selected = list.rows.find((row) => row.id === selectedId);
     if (!selected) return;
     setDraftCode(selected.code);
+    setDraftArea(String(selected.area));
     setEditingId(selected.id);
   };
 
@@ -137,6 +155,7 @@ export function ContractRegistrationPage() {
             {/* Left column: contracts table with the pager under it. */}
             <div className="flex min-w-0 flex-col gap-3">
               <ContractsTable
+                draftArea={draftArea}
                 draftCode={draftCode}
                 editingId={editingId}
                 emptyMessage={form.townId ? "قراردادی ثبت نشده است" : undefined}
@@ -149,6 +168,7 @@ export function ContractRegistrationPage() {
                 mobileRows={list.rows}
                 rows={rows}
                 selectedId={selectedId}
+                onDraftAreaChange={setDraftArea}
                 onDraftChange={setDraftCode}
                 onSelect={selectRow}
               />

@@ -9,12 +9,21 @@ type ApiTown = {
 
 type TownList = { data?: ApiTown[] } | ApiTown[];
 
-type ApiLand = {
+export type ApiLand = {
   _id: string;
   codeId?: string;
   meterage?: number;
   location?: number[];
 };
+
+export function toContractRow(land: ApiLand): ContractRow {
+  return {
+    id: land._id,
+    code: land.codeId ?? "",
+    area: land.meterage ?? 0,
+    location: land.location ?? [],
+  };
+}
 
 export type LandInput = {
   codeId: string;
@@ -34,27 +43,22 @@ export async function fetchLands(townId: string, page = 1): Promise<Paginated<Co
   return industryPage<ApiLand, ContractRow>(
     `/la/${encodeURIComponent(townId)}/readLands`,
     { page },
-    (land) => ({
-      id: land._id,
-      code: land.codeId ?? "",
-      area: land.meterage ?? 0,
-      location: land.location ?? [],
-    }),
+    toContractRow,
   );
 }
 
-/** Registers a new land: `POST /la/{townId}/addLand`. */
+/** Registers a new land: `POST /la/{townId}/addLand`. The updated land comes back in the response. */
 export function addLand(townId: string, input: LandInput, idempotencyKey = crypto.randomUUID()) {
-  return industryHttp(`/la/${encodeURIComponent(townId)}/addLand`, {
+  return industryHttp<ApiLand>(`/la/${encodeURIComponent(townId)}/addLand`, {
     method: "POST",
     body: input,
     headers: { "Idempotency-Key": idempotencyKey },
   });
 }
 
-/** Saves a land: `POST /la/{landId}/editLand`. */
+/** Saves a land: `POST /la/{landId}/editLand`. The updated land comes back in the response. */
 export function editLand(landId: string, input: LandInput) {
-  return industryHttp(`/la/${encodeURIComponent(landId)}/editLand`, {
+  return industryHttp<ApiLand>(`/la/${encodeURIComponent(landId)}/editLand`, {
     method: "POST",
     body: input,
   });

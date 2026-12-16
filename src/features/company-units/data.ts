@@ -18,6 +18,8 @@ export type CompanyUnit = {
   title: string;
   /** Status pill of the card header. */
   status: string;
+  /** Start date as epoch milliseconds, used to keep the cached card order like the server. */
+  startDate?: number;
   date: string;
   employeesCount: number | null;
   /** Usage code of the company on this land (1..4). */

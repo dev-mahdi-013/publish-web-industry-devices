@@ -38,7 +38,7 @@ function IndexRoute() {
   const activeRole =
     session?.user.roles.find((item) => item.id === activeRoleId) ?? session?.user.roles[0];
   if (appRoleOf(activeRole) === "companies-registerer") {
-    return <Navigate replace to="/deputy-correspondence" />;
+    return <Navigate replace to="/company-units" />;
   }
   return (
     <Suspense fallback={<FullScreenLoader />}>

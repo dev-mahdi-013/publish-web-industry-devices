@@ -2,23 +2,31 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@heroui/react";
 import {
   addLandToCompany,
+  addedUnitFromPayload,
   createCompany,
   removeLandFromCompany,
   type LandLinkInput,
 } from "../api/units.api";
+import {
+  applyAddedUnit,
+  applyCompanyResponse,
+  applyRemovedUnit,
+  findCompanyRow,
+} from "./companyCache";
 
-const refreshKey = ["industry", "company-units"] as const;
-
-/** Links a land to a company, then reads the companies again. */
+/** Links a land to a company and applies the response to the list. */
 export function useAddLandToCompany() {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: ({ companyId, landId, input }: { companyId: string; landId: string; input: LandLinkInput }) =>
       addLandToCompany(companyId, landId, input),
-    onSuccess: () => {
+    onSuccess: async (data, { companyId, landId, input }) => {
       toast.success("زمین به شرکت اضافه شد");
-      return queryClient.invalidateQueries({ queryKey: refreshKey });
+      const row = findCompanyRow(queryClient, companyId);
+      const unit = row ? addedUnitFromPayload(data, row, input, landId) : null;
+      if (unit && applyAddedUnit(queryClient, companyId, unit)) return;
+      await applyCompanyResponse(queryClient, data);
     },
   });
 }
@@ -51,9 +59,20 @@ export function useAddCompanyUnit() {
       }
       return addLandToCompany(company.companyId, landId, input);
     },
-    onSuccess: () => {
+    onSuccess: async (data, variables) => {
       toast.success("واحد صنعتی ثبت شد");
-      return queryClient.invalidateQueries({ queryKey: refreshKey });
+      if (variables.company.mode === "existing") {
+        const companyId = variables.company.companyId;
+        const row = findCompanyRow(queryClient, companyId);
+        const input = variables.input;
+        const unit = row
+          ? addedUnitFromPayload(data, row, input, variables.landId)
+          : null;
+        if (unit && applyAddedUnit(queryClient, companyId, unit)) return;
+      }
+      await applyCompanyResponse(queryClient, data, {
+        insertIfMissing: variables.company.mode === "create",
+      });
     },
   });
 }
@@ -65,9 +84,10 @@ export function useRemoveLandFromCompany() {
   return useMutation({
     mutationFn: ({ companyId, landId }: { companyId: string; landId: string }) =>
       removeLandFromCompany(companyId, landId),
-    onSuccess: () => {
-      toast.success("زمین از شرکت حذف شد");
-      return queryClient.invalidateQueries({ queryKey: refreshKey });
+    onSuccess: (data, variables) => {
+      toast.success("زمین غیرفعال شد");
+      if (applyRemovedUnit(queryClient, variables.companyId, variables.landId)) return;
+      void applyCompanyResponse(queryClient, data);
     },
   });
 }

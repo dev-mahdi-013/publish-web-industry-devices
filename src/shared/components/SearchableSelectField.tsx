@@ -15,6 +15,8 @@ export type SearchableSelectSearch = {
   /** The backend reported another page for the current query. */
   hasMore?: boolean;
   errorMessage?: string | null;
+  /** Text of the empty state, when the list has no rows. */
+  emptyMessage?: string;
   onQueryChange: (query: string) => void;
   /** Asks for the next page; only used together with `hasMore`. */
   onLoadMore?: () => void;
@@ -35,6 +37,8 @@ type SearchableSelectFieldProps = {
   triggerClassName?: string;
   popoverClassName?: string;
   placeholder?: string;
+  /** "select" styles the opened list like `SelectField`; the trigger stays the same. */
+  variant?: "list" | "select";
 };
 
 /** Id of the placeholder row that shows loading / error / empty states inside the list. */
@@ -68,6 +72,7 @@ export function SearchableSelectField({
   triggerClassName,
   popoverClassName,
   placeholder,
+  variant = "list",
 }: SearchableSelectFieldProps) {
   const [isOpen, setIsOpen] = useState(autoOpen);
   const [query, setQuery] = useState("");
@@ -111,7 +116,9 @@ export function SearchableSelectField({
   ) : search?.isSearching ? (
     <Spinner size="sm" />
   ) : (
-    <p className="py-2 text-center text-xs text-muted">نتیجه‌ای پیدا نشد</p>
+    <p className="py-2 text-center text-xs text-muted">
+      {search?.emptyMessage ?? "نتیجه‌ای پیدا نشد"}
+    </p>
   );
 
   return (
@@ -139,7 +146,10 @@ export function SearchableSelectField({
       </Autocomplete.Trigger>
       <Autocomplete.Popover
         className={cn(
-          "z-[var(--z-index-overlay)] w-[280px] max-w-[calc(100vw-2rem)] rounded-xl bg-white p-2 shadow-(--box-shadow)",
+          "z-[var(--z-index-overlay)] w-[280px] max-w-[calc(100vw-2rem)] shadow-(--box-shadow)",
+          variant === "select"
+            ? "max-h-80 overflow-hidden !rounded-2xl !bg-[#F8F8F8] px-2 py-3"
+            : "rounded-xl bg-white p-2",
           popoverClassName,
         )}
       >
@@ -187,7 +197,16 @@ export function SearchableSelectField({
               </ListBox.Item>
             ) : (
               visibleOptions.map((option) => (
-                <ListBox.Item key={option.value} id={option.value} textValue={option.label}>
+                <ListBox.Item
+                  key={option.value}
+                  id={option.value}
+                  textValue={option.label}
+                  className={
+                    variant === "select"
+                      ? "rounded-xl px-4 py-2 text-[#18181B] hover:bg-(--dash-track)"
+                      : undefined
+                  }
+                >
                   <span className="truncate">{option.label}</span>
                   <ListBox.ItemIndicator />
                 </ListBox.Item>

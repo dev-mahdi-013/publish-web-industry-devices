@@ -289,9 +289,9 @@ export function homePathFor(role: AppRole) {
     case "poll-registerer":
       return "/";
     case "lands-agent":
-      return "/company-units";
+      return "/contract-registration";
     case "companies-registerer":
-      return "/deputy-correspondence";
+      return "/company-units";
     case "technical-agent":
       return "/industrial-units";
     case "safety-agent":
@@ -307,6 +307,7 @@ export function homePathFor(role: AppRole) {
       // The deputy starts on its own «مکاتبات اداری» page.
       return "/deputy-correspondence";
     case "town-secretariat":
+      return "/office-correspondence";
     case "province-secretariat":
     case "secretary":
       return "/office-automation";

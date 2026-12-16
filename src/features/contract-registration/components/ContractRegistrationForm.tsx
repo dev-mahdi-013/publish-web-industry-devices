@@ -2,6 +2,7 @@ import { Button } from "@heroui/react";
 import { useState } from "react";
 import { FormTextField } from "@/shared/components/FormTextField";
 import { SectionHeading } from "@/shared/components/SectionHeading";
+import { useNumberField } from "@/shared/hooks/useNumberField";
 import type { ContractForm } from "../data";
 
 type ContractRegistrationFormProps = {
@@ -52,6 +53,12 @@ export function ContractRegistrationForm({
 }: ContractRegistrationFormProps) {
   const [touched, setTouched] = useState(EMPTY_TOUCHED);
   const errors = validateContract(form);
+  const detailCodeField = useNumberField(
+    form.detailCode,
+    (value) => onChange("detailCode", value),
+    8,
+  );
+  const areaField = useNumberField(form.area, (value) => onChange("area", value));
   // Errors only appear after a field is left or after a failed submit, as in the add-agent dialog.
   const errorOf = (field: ContractField) => (touched[field] ? errors[field] : null);
 
@@ -77,7 +84,6 @@ export function ContractRegistrationForm({
             label="شهرک صنعتی"
             className="!h-9"
             name="town"
-            placeholder="توضیحات"
             readOnly
             value={townName}
             onBlur={() => markTouched("townId")}
@@ -85,24 +91,25 @@ export function ContractRegistrationForm({
           />
           <FormTextField
             error={errorOf("detailCode")}
+            ltr
+            inputMode="numeric"
             label="کد تفصیلی"
             className="!h-9"
             name="detailCode"
-            placeholder="توضیحات"
-            value={form.detailCode}
+            value={detailCodeField.value}
             onBlur={() => markTouched("detailCode")}
-            onChange={(value) => onChange("detailCode", value)}
+            onChange={detailCodeField.onChange}
           />
           <FormTextField
             error={errorOf("area")}
             inputMode="numeric"
+            ltr
             label="متراژ"
             className="!h-9"
             name="area"
-            placeholder="شماره نامه"
-            value={form.area}
+            value={areaField.value}
             onBlur={() => markTouched("area")}
-            onChange={(value) => onChange("area", value)}
+            onChange={areaField.onChange}
           />
         </div>
 
