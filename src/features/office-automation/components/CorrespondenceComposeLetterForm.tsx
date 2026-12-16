@@ -573,7 +573,7 @@ export function CorrespondenceComposeLetterForm({
                     }}
                   />
                   {company.trim() && company.trim() === companyQuery.trim() ? null : trimmedCompanyQuery.length > 0 && trimmedCompanyQuery.length < 3 ? (
-                    <p className="mt-[3ch] text-caption text-(--dash-muted)">حداقل ۳ کاراکتر وارد کنید</p>
+                    <p className="mt-[1ch] text-caption text-(--dash-muted)">حداقل ۳ کاراکتر وارد کنید</p>
                   ) : delayedCompanyQuery.trim().length >= 3 && companySearchQuery.isFetching ? (
                     <div className="flex items-center justify-center gap-2 py-2 text-caption text-(--dash-muted)">
                       <Spinner size="sm" />
@@ -604,7 +604,7 @@ export function CorrespondenceComposeLetterForm({
                     <p className="text-caption text-(--dash-muted)">شرکتی یافت نشد</p>
                   ) : null}
                   {companyError && (
-                    <p className="mt-[3ch] text-xs text-(--dash-danger)" role="alert">
+                    <p className="mt-[1ch] text-xs text-(--dash-danger)" role="alert">
                       {companyError}
                     </p>
                   )}
@@ -738,7 +738,7 @@ export function CorrespondenceComposeLetterForm({
                     }}
                   />
                   {company.trim() && company.trim() === companyQuery.trim() ? null : trimmedCompanyQuery.length > 0 && trimmedCompanyQuery.length < 3 ? (
-                    <p className="mt-[3ch] text-caption text-(--dash-muted)">حداقل ۳ کاراکتر وارد کنید</p>
+                    <p className="mt-[1ch] text-caption text-(--dash-muted)">حداقل ۳ کاراکتر وارد کنید</p>
                   ) : delayedCompanyQuery.trim().length >= 3 && companySearchQuery.isFetching ? (
                     <div className="flex items-center justify-center gap-2 py-2 text-caption text-(--dash-muted)">
                       <Spinner size="sm" />
@@ -769,7 +769,7 @@ export function CorrespondenceComposeLetterForm({
                     <p className="text-caption text-(--dash-muted)">شرکتی یافت نشد</p>
                   ) : null}
                   {companyError && (
-                    <p className="mt-[3ch] text-xs text-(--dash-danger)" role="alert">
+                    <p className="mt-[1ch] text-xs text-(--dash-danger)" role="alert">
                       {companyError}
                     </p>
                   )}
