@@ -16,6 +16,11 @@ type SearchableComboboxFieldProps = {
   isDisabled?: boolean;
   className?: string;
   triggerClassName?: string;
+  /** Classes for the dropdown list and for each option row. */
+  menuClassName?: string;
+  optionClassName?: string;
+  /** Classes for the text input inside the field. */
+  inputClassName?: string;
   placeholder?: string;
 };
 
@@ -29,6 +34,9 @@ export function SearchableComboboxField({
   isDisabled = false,
   className,
   triggerClassName,
+  menuClassName,
+  optionClassName,
+  inputClassName,
   placeholder,
 }: SearchableComboboxFieldProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -84,7 +92,7 @@ export function SearchableComboboxField({
         <Input
           aria-label={label}
           autoComplete="off"
-          className="h-auto min-w-0 flex-1 rounded-none border-0 bg-transparent p-0 text-start text-sm shadow-none outline-none focus:!ring-0 focus-visible:!ring-0 data-[focused=true]:!ring-0 data-[focused=true]:!shadow-none"
+          className={cn("h-auto min-w-0 flex-1 rounded-none border-0 bg-transparent p-0 text-start text-sm shadow-none outline-none focus:!ring-0 focus-visible:!ring-0 data-[focused=true]:!ring-0 data-[focused=true]:!shadow-none", inputClassName)}
           disabled={isDisabled}
           placeholder={placeholder ?? label}
           value={inputValue}
@@ -138,6 +146,8 @@ export function SearchableComboboxField({
               label={label}
               options={options}
               value={value}
+              menuClassName={menuClassName}
+              optionClassName={optionClassName}
               onChange={(next) => {
                 const option = options.find((item) => item.value === next);
                 if (option) pick(option);

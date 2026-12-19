@@ -30,12 +30,14 @@ export function SelectMenu({
   options,
   onChange,
   menuClassName,
+  optionClassName,
 }: {
   label: string;
   value: string;
   options: SelectFieldOption[];
   onChange: (value: string) => void;
   menuClassName?: string;
+  optionClassName?: string;
 }) {
   return (
     <RadioGroup
@@ -48,7 +50,12 @@ export function SelectMenu({
     >
       {options.map((option) => (
         <Radio key={option.value} value={option.value}>
-          <Radio.Content className="flex w-full flex-row-reverse justify-between gap-3 rounded-xl px-4 py-2 text-[#18181B] hover:bg-(--dash-track)">
+          <Radio.Content
+            className={cn(
+              "flex w-full flex-row-reverse justify-between gap-3 rounded-xl px-4 py-2 text-[#18181B] hover:bg-(--dash-track)",
+              optionClassName,
+            )}
+          >
             <Radio.Control>
               <Radio.Indicator />
             </Radio.Control>

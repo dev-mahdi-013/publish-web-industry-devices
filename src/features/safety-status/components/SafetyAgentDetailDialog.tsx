@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Button, I18nProvider, Modal, Slider } from "@heroui/react";
+import { Button, I18nProvider, Modal, Slider, toast } from "@heroui/react";
+import { useQuery } from "@tanstack/react-query";
 import { CloseIcon } from "@solar-icons/react/linear/close";
 import calendarIconUrl from "@/assets/images/icons/calendar.svg";
 import checkIconUrl from "@/assets/images/icons/check-2.svg";
@@ -8,7 +9,10 @@ import disabledCheckIconUrl from "@/assets/images/icons/disabled-check.svg";
 import { formatJalali } from "@/lib/date";
 import { ApiError, getErrorMessage } from "@/lib/http";
 import { fromEpoch } from "@/lib/industry-http";
-import { buildEmptySafetyChecklist, buildSafetyChecklist } from "../api/safety.api";
+import { useSessionStore } from "@/features/auth/stores/session.store";
+import { SearchableComboboxField } from "@/shared/components/SearchableComboboxField";
+import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
+import { buildEmptySafetyChecklist, buildSafetyChecklist, fetchSafetyRequests, fetchSafetyRows } from "../api/safety.api";
 import {
   buildSafetyForm,
   getSafetyLevel,
@@ -244,49 +248,112 @@ function clampRank(value: number | undefined) {
   return Math.min(Math.max(value ?? 1, 1), 5);
 }
 
+/** Empty row used by the add mode, so the dialog can open before any row is picked. */
+const NEW_SAFETY_ROW: SafetyRow = {
+  id: 0,
+  companyCode: "",
+  company: "",
+  inspector: "",
+  inspectionDate: "",
+  inspectionTime: "",
+  score: null,
+  note: "",
+  checklist: [],
+};
+
 /** «جزئیات وضعیت ایمنی» for the safety agent: view, edit and new-record states of its design. */
 export function SafetyAgentDetailDialog({
   row,
   onOpenChange,
+  forceNew = false,
+  companySource = "companies",
 }: {
   row: SafetyRow | null;
   onOpenChange: (isOpen: boolean) => void;
+  forceNew?: boolean;
+  companySource?: "companies" | "requests";
 }) {
-  const { detail, isLoading, isError, error } = useSafetyDetail(
-    row?.companyId,
-    row?.landId,
-    row !== null,
-    "safety",
-  );
+    const {
+    detail,
+    isLoading: detailIsLoading,
+    isError: detailIsError,
+    error: detailError,
+  } = useSafetyDetail(row?.companyId, row?.landId, row !== null && !forceNew, "safety");
+  // In add mode the detail is not fetched, so never show the loading spinner.
+  const isLoading = !forceNew && detailIsLoading;
+  const isError = !forceNew && detailIsError;
+  const error = forceNew ? null : detailError;
   const submitSafety = useSubmitSafetyState();
-  // `readSafety` answers 404 for a company that was never reviewed: its details are a new record.
-  const isNew = isError && error instanceof ApiError && error.status === 404;
+  // Add mode: the company the new record is for, searched like the «ارسال به شرکت» picker.
+  const roleId = useSessionStore((state) => state.activeRoleId);
+  const [companySearch, setCompanySearch] = useState("");
+  const [pickedCompany, setPickedCompany] = useState("");
+  // Name of the picked company: the search list clears after a pick, so the label cannot be looked up again.
+  const [pickedCompanyLabel, setPickedCompanyLabel] = useState("");
+  const delayedCompanySearch = useDebouncedValue(companySearch.trim());
+  const debouncedCompanyQuery = companySearch.trim() === "" ? "" : delayedCompanySearch;
+  const companySearchResult = useQuery({
+    queryKey: ["industry", "safety-add-companies", companySource, roleId, debouncedCompanyQuery],
+    queryFn: () =>
+      companySource === "requests"
+        ? fetchSafetyRequests(1, debouncedCompanyQuery)
+        : fetchSafetyRows(1, debouncedCompanyQuery, "safety"),
+    enabled: forceNew && debouncedCompanyQuery.trim().length >= 3,
+  });
+  const companyResults =
+    forceNew && debouncedCompanyQuery.trim().length >= 3
+      ? (companySearchResult.data?.items ?? [])
+      : [];
+  const companyOptionsBase = companyResults
+    .filter((item) => item.companyId)
+    .map((item) => ({
+      value: `${item.companyId}|${item.landId ?? item.companyId}`,
+      label: `${item.company} (${item.companyCode})`,
+    }));
+  const companySelectedOptions =
+    pickedCompany && !companyOptionsBase.some((option) => option.value === pickedCompany)
+      ? [...companyOptionsBase, { value: pickedCompany, label: pickedCompanyLabel || (pickedCompany.split("|")[0] ?? pickedCompany) }]
+      : companyOptionsBase;
+  const companySearchObj = {
+    options: companyOptionsBase,
+    isSearching: companySearchResult.isFetching,
+    emptyMessage:
+      companySearch.trim().length > 0 && companySearch.trim().length < 3
+        ? "حداقل ۳ کاراکتر وارد کنید"
+        : "شرکتی پیدا نشد",
+    onQueryChange: (query: string) => setCompanySearch(query),
+  };
+  const [pickedCompanyId = "", pickedLandId = ""] = pickedCompany.split("|");
+    // `readSafety` answers 404 for a company that was never reviewed: its details are a new record.
+  // `forceNew` (opened from the «افزودن» button) also shows the add/new state.
+  const isNew = forceNew || (isError && error instanceof ApiError && error.status === 404);
 
   const [mode, setMode] = useState<"view" | "edit">("view");
   const [note, setNote] = useState("");
   const [dangerRank, setDangerRank] = useState(1);
   const [checklist, setChecklist] = useState<SafetyChecklistSection[]>([]);
 
-  const effectiveRow: SafetyRow | null = row
+  const baseRow: SafetyRow | null = row ?? (forceNew ? NEW_SAFETY_ROW : null);
+  const effectiveRow: SafetyRow | null = baseRow
     ? {
-        ...row,
-        company: detail?.companyName ?? row.company,
-        companyCode: detail?.landCodeId ?? row.companyCode,
-        inspector: detail?.reviewerName ?? row.inspector,
+        ...baseRow,
+        company: detail?.companyName ?? baseRow.company,
+        companyCode: detail?.landCodeId ?? baseRow.companyCode,
+        inspector: detail?.reviewerName ?? baseRow.inspector,
         inspectionDate: detail?.reviewedDate
           ? formatJalali(fromEpoch(detail.reviewedDate))
-          : row.inspectionDate,
+          : baseRow.inspectionDate,
         inspectionTime: detail?.reviewedDate
           ? new Date(fromEpoch(detail.reviewedDate)!).toLocaleTimeString("en-GB", {
               hour: "2-digit",
               minute: "2-digit",
             })
-          : row.inspectionTime,
-        score: detail?.safetyRate ?? row.score,
-        note: detail?.description ?? row.note,
+          : baseRow.inspectionTime,
+        score: detail?.safetyRate ?? baseRow.score,
+        note: detail?.description ?? baseRow.note,
         checklist: detail?.safetyForm
           ? buildSafetyChecklist(detail.safetyForm)
-          : row.checklist,
+          : baseRow.checklist,
       }
     : null;
 
@@ -295,8 +362,14 @@ export function SafetyAgentDetailDialog({
     setMode("view");
   }, [row?.id]);
 
-  useEffect(() => {
-    if (detail) {
+    useEffect(() => {
+    if (forceNew) {
+      setNote("");
+      setDangerRank(1);
+      setChecklist(buildEmptySafetyChecklist());
+      setPickedCompany("");
+      setCompanySearch("");
+    } else if (detail) {
       setNote(detail.description ?? "");
       setDangerRank(clampRank(detail.dangerRank));
       setChecklist(buildSafetyChecklist(detail.safetyForm));
@@ -305,7 +378,8 @@ export function SafetyAgentDetailDialog({
       setDangerRank(1);
       setChecklist(buildEmptySafetyChecklist());
     }
-  }, [detail, isNew]);
+  }, [detail, isNew, forceNew]);
+
 
   const isEditing = isNew || mode === "edit";
 
@@ -333,25 +407,45 @@ export function SafetyAgentDetailDialog({
     setMode("view");
   };
 
-  const submitRecord = async () => {
-    if (!row?.companyId || !row?.landId) return;
+    const submitRecord = async () => {
+    const companyId = forceNew ? pickedCompanyId : row?.companyId;
+    const landId = forceNew ? pickedLandId || pickedCompanyId : (row?.landId ?? row?.companyId);
+    if (!companyId) {
+      toast.danger("ابتدا شرکت را انتخاب کنید");
+      return;
+    }
     try {
       await submitSafety.mutateAsync({
-        companyId: row.companyId,
-        landId: row.landId,
+        companyId,
+        landId: landId ?? companyId,
         description: note,
         dangerRank,
         safetyForm: buildSafetyForm(checklist),
       });
+
       setMode("view");
     } catch {
       // The mutation hook shows the error toast.
     }
   };
 
+  // The company shown in the «ارسال به شرکت» picker: the picked one for a new record,
+  // otherwise the company of the record being viewed or edited (pre-selected, not changeable).
+  const existingCompanyValue = row?.companyId ? `${row.companyId}|${row.landId ?? row.companyId}` : "";
+  const existingCompanyLabel = row
+    ? `${effectiveRow?.company ?? row.company} (${effectiveRow?.companyCode ?? row.companyCode})`
+    : "";
+  const activeCompanyValue = forceNew ? pickedCompany : existingCompanyValue;
+  const activeCompanyLabel = forceNew ? pickedCompanyLabel : existingCompanyLabel;
+  const activeCompanyOptions = forceNew
+    ? companySelectedOptions
+    : existingCompanyValue
+      ? [{ value: existingCompanyValue, label: existingCompanyLabel }]
+      : [];
+
   return (
     <Modal.Backdrop
-      isOpen={row !== null}
+      isOpen={row !== null || forceNew}
       variant="blur"
       onOpenChange={(isOpen) => {
         if (!isOpen) onOpenChange(false);
@@ -371,8 +465,32 @@ export function SafetyAgentDetailDialog({
           </Modal.CloseTrigger>
 
           <Modal.Body className="flex flex-col gap-6 p-0 text-start md:overflow-hidden" dir="rtl">
-            {row?.companyId && row?.landId && (
-              <SafetyAgentMaterialsSection companyId={row.companyId} landId={row.landId} />
+            {(forceNew || row?.companyId) && (
+              <SafetyAgentMaterialsSection
+                companyId={forceNew ? pickedCompanyId : (row?.companyId ?? "")}
+                landId={forceNew ? pickedLandId || pickedCompanyId : (row?.landId ?? row?.companyId ?? "")}
+                companyName={activeCompanyLabel.replace(/\s*\([^()]*\)\s*$/, "")}
+                companyPicker={
+                  <SearchableComboboxField
+                    label="ارسال به شرکت"
+                    placeholder="جستجوی شرکت"
+                    className="w-full"
+                    triggerClassName="!rounded-full text-xs"
+                    menuClassName="gap-1.5"
+                    optionClassName="rounded-full bg-(--field-muted) text-xs"
+                    inputClassName="text-xs"
+                    isDisabled={!forceNew}
+                    value={activeCompanyValue}
+                    options={activeCompanyOptions}
+                    onChange={(value) => {
+                      setPickedCompanyLabel(companyOptionsBase.find((option) => option.value === value)?.label ?? "");
+                      setPickedCompany(value);
+                      setCompanySearch("");
+                    }}
+                    search={companySearchObj}
+                  />
+                }
+              />
             )}
 
             <div className="flex shrink-0 items-center justify-between gap-3 mt-2">

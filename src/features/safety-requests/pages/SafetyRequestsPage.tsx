@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Spinner } from "@heroui/react";
+import { Button, Spinner } from "@heroui/react";
+import { AddCircleIcon } from "@solar-icons/react/linear/add-circle";
 import { getErrorMessage } from "@/lib/http";
 import { FeedLoader } from "@/shared/components/MobileFeed";
 import { SearchField } from "@/shared/components/SearchField";
@@ -10,18 +11,18 @@ import { pageRowsOf, useServerFeed, useServerPager } from "@/shared/hooks/useSer
 import { SafetyAgentDetailDialog } from "@/features/safety-status/components/SafetyAgentDetailDialog";
 import { SafetyRequestCard, SafetyRequestsTable } from "../components/SafetyRequestsTable";
 import { type SafetyRow } from "@/features/safety-status/data";
-import { useSafetyStatus } from "@/features/safety-status/hooks/useSafetyStatus";
+import { useSafetyRequests } from "@/features/safety-status/hooks/useSafetyStatus";
 
-/** «درخواست‌ها» of the safety agent: a copy of «واحدهای صنعتی» with the inspection action. */
 export function SafetyRequestsPage() {
   const [query, setQuery] = useState("");
   const [page, setPage] = useUrlPage();
   const [selected, setSelected] = useState<SafetyRow | null>(null);
+  const [isAddMode, setAddMode] = useState(false);
   const trimmedQuery = query.trim();
   const delayedQuery = useDebouncedValue(trimmedQuery);
   const debouncedQuery = trimmedQuery === "" ? "" : delayedQuery;
 
-  const list = useSafetyStatus(debouncedQuery, "safety");
+  const list = useSafetyRequests(debouncedQuery);
   const pager = useServerPager(list, page, setPage);
   const feed = useServerFeed(list);
   const pageRows = pageRowsOf(list, page);
@@ -36,27 +37,40 @@ export function SafetyRequestsPage() {
               لیست شرکت‌ها
             </h1>
 
-            <SearchField
-              className="w-full sm:w-[300px] 2xl:w-[340px]"
-              isCompactText
-              isSoft
-              placeholder="جست و جو"
-              value={query}
-              onChange={(value) => {
-                setQuery(value);
-                setPage(1);
-              }}
-            />
+            <div className="flex items-center gap-2">
+              <SearchField
+                className="w-full sm:w-[300px] 2xl:w-[340px]"
+                isCompactText
+                isSoft
+                placeholder="جست و جو"
+                value={query}
+                onChange={(value) => {
+                  setQuery(value);
+                  setPage(1);
+                }}
+              />
+              <Button
+                className="h-9 gap-2 self-end rounded-full"
+                size="sm"
+                onPress={() => {
+                  setAddMode(true);
+                  setSelected(null);
+                }}
+              >
+                <AddCircleIcon className="size-5" />
+                افزودن
+              </Button>
+            </div>
           </div>
 
           {list.isLoading ? (
             <div className="flex items-center justify-center gap-2 rounded-2xl bg-white px-4 py-10 text-label text-(--dash-muted)">
               <Spinner size="sm" />
-              در حال دریافت وضعیت ایمنی...
+              در حال دریافت درخواست‌ها...
             </div>
           ) : list.isError ? (
             <p className="rounded-2xl bg-white px-4 py-10 text-center text-label text-(--dash-muted)">
-              {getErrorMessage(list.error, "دریافت وضعیت ایمنی انجام نشد")}
+              {getErrorMessage(list.error, "دریافت درخواست‌ها انجام نشد")}
             </p>
           ) : list.total === 0 ? (
             <p className="rounded-2xl bg-white px-4 py-10 text-center text-label text-(--dash-muted)">
@@ -65,12 +79,25 @@ export function SafetyRequestsPage() {
           ) : (
             <>
               <div className="hidden lg:block">
-                <SafetyRequestsTable rows={pageRows} onInspect={setSelected} />
+                <SafetyRequestsTable
+                  rows={pageRows}
+                  onInspect={(row) => {
+                    setAddMode(false);
+                    setSelected(row);
+                  }}
+                />
               </div>
 
               <div className="flex flex-col gap-3 lg:hidden">
                 {list.rows.map((row) => (
-                  <SafetyRequestCard key={row.id} row={row} onInspect={setSelected} />
+                  <SafetyRequestCard
+                    key={row.id}
+                    row={row}
+                    onInspect={(r) => {
+                      setAddMode(false);
+                      setSelected(r);
+                    }}
+                  />
                 ))}
 
                 {feed.hasMore && (
@@ -87,9 +114,14 @@ export function SafetyRequestsPage() {
       </section>
 
       <SafetyAgentDetailDialog
+        companySource="requests"
+        forceNew={isAddMode}
         row={selected}
         onOpenChange={(isOpen) => {
-          if (!isOpen) setSelected(null);
+          if (!isOpen) {
+            setSelected(null);
+            setAddMode(false);
+          }
         }}
       />
     </div>

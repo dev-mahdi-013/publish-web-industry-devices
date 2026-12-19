@@ -7,6 +7,7 @@ import {
   addRawMaterial,
   fetchRawMaterials,
   fetchSafetyDetail,
+  fetchSafetyRequests,
   fetchSafetyRows,
   removeRawMaterial,
   submitSafetyState,
@@ -20,6 +21,15 @@ export function useSafetyStatus(search = "", scope: SafetyScope = "town") {
 
   return useServerList(["industry", "safety", roleId, scope, search], (page) =>
     fetchSafetyRows(page, search, scope),
+  );
+}
+
+/** The review requests («درخواست‌ها») of the safety agent, read one page at a time from the service. */
+export function useSafetyRequests(search = "") {
+  const roleId = useSessionStore((state) => state.activeRoleId);
+
+  return useServerList(["industry", "safety-requests", roleId, search], (page) =>
+    fetchSafetyRequests(page, search),
   );
 }
 
@@ -58,7 +68,7 @@ export function useRawMaterials(companyId?: string, landId?: string, enabled = t
 
   return {
     materials: query.data ?? [],
-    isLoading: query.isPending,
+    isLoading: enabled && !!companyId && !!landId && query.isPending,
     isError: query.isError,
     error: query.error,
   };

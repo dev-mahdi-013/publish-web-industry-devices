@@ -258,7 +258,48 @@ export async function fetchSafetyRows(
   };
 }
 
-/** The full safety record of one company/land, including the reviewer, note and checklist. */
+export async function fetchSafetyRequests(
+  page = 1,
+  searchKeyword = "",
+): Promise<Paginated<SafetyRow>> {
+  const result = await industryPage<
+    {
+      _id: string;
+      townId?: string;
+      companyId?: string;
+      landId?: string;
+      companyName?: string;
+      landCodeId?: string;
+      requestDate?: number;
+      reviewed?: boolean;
+    },
+    Omit<SafetyRow, "id">
+  >(
+    "/safety/reviewRequests/read",
+    { page, searchKeyword: searchKeyword.trim() || undefined },
+    (item) => ({
+      companyId: item.companyId,
+      landId: item.landId,
+      companyCode: item.landCodeId ?? EMPTY,
+      company: item.companyName ?? EMPTY,
+      // The list route does not send the reviewer; the details dialog reads it per land.
+      inspector: EMPTY,
+      inspectionDate: formatJalali(fromEpoch(item.requestDate)),
+      inspectionTime: clockOf(item.requestDate),
+      score: null,
+      note: "",
+      checklist: [],
+    }),
+  );
+
+  // The row id stays unique across the pages the pager and the mobile feed read.
+  const offset = (result.page - 1) * (result.pageSize || result.items.length);
+
+  return {
+    ...result,
+    items: result.items.map((row, index) => ({ ...row, id: offset + index })),
+  };
+}
 export async function fetchSafetyDetail(
   companyId: string,
   landId: string,

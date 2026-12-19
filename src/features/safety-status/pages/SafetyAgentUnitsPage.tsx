@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Spinner } from "@heroui/react";
+import { Button, Spinner } from "@heroui/react";
+import { AddCircleIcon } from "@solar-icons/react/linear/add-circle";
 import { getErrorMessage } from "@/lib/http";
 import { FeedLoader } from "@/shared/components/MobileFeed";
 import { SearchField } from "@/shared/components/SearchField";
@@ -12,11 +13,11 @@ import { SafetyStatusCard, SafetyStatusTable } from "../components/SafetyStatusT
 import { type SafetyRow } from "../data";
 import { useSafetyStatus } from "../hooks/useSafetyStatus";
 
-/** «واحدهای صنعتی» of the safety agent: a copy of «وضعیت ایمنی» on its new design. */
 export function SafetyAgentUnitsPage() {
   const [query, setQuery] = useState("");
   const [page, setPage] = useUrlPage();
   const [selected, setSelected] = useState<SafetyRow | null>(null);
+  const [isAddMode, setAddMode] = useState(false);
   const trimmedQuery = query.trim();
   const delayedQuery = useDebouncedValue(trimmedQuery);
   const debouncedQuery = trimmedQuery === "" ? "" : delayedQuery;
@@ -36,17 +37,32 @@ export function SafetyAgentUnitsPage() {
               لیست شرکت‌ها
             </h1>
 
-            <SearchField
-              className="w-full sm:w-[300px] 2xl:w-[340px]"
-              isCompactText
-              isSoft
-              placeholder="جست و جو"
-              value={query}
-              onChange={(value) => {
-                setQuery(value);
-                setPage(1);
-              }}
-            />
+            <div className="flex items-center gap-2">
+              <SearchField
+                className="w-full sm:w-[300px] 2xl:w-[340px]"
+                isCompactText
+                isSoft
+                placeholder="جست و جو"
+                value={query}
+                onChange={(value) => {
+                  setQuery(value);
+                  setPage(1);
+                }}
+              />
+              <Button
+                className="h-9 gap-2 self-end"
+                size="sm"
+                onPress={() => {
+                  const firstRow = pageRows[0] ?? list.rows[0] ?? null;
+                  if (!firstRow) return;
+                  setAddMode(true);
+                  setSelected(firstRow);
+                }}
+              >
+                <AddCircleIcon className="size-5" />
+                افزودن
+              </Button>
+            </div>
           </div>
 
           {list.isLoading ? (
@@ -65,12 +81,25 @@ export function SafetyAgentUnitsPage() {
           ) : (
             <>
               <div className="hidden lg:block">
-                <SafetyStatusTable rows={pageRows} onView={setSelected} />
+                <SafetyStatusTable
+                  rows={pageRows}
+                  onView={(row) => {
+                    setAddMode(false);
+                    setSelected(row);
+                  }}
+                />
               </div>
 
               <div className="flex flex-col gap-3 lg:hidden">
                 {list.rows.map((row) => (
-                  <SafetyStatusCard key={row.id} row={row} onView={setSelected} />
+                  <SafetyStatusCard
+                    key={row.id}
+                    row={row}
+                    onView={(r) => {
+                      setAddMode(false);
+                      setSelected(r);
+                    }}
+                  />
                 ))}
 
                 {feed.hasMore && (
@@ -87,9 +116,13 @@ export function SafetyAgentUnitsPage() {
       </section>
 
       <SafetyAgentDetailDialog
+        forceNew={isAddMode}
         row={selected}
         onOpenChange={(isOpen) => {
-          if (!isOpen) setSelected(null);
+          if (!isOpen) {
+            setSelected(null);
+            setAddMode(false);
+          }
         }}
       />
     </div>
