@@ -123,6 +123,10 @@ export const router = createBrowserRouter([
               // Only in the letters-detail menu, so it is not part of `sectionRoutes`.
               { path: "/elections", Component: ComingSoonPage },
               {
+                path: "/safety-requests",
+                lazy: async () => ({ Component: (await pages.SafetyRequestsPage()).SafetyRequestsPage }),
+              },
+              {
                 path: "/town-info",
                 lazy: async () => ({ Component: (await pages.TownInfoPage()).TownInfoPage }),
               },

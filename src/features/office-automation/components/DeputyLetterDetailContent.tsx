@@ -679,7 +679,7 @@ function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: 
               aria-label="یادداشت عملیات"
               dir="rtl"
               maxLength={NOTE_MAX_LENGTH}
-              className={cn("h-[102px] w-full resize-none px-3.5 py-2.5 text-right text-sm leading-6 text-[#222222] outline-none select-text placeholder:text-[#8A8A8A]", INNER_BOX)}
+              className={cn("h-[140px] w-full resize-none px-4 py-3 text-right text-base leading-7 text-[#222222] outline-none select-text placeholder:text-[#8A8A8A]", INNER_BOX)}
               placeholder="یادداشت عملیات را وارد کنید..."
               value={note}
               onChange={(event) => setNote(event.target.value.slice(0, NOTE_MAX_LENGTH))}

@@ -1,3 +1,5 @@
+import { useActiveRole } from "@/features/office-automation/hooks/useOfficeLetters";
+import { appRoleOf } from "@/shared/profile/roles";
 import { BillsArcCard } from "../components/BillsArcCard";
 import { CalendarCard } from "../components/CalendarCard";
 import { CapacityCard } from "../components/CapacityCard";
@@ -7,6 +9,19 @@ import { MunicipalGaugeCard } from "../components/MunicipalGaugeCard";
 import { UnitsOverviewCard } from "../components/UnitsOverviewCard";
 
 export function DashboardPage() {
+  const { role } = useActiveRole();
+
+  // The safety agent dashboard is the safety gauge chart of its design.
+  if (appRoleOf(role) === "safety-agent") {
+    return (
+      <div className="flex justify-center pb-6 pt-8">
+        <div className="w-full max-w-[420px]">
+          <MunicipalGaugeCard label="شاخص ایمنی شهر" />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-5 pb-6">
       {/* The calendar stays a 300px square; «دیتای کلی» takes the rest of the row. */}

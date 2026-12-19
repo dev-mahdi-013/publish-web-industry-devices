@@ -1,7 +1,12 @@
 import { formatJalali } from "@/lib/date";
 import { fromEpoch, industryHttp, industryPage } from "@/lib/industry-http";
 import type { Paginated } from "@/shared/types/api";
-import type { SafetyChecklistSection, SafetyFormValues, SafetyRow } from "../data";
+import type {
+  RawMaterial,
+  SafetyChecklistSection,
+  SafetyFormValues,
+  SafetyRow,
+} from "../data";
 
 type ApiSafetyCompany = {
   _id: string;
@@ -187,6 +192,28 @@ export function buildSafetyChecklist(
   return sections;
 }
 
+/** Role scope of the safety routes: the town boss reads `/tb/safety`, the safety agent `/safety/companies`. */
+export type SafetyScope = "town" | "safety";
+
+/** An unchecked checklist with the backend keys (`e1`…), used when a company has no safety record yet. */
+export function buildEmptySafetyChecklist(): SafetyChecklistSection[] {
+  const sections: SafetyChecklistSection[] = Object.entries(SAFETY_QUESTIONS).map(
+    ([key, questions]) => ({
+      key,
+      title: SECTION_TITLES[key] ?? key,
+      side: SECTION_SIDE[key] ?? "right",
+      isEnabled: true,
+      items: questions.map((question, index) => ({
+        key: `e${index + 1}`,
+        question,
+        isPassed: false,
+      })),
+    }),
+  );
+  sections.sort((a, b) => sectionOrder(a.key) - sectionOrder(b.key));
+  return sections;
+}
+
 const EMPTY = "——";
 
 const clockOf = (value: number | undefined) => {
@@ -202,9 +229,10 @@ const clockOf = (value: number | undefined) => {
 export async function fetchSafetyRows(
   page = 1,
   searchKeyword = "",
+  scope: SafetyScope = "town",
 ): Promise<Paginated<SafetyRow>> {
   const result = await industryPage<ApiSafetyCompany, Omit<SafetyRow, "id">>(
-    "/tb/safety/readCompanies",
+    scope === "safety" ? "/safety/companies/readCompanies" : "/tb/safety/readCompanies",
     { page, searchKeyword: searchKeyword.trim() || undefined },
     (item) => ({
       companyId: item._id,
@@ -234,8 +262,61 @@ export async function fetchSafetyRows(
 export async function fetchSafetyDetail(
   companyId: string,
   landId: string,
+  scope: SafetyScope = "town",
 ): Promise<ApiSafetyDetail> {
-  return industryHttp<ApiSafetyDetail>(`/tb/safety/${companyId}/${landId}/readSafety`);
+  const path =
+    scope === "safety"
+      ? `/safety/companies/${companyId}/${landId}/readSafety`
+      : `/tb/safety/${companyId}/${landId}/readSafety`;
+  return industryHttp<ApiSafetyDetail>(path);
+}
+
+type ApiRawMaterial = { _id?: string; itemType?: number; description?: string };
+
+/** «مواد اولیه» of one company/land, as `rawMaterials/read` returns it. */
+export async function fetchRawMaterials(companyId: string, landId: string): Promise<RawMaterial[]> {
+  const result = await industryHttp<ApiRawMaterial[]>(
+    `/safety/companies/${companyId}/${landId}/rawMaterials/read`,
+  );
+  const rows = Array.isArray(result) ? result : [];
+  return rows.map((item) => ({
+    id: item._id ?? "",
+    itemType: Number(item.itemType ?? 0),
+    description: item.description ?? "",
+  }));
+}
+
+/** `POST /safety/companies/:companyId/:landId/rawMaterials/add`. */
+export async function addRawMaterial(
+  companyId: string,
+  landId: string,
+  payload: { itemType: number; description: string },
+): Promise<RawMaterial> {
+  const result = await industryHttp<ApiRawMaterial>(
+    `/safety/companies/${companyId}/${landId}/rawMaterials/add`,
+    {
+      method: "POST",
+      body: payload,
+      headers: { "Idempotency-Key": crypto.randomUUID() },
+    },
+  );
+  return {
+    id: result?._id ?? "",
+    itemType: Number(result?.itemType ?? payload.itemType),
+    description: result?.description ?? payload.description,
+  };
+}
+
+/** `POST /safety/companies/:companyId/:landId/rawMaterials/:itemId/remove`. */
+export async function removeRawMaterial(
+  companyId: string,
+  landId: string,
+  itemId: string,
+): Promise<void> {
+  await industryHttp(`/safety/companies/${companyId}/${landId}/rawMaterials/${itemId}/remove`, {
+    method: "POST",
+    headers: { "Idempotency-Key": crypto.randomUUID() },
+  });
 }
 
 /** `POST /safety/companies/:companyId/:landId/submitSafetyState`, as the docs describe. */

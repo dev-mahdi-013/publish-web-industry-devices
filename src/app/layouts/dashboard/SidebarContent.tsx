@@ -12,6 +12,7 @@ import {
   landsAgentNavItems,
   navItems,
   OfficeCorrespondenceIcon,
+  safetyAgentNavItems,
   townDeputyNavItems,
 } from "./nav-items";
 import { UserMenu } from "./UserMenu";
@@ -34,6 +35,7 @@ export function SidebarContent({ onNavigate, onRequestLogout, onRequestSessions 
 
   // The town secretariat has its own copy of the correspondence page.
   const isTownSecretariat = appRoleOf(role) === "town-secretariat";
+  const isSafetyAgent = appRoleOf(role) === "safety-agent";
 
   const profile = useProfile();
   // The «دسترسی مدیریت شهرک» menu shows for every user whose flag is true; the active role stays as it is.
@@ -59,15 +61,17 @@ export function SidebarContent({ onNavigate, onRequestLogout, onRequestSessions 
             ...navItems,
             { to: "/company-units", label: "واحدهای صنعتی", icon: <FactoryIcon /> },
           ]
-        : isTownSecretariat
-          ? [
-              {
-                to: "/office-correspondence",
-                label: "مکاتبات اداری",
-                icon: <OfficeCorrespondenceIcon />,
-              },
-            ]
-          : navItems;
+        : isSafetyAgent
+          ? safetyAgentNavItems
+          : isTownSecretariat
+            ? [
+                {
+                  to: "/office-correspondence",
+                  label: "مکاتبات اداری",
+                  icon: <OfficeCorrespondenceIcon />,
+                },
+              ]
+            : navItems;
   // Top entries: industrial unit and administrative correspondence.
   const topRoutes = isCompaniesRegisterer
     ? new Set(["/company-units", "/office-automation"])

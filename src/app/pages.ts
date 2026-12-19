@@ -14,6 +14,7 @@ export const pages = {
   ExitBillPage: () => import("@/features/exit-bill/pages/ExitBillPage"),
   SafetyStatusPage: () => import("@/features/safety-status/pages/SafetyStatusPage"),
   IndustrialUnitsPage: () => import("@/features/industrial-units/pages/IndustrialUnitsPage"),
+  SafetyRequestsPage: () => import("@/features/safety-requests/pages/SafetyRequestsPage"),
   CompanyUnitsPage: () => import("@/features/company-units/pages/CompanyUnitsPage"),
   OfficeAutomationPage: () => import("@/features/office-automation/pages/OfficeAutomationPage"),
   OfficeCorrespondencePage: () =>

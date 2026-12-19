@@ -25,7 +25,7 @@ function polar(radius: number, fraction: number) {
   return { x: CX + Math.cos(angle) * radius, y: CY - Math.sin(angle) * radius };
 }
 
-export function MunicipalGaugeCard() {
+export function MunicipalGaugeCard({ label = "میانگین ایمنی شهر" }: { label?: string }) {
   const { overview } = useDashboardOverview();
   // The needle shows the average safety rate of the reviewed companies, 0 when none is reviewed.
   const valuePercent = Math.min(Math.max(Math.round(overview?.safetyAverage ?? 0), 0), 100);
@@ -94,7 +94,7 @@ export function MunicipalGaugeCard() {
 
       <div className="mt-2 flex flex-col items-center gap-1">
         <span className="text-[28px] leading-none font-bold text-(--dash-accent)">{valuePercent}%</span>
-        <span className="text-[11px] text-(--dash-accent)">میانگین ایمنی شهر</span>
+        <span className="text-[11px] text-(--dash-accent)">{label}</span>
       </div>
     </DashboardCard>
   );

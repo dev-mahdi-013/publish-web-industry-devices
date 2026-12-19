@@ -161,6 +161,14 @@ export const townDeputyNavItems: NavItem[] = [
   { to: "/town-info", label: "اطلاعات شهرک صنعتی", icon: <InfoIcon /> },
 ];
 
+/** The menu of the safety agent (مأمور ایمنی), in the order and labels of its design. */
+export const safetyAgentNavItems: NavItem[] = [
+  { to: "/", label: "پیشخوان", icon: <HomeIcon /> },
+  { to: "/industrial-units", label: "واحدهای صنعتی", icon: <FactoryIcon /> },
+  { to: "/safety-requests", label: "درخواست‌ها", icon: <ReceiptIcon /> },
+  { to: "/deputy-correspondence", label: "مکاتبات اداری", icon: <OfficeCorrespondenceIcon /> },
+];
+
 /** The menu of the contract registration agent (مأمور ثبت قرارداد): only the contract list. */
 export const landsAgentNavItems: NavItem[] = [
   { to: "/contract-registration", label: "لیست قرارداد", icon: <WalletIcon /> },

@@ -2,6 +2,33 @@ import { BILL_PAGE_SIZE, billRows, type BillRow } from "@/features/fee/data";
 
 export const SAFETY_PAGE_SIZE = BILL_PAGE_SIZE;
 
+/** «نوع مواد» options of the raw materials section: `itemType` codes sent to the service. */
+export const RAW_MATERIAL_TYPES: { value: number; label: string }[] = [
+  { value: 1, label: "فولاد" },
+  { value: 2, label: "آلومینیوم" },
+  { value: 3, label: "مس" },
+  { value: 4, label: "برنج" },
+  { value: 5, label: "چوب" },
+  { value: 6, label: "مواد پلیمری (گرانول و ...)" },
+  { value: 7, label: "لاستیک خام" },
+  { value: 8, label: "شیشه" },
+  { value: 9, label: "الیاف و پارچه" },
+  { value: 10, label: "کاغذ و مقوا" },
+  { value: 11, label: "روغن پایه صنعتی" },
+  { value: 12, label: "رنگ و رزین" },
+];
+
+export function rawMaterialTypeLabel(value: number | string | undefined) {
+  const code = Number(value);
+  return RAW_MATERIAL_TYPES.find((item) => item.value === code)?.label ?? `نوع ${value}`;
+}
+
+export type RawMaterial = {
+  id: string;
+  itemType: number;
+  description: string;
+};
+
 export type SafetyChecklistItem = {
   /** Backend key of the item, e.g. `e1`; needed when the checklist is saved again. */
   key?: string;
@@ -66,7 +93,7 @@ export type SafetyLevel = {
 const SAMPLE_SCORES: (number | null)[] = [80, 60, 40, 10, null, 10, 60];
 
 /** Sample checklist shared by every row until the inspection data is connected. */
-const CHECKLIST: SafetyChecklistSection[] = [
+export const CHECKLIST: SafetyChecklistSection[] = [
   {
     title: "اطفاء حریق",
     side: "right",

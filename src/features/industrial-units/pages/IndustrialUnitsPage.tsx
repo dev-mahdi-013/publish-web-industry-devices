@@ -14,10 +14,20 @@ import {
 import { IndustrialUnitDetailDialog } from "../components/IndustrialUnitDetailDialog";
 import { IndustrialUnitCard, IndustrialUnitsTable } from "../components/IndustrialUnitsTable";
 import { type IndustrialUnitRow } from "../data";
+import { useActiveRole } from "@/features/office-automation/hooks/useOfficeLetters";
+import { SafetyAgentUnitsPage } from "@/features/safety-status/pages/SafetyAgentUnitsPage";
+import { appRoleOf } from "@/shared/profile/roles";
 import { useIndustrialUnits } from "../hooks/useIndustrialUnits";
 
-/** Industrial units: every company of the industrial town with its units. */
+/** The safety agent gets the safety list (a copy of «وضعیت ایمنی») on its own design. */
 export function IndustrialUnitsPage() {
+  const { role } = useActiveRole();
+  if (appRoleOf(role) === "safety-agent") return <SafetyAgentUnitsPage />;
+  return <IndustrialUnitsDefaultPage />;
+}
+
+/** Industrial units: every company of the industrial town with its units. */
+function IndustrialUnitsDefaultPage() {
   const [query, setQuery] = useState("");
   // The page lives in the URL, so the browser's back button restores it.
   const [page, setPage] = useUrlPage();
@@ -39,7 +49,10 @@ export function IndustrialUnitsPage() {
       <section className="rounded-[26px] bg-(--dash-panel-surface) p-4 lg:p-6">
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <h1 className="text-body font-medium text-(--dash-ink)">واحدهای صنعتی</h1>
+            <h1 className="flex items-center gap-2 text-body font-medium text-(--dash-ink)">
+              <span className="size-2 rounded-full bg-(--dash-muted-faint)" />
+              واحدهای صنعتی
+            </h1>
 
             <SearchField
               className="w-full sm:w-[300px] 2xl:w-[340px]"
