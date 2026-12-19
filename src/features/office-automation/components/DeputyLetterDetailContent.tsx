@@ -4,14 +4,12 @@ import { InboxLineIcon } from "@solar-icons/react/linear/inbox-line";
 import { ChatRoundCheckIcon } from "@solar-icons/react/linear/chat-round-check";
 import { CloseSquareIcon } from "@solar-icons/react/linear/close-square";
 import { HourglassLineIcon } from "@solar-icons/react/linear/hourglass-line";
-import { CheckIcon } from "@solar-icons/react/outline/check";
 import { DocumentIcon } from "@solar-icons/react/linear/document";
 import { RefreshIcon } from "@solar-icons/react/linear/refresh";
 import { TransferHorizontalIcon } from '@solar-icons/react/linear/transfer-horizontal'
 
 import { UndoLeftIcon } from "@solar-icons/react/linear/undo-left";
 import { useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router";
 import {
   useEffect,
   useRef,
@@ -36,9 +34,10 @@ import {
 } from "../api/letters.api";
 import { useActiveRole } from "../hooks/useOfficeLetters";
 import { looksLikeHtml, sanitizeLetterHtml } from "../utils/letterHtml";
-import { appRoleOf } from "@/shared/profile/roles";
+import { appRoleOf, type AppRole } from "@/shared/profile/roles";
 import {
   getAllowedActions,
+  hidesSendToCompany,
   type LetterActionId,
   type LetterRole,
   type LetterStatusKey,
@@ -52,6 +51,7 @@ import { LetterTimelineClassificationChip, LetterTimelineStatusChip, PriorityChi
 import { LetterFileDropzone } from "./LetterFileDropzone";
 import { SendToDialog } from "./SendToDialog";
 import { ReferralDialog } from "./ReferralDialog";
+import { AcceptLetterButton } from "./AcceptLetterButton";
 
 /* ---------------------------------- Types ---------------------------------- */
 
@@ -457,26 +457,6 @@ function linkSendTargetCompany(value: unknown): string | undefined {
   return undefined;
 }
 
-function ReplyLetterButton() {
-  const navigate = useNavigate();
-  // The reply of the correspondence copy always opens its own new-letter form.
-  const replyBase = "/deputy-correspondence";
-
-  return (
-    <Button
-      className="inline-flex cursor-pointer pr-[10px]"
-      dir="ltr"
-      type="button"
-      onPress={() => navigate(`${replyBase}/new`)}
-    >
-      <span className="whitespace-nowrap text-xs">پاسخ نامه</span>
-      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white text-[#0485F7]">
-        <CheckIcon className="size-5" />
-      </span>
-    </Button>
-  );
-}
-
 function SendToCompanyButton({ company, onClick, disabled }: { company: string; onClick?: () => void; disabled?: boolean }) {
   return (
     <div className="flex max-w-full">
@@ -524,6 +504,21 @@ function ActionButtons({ actions, disabled, disabledActions, onRun }: { actions:
   );
 }
 
+/** Roles whose «ارجاع» and «بازگردانی» call the operation directly and only toast the result. */
+const DIRECT_REFER_RESTORE_ROLES: readonly AppRole[] = [
+  "town-secretariat",
+  "town-deputy",
+  "companies-registerer",
+  "financial-agent",
+  "technical-manager",
+  "technical-agent",
+  "guard",
+  "guard-agent",
+  "safety-agent",
+];
+/** Department code of the town manager («مدیر شهرک صنعتی»), the target of that direct call. */
+const TOWN_MANAGER_DEPARTMENT_ID = 0x15;
+
 const OPERATION_BY_ACTION: Record<string, LetterOperation> = {
   link: "linkLetterToTarget",
   refer: "referral",
@@ -549,6 +544,7 @@ function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: 
   const queryClient = useQueryClient();
 
   const appRole = appRoleOf(role);
+  const directReferRestore = DIRECT_REFER_RESTORE_ROLES.includes(appRole);
   const permissionRole: LetterRole | null =
     appRole === "town-boss" ? "townManager" :
     appRole === "town-secretariat" ? "townSecretariat" :
@@ -591,6 +587,8 @@ function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: 
     secretariatDepartmentId: SECRETARIAT_DEPARTMENT_ID,
     hasLinkedCompany: letter.hasLinkedCompany,
   });
+  // «پذیرش نامه» lives on the reply button now, so it is not shown under the operations box.
+  const visibleActions = allowedActions.filter((action) => action !== "accept");
 
   const reset = () => {
     setNote("");
@@ -639,7 +637,8 @@ function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: 
       reset();
     } catch (operationError) {
       const message = getErrorMessage(operationError, "انجام عملیات ممکن نشد");
-      setError(message);
+      if (directReferRestore) toast.danger(message);
+      else setError(message);
     } finally {
       setIsSubmitting(false);
     }
@@ -654,6 +653,11 @@ function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: 
     }
     if (action === "refer" || action === "restore") {
       setError("");
+      // These roles refer/revive to the town manager directly, after a yes/no confirmation.
+      if (directReferRestore) {
+        setConfirmAction(action);
+        return;
+      }
       setPending(action);
       return;
     }
@@ -664,6 +668,7 @@ function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: 
 
   return (
     <div className="mt-16 flex flex-col gap-3 pl-0 pr-0 px-1 md:pl-30 md:pr-10">
+      {visibleActions.length > 0 && (
       <div className="flex flex-col gap-3 rounded-[20px] bg-[#EDEDED] p-4">
         <SectionTitle>عملیات</SectionTitle>
         <Divider strong />
@@ -691,7 +696,10 @@ function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: 
           />
         </div>
       </div>
-      <ActionButtons actions={allowedActions} disabled={isSubmitting} onRun={handleAction} />
+      )}
+      {visibleActions.length > 0 && (
+        <ActionButtons actions={visibleActions} disabled={isSubmitting} onRun={handleAction} />
+      )}
       {confirmAction && (
         <Modal.Backdrop
           isOpen
@@ -715,7 +723,7 @@ function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: 
                     isDisabled={isSubmitting}
                     onPress={() => setConfirmAction(null)}
                   >
-                    خیر
+                    لغو
                   </Button>
                   <Button
                     className="rounded-full bg-(--dash-action) px-6 text-white"
@@ -726,14 +734,18 @@ function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: 
                       // Keep the dialog open until the request returns, then close it.
                       void (async () => {
                         try {
-                          await run(action);
+                          const directTarget =
+                            directReferRestore && (action === "refer" || action === "restore")
+                              ? `dept:${TOWN_MANAGER_DEPARTMENT_ID}`
+                              : undefined;
+                          await run(action, directTarget);
                         } finally {
                           setConfirmAction(null);
                         }
                       })();
                     }}
                   >
-                    بله
+                    تایید
                   </Button>
                 </div>
               </Modal.Body>
@@ -851,7 +863,7 @@ export function DeputyLetterDetailContent({
 
   const companyForSendToCompany =
     linkSendTargetCompany(letter.linkSendTarget) ?? letter.company ?? "واحد صنعتی";
-  const hasLinkSendTarget = Boolean(linkSendTargetCompany(letter.linkSendTarget));
+  const hasLinkSendTarget = Boolean(linkSendTargetCompany(letter.linkSendTarget)) && !hidesSendToCompany(role);
 
   const handleSendToCompany = async () => {
     if (!letter.apiId) {
@@ -992,7 +1004,7 @@ export function DeputyLetterDetailContent({
       )}
 
       <div className="mt-5 flex flex-wrap items-center md:pl-30 justify-end">
-        <ReplyLetterButton />
+        <AcceptLetterButton letter={letter} />
         {hasLinkSendTarget && (
           <SendToCompanyButton
             company={companyForSendToCompany}

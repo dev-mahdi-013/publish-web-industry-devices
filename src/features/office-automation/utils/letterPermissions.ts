@@ -24,6 +24,10 @@ export function requiresSendConfirmation(role?: UserRole) {
   return !!role && SEND_CONFIRMATION_APP_ROLES.includes(appRoleOf(role));
 }
 
+export function hidesSendToCompany(role?: UserRole) {
+  return !!role && SEND_CONFIRMATION_APP_ROLES.includes(appRoleOf(role));
+}
+
 export type LetterRole =
   | "townManager"
   | "townDepartment"

@@ -34,9 +34,10 @@ import {
 } from "../api/letters.api";
 import { useActiveRole } from "../hooks/useOfficeLetters";
 import { looksLikeHtml, sanitizeLetterHtml } from "../utils/letterHtml";
-import { appRoleOf } from "@/shared/profile/roles";
+import { appRoleOf, type AppRole } from "@/shared/profile/roles";
 import {
   getAllowedActions,
+  hidesSendToCompany,
   type LetterActionId,
   type LetterRole,
   type LetterStatusKey,
@@ -502,6 +503,21 @@ function ActionButtons({ actions, disabled, disabledActions, onRun }: { actions:
   );
 }
 
+/** Roles whose «ارجاع» and «بازگردانی» call the operation directly and only toast the result. */
+const DIRECT_REFER_RESTORE_ROLES: readonly AppRole[] = [
+  "town-secretariat",
+  "town-deputy",
+  "companies-registerer",
+  "financial-agent",
+  "technical-manager",
+  "technical-agent",
+  "guard",
+  "guard-agent",
+  "safety-agent",
+];
+/** Department code of the town manager («مدیر شهرک صنعتی»), the target of that direct call. */
+const TOWN_MANAGER_DEPARTMENT_ID = 0x15;
+
 const OPERATION_BY_ACTION: Record<string, LetterOperation> = {
   link: "linkLetterToTarget",
   refer: "referral",
@@ -527,6 +543,7 @@ function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: 
   const queryClient = useQueryClient();
 
   const appRole = appRoleOf(role);
+  const directReferRestore = DIRECT_REFER_RESTORE_ROLES.includes(appRole);
   const permissionRole: LetterRole | null =
     appRole === "town-boss" ? "townManager" :
     appRole === "town-secretariat" ? "townSecretariat" :
@@ -617,7 +634,8 @@ function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: 
       reset();
     } catch (operationError) {
       const message = getErrorMessage(operationError, "انجام عملیات ممکن نشد");
-      setError(message);
+      if (directReferRestore) toast.danger(message);
+      else setError(message);
     } finally {
       setIsSubmitting(false);
     }
@@ -632,6 +650,11 @@ function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: 
     }
     if (action === "refer" || action === "restore") {
       setError("");
+      // These roles refer/revive to the town manager directly, after a yes/no confirmation.
+      if (directReferRestore) {
+        setConfirmAction(action);
+        return;
+      }
       setPending(action);
       return;
     }
@@ -642,6 +665,7 @@ function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: 
 
   return (
     <div className="mt-16 flex flex-col gap-3 pl-0 pr-0 px-1 md:pl-30 md:pr-10">
+      {allowedActions.length > 0 && (
       <div className="flex flex-col gap-3 rounded-[20px] bg-[#EDEDED] p-4">
         <SectionTitle>عملیات</SectionTitle>
         <Divider strong />
@@ -669,7 +693,10 @@ function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: 
           />
         </div>
       </div>
-      <ActionButtons actions={allowedActions} disabled={isSubmitting} onRun={handleAction} />
+      )}
+      {allowedActions.length > 0 && (
+        <ActionButtons actions={allowedActions} disabled={isSubmitting} onRun={handleAction} />
+      )}
       {confirmAction && (
         <Modal.Backdrop
           isOpen
@@ -693,7 +720,7 @@ function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: 
                     isDisabled={isSubmitting}
                     onPress={() => setConfirmAction(null)}
                   >
-                    خیر
+                    لغو
                   </Button>
                   <Button
                     className="rounded-full bg-(--dash-action) px-6 text-white"
@@ -704,14 +731,18 @@ function OperationsPanel({ letter, onAction }: { letter: LetterData; onAction?: 
                       // Keep the dialog open until the request returns, then close it.
                       void (async () => {
                         try {
-                          await run(action);
+                          const directTarget =
+                            directReferRestore && (action === "refer" || action === "restore")
+                              ? `dept:${TOWN_MANAGER_DEPARTMENT_ID}`
+                              : undefined;
+                          await run(action, directTarget);
                         } finally {
                           setConfirmAction(null);
                         }
                       })();
                     }}
                   >
-                    بله
+                    تایید
                   </Button>
                 </div>
               </Modal.Body>
@@ -829,7 +860,7 @@ export function LetterDetailContent({
 
   const companyForSendToCompany =
     linkSendTargetCompany(letter.linkSendTarget) ?? letter.company ?? "واحد صنعتی";
-  const hasLinkSendTarget = Boolean(linkSendTargetCompany(letter.linkSendTarget));
+  const hasLinkSendTarget = Boolean(linkSendTargetCompany(letter.linkSendTarget)) && !hidesSendToCompany(role);
 
   const handleSendToCompany = async () => {
     if (!letter.apiId) {

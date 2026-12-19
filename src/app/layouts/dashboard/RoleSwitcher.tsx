@@ -72,6 +72,14 @@ function RoleText({ title, subtitle, large, singleLine }: RoleTextProps) {
   );
 }
 
+type RoleMenuItem = {
+  key: string;
+  appRole: AppRole;
+  title: string;
+  subtitle: string | undefined;
+  roleId: string | undefined;
+};
+
 export function RoleSwitcher() {
   const profile = useProfile();
   const queryClient = useQueryClient();
@@ -91,10 +99,30 @@ export function RoleSwitcher() {
     if (option.appRole !== "secretary" && option.appRole !== "town-deputy") return true;
     return roles.some((role) => appRoleOf(role) === option.appRole);
   });
+  // A role the user holds more than once (for example in two towns) gets one menu item per role.
+  const roleMenuItems: RoleMenuItem[] = visibleRoleOptions.flatMap((option): RoleMenuItem[] => {
+    const heldRoles = roles.filter((role) => appRoleOf(role) === option.appRole);
+    if (heldRoles.length === 0) {
+      return [{ key: option.appRole, appRole: option.appRole, title: option.title, subtitle: undefined, roleId: undefined }];
+    }
+    return heldRoles.map((role) => ({
+      key: role.id,
+      appRole: option.appRole,
+      title: option.title,
+      subtitle: roleSubtitle(role),
+      roleId: role.id,
+    }));
+  });
   const activeAppRole: AppRole =
     selectedAppRole ?? (sessionAppRole && sessionAppRole !== "other" ? sessionAppRole : "town-boss");
   const activeOption = visibleRoleOptions.find((option) => option.appRole === activeAppRole);
-  const heldActiveRole = roles.find((role) => appRoleOf(role) === activeAppRole);
+  const heldActiveRole =
+    (sessionRole && appRoleOf(sessionRole) === activeAppRole ? sessionRole : undefined) ??
+    roles.find((role) => appRoleOf(role) === activeAppRole);
+  const activeKey =
+    roleMenuItems.find((item) => item.appRole === activeAppRole && item.roleId === heldActiveRole?.id)?.key ??
+    roleMenuItems.find((item) => item.appRole === activeAppRole)?.key ??
+    activeAppRole;
 
   return (
     <Dropdown className="block w-full">
@@ -123,15 +151,19 @@ export function RoleSwitcher() {
           aria-label="نقش‌ها"
           className="max-h-[min(24rem,70svh)] gap-1 overflow-y-auto p-3"
           disallowEmptySelection
-          selectedKeys={singleSelectedKeys(activeAppRole)}
+          selectedKeys={singleSelectedKeys(activeKey)}
           selectionMode="single"
           onSelectionChange={(keys) => {
-            const [appRole] = keys === "all" ? [] : [...keys];
-            if (typeof appRole !== "string" || appRole === activeAppRole) return;
-            const next = appRole as AppRole;
+            const [key] = keys === "all" ? [] : [...keys];
+            if (typeof key !== "string" || key === activeKey) return;
+            const item = roleMenuItems.find((option) => option.key === key);
+            if (!item) return;
+            const next = item.appRole;
             usePickedRoleStore.setState({ appRole: next, phone: profile.data?.phone ?? null });
             // When the user really holds the role, switch the session to it so requests use its id.
-            const held = roles.find((role) => appRoleOf(role) === next);
+            const held = item.roleId
+              ? roles.find((role) => role.id === item.roleId)
+              : roles.find((role) => appRoleOf(role) === next);
             unpinDeputyMenu();
             if (held) setActiveRole(held.id);
             // Drop the cache instead of resetting it: resetting refetches the queries of the page being left.
@@ -150,20 +182,17 @@ export function RoleSwitcher() {
             );
           }}
         >
-          {visibleRoleOptions.map((option) => {
-            const held = roles.find((role) => appRoleOf(role) === option.appRole);
-            const subtitle = held ? roleSubtitle(held) : undefined;
-
+          {roleMenuItems.map((item) => {
             return (
               <Dropdown.Item
-                key={option.appRole}
-                id={option.appRole}
+                key={item.key}
+                id={item.key}
                 className="items-center gap-2 rounded-xl px-1 py-5 md:px-3 md:py-7"
-                textValue={[option.title, subtitle].filter(Boolean).join(" ")}
+                textValue={[item.title, item.subtitle].filter(Boolean).join(" ")}
               >
                 {({ isSelected }) => (
                   <>
-                    <RoleText subtitle={subtitle} title={option.title} />
+                    <RoleText subtitle={item.subtitle} title={item.title} />
                     <span
                       aria-hidden
                       className={
