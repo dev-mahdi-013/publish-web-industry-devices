@@ -5,6 +5,7 @@ import { FeedLoader } from "@/shared/components/MobileFeed";
 import { SectionHeading } from "@/shared/components/SectionHeading";
 import { SimplePagination } from "@/shared/components/SimplePagination";
 import { useServerFeed, useServerPager, pageRowsOf } from "@/shared/hooks/useServerPagination";
+import { sanitizeDecimalInput } from "@/shared/hooks/useNumberField";
 import { ContractRegistrationForm } from "../components/ContractRegistrationForm";
 import { ContractsTable } from "../components/ContractsTable";
 import { TownList } from "../components/TownList";
@@ -68,7 +69,7 @@ export function ContractRegistrationPage() {
     if (editLand.isPending) return;
     if (editingId) {
       const code = draftCode.trim();
-      const area = draftArea.replace(/\D/g, "");
+      const area = sanitizeDecimalInput(draftArea);
       if (!code) {
         setEditingId(null);
         return;
@@ -79,6 +80,10 @@ export function ContractRegistrationPage() {
       }
       if (!area) {
         toast.danger("متراژ را وارد کنید");
+        return;
+      }
+      if (!/^\d+(\.\d*)?$/.test(area)) {
+        toast.danger("متراژ باید فقط عدد باشد");
         return;
       }
       const row = list.rows.find((item) => item.id === editingId);

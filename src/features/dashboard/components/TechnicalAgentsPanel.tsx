@@ -1,0 +1,174 @@
+import { AddCircleIcon } from "@solar-icons/react/linear/add-circle";
+import { Button, Spinner } from "@heroui/react";
+import { useEffect, useRef, useState } from "react";
+import { getErrorMessage } from "@/lib/http";
+import { SimplePagination } from "@/shared/components/SimplePagination";
+import { useUrlPage } from "@/shared/hooks/useUrlState";
+import type { TechnicalAgentRecord } from "../api/technical-agents.api";
+import {
+  useAddTechnicalAgent,
+  useEditTechnicalAgent,
+  useRemoveTechnicalAgent,
+  useTechnicalAgents,
+} from "../hooks/useTechnicalAgents";
+import { TechnicalAddAgentDialog } from "./TechnicalAddAgentDialog";
+import { TechnicalAgentsTable } from "./TechnicalAgentsTable";
+import { TechnicalViewAgentDialog } from "./TechnicalViewAgentDialog";
+
+const PAGE_SIZE = 8;
+
+function AgentField({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className="shrink-0 text-caption text-(--dash-muted)">{label}</span>
+      <span className="min-w-0 truncate text-label text-foreground">{value}</span>
+    </div>
+  );
+}
+
+export function TechnicalAgentsPanel() {
+  const { agents, isLoading, isError, error } = useTechnicalAgents();
+  const addAgentMutation = useAddTechnicalAgent();
+  const editAgentMutation = useEditTechnicalAgent();
+  const removeAgentMutation = useRemoveTechnicalAgent();
+  const [isAddOpen, setAddOpen] = useState(false);
+  const [viewingAgent, setViewingAgent] = useState<TechnicalAgentRecord | null>(null);
+  const [page, setPage] = useUrlPage();
+  const [mobileCount, setMobileCount] = useState(PAGE_SIZE);
+  const [isLoadingMore, setLoadingMore] = useState(false);
+  const isLoadingRef = useRef(false);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+
+  const totalPages = Math.max(1, Math.ceil(agents.length / PAGE_SIZE));
+  const pageItems = agents.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const mobileItems = agents.slice(0, mobileCount);
+  const hasMoreOnMobile = mobileCount < agents.length;
+
+
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
+
+  useEffect(() => {
+    if (!hasMoreOnMobile) return;
+    const node = sentinelRef.current;
+    if (!node) return;
+
+    let timer: number | undefined;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting) || isLoadingRef.current) return;
+        isLoadingRef.current = true;
+        setLoadingMore(true);
+        timer = window.setTimeout(() => {
+          setMobileCount((count) => Math.min(count + PAGE_SIZE, agents.length));
+          isLoadingRef.current = false;
+          setLoadingMore(false);
+        }, 700);
+      },
+      { rootMargin: "240px" },
+    );
+    observer.observe(node);
+    return () => {
+      observer.disconnect();
+      if (timer) window.clearTimeout(timer);
+    };
+  }, [hasMoreOnMobile, agents.length, mobileCount]);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 text-base text-foreground">
+          <span className="size-2 rounded-full bg-(--dash-bullet)" />
+          لیست مأمورین
+        </h2>
+
+        <Button
+          className="h-8 shrink-0 gap-2 rounded-full ps-4 pe-2 text-note lg:h-9 lg:ps-5 lg:pe-3"
+          isDisabled={addAgentMutation.isPending}
+          size="sm"
+          onPress={() => setAddOpen(true)}
+        >
+          افزودن مامور
+          <AddCircleIcon className="size-5" />
+        </Button>
+      </div>
+
+      {isLoading ? (
+        <div className="flex items-center justify-center gap-2 rounded-2xl bg-(--dash-track) px-4 py-6 text-label text-(--dash-muted)">
+          <Spinner size="sm" />
+          در حال دریافت مأمورین...
+        </div>
+      ) : isError ? (
+        <p className="rounded-2xl bg-(--dash-track) px-4 py-6 text-center text-label text-(--dash-muted)">
+          {getErrorMessage(error, "دریافت مأمورین این نقش انجام نشد")}
+        </p>
+      ) : agents.length === 0 ? (
+        <p className="rounded-2xl bg-(--dash-track) px-4 py-6 text-center text-label text-(--dash-muted)">
+          ماموری در این نقش ثبت نشده است.
+        </p>
+      ) : (
+        <>
+          <div className="hidden lg:block">
+            <TechnicalAgentsTable agents={pageItems} onView={setViewingAgent} />
+          </div>
+
+          <div className="flex flex-col gap-3 lg:hidden">
+            {mobileItems.map((agent) => (
+              <article
+                key={agent.id}
+                className="flex flex-col gap-3 rounded-[20px] border border-(--dash-border) bg-white p-4"
+              >
+                <div className="flex flex-col gap-2.5">
+                  <AgentField label="نام و نام خانوادگی" value={agent.name} />
+                  <AgentField label="شماره تماس" value={agent.phone} />
+                  <AgentField label="تاریخ عزل و نصب" value={agent.period} />
+                </div>
+                <div className="mt-1 flex items-center justify-end gap-3">
+                  <Button
+                    aria-label={`مشاهده ${agent.name}`}
+                    className="min-w-[72px]"
+                    size="sm"
+                    onPress={() => setViewingAgent(agent)}
+                  >
+                    مشاهده
+                  </Button>
+                </div>
+              </article>
+            ))}
+
+            {hasMoreOnMobile && (
+              <div ref={sentinelRef} className="flex h-10 items-center justify-center">
+                {isLoadingMore && (
+                  <span className="flex items-center gap-2 text-caption text-(--dash-muted)">
+                    <Spinner size="sm" />
+                    در حال دریافت...
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      <div className="hidden lg:block">
+        <SimplePagination page={page} totalPages={totalPages} onPageChange={setPage} />
+      </div>
+
+      <TechnicalAddAgentDialog
+        isOpen={isAddOpen}
+        onAdd={(agent) => addAgentMutation.mutateAsync(agent)}
+        onOpenChange={setAddOpen}
+      />
+
+      <TechnicalViewAgentDialog
+        agent={viewingAgent}
+        onOpenChange={(open) => {
+          if (!open) setViewingAgent(null);
+        }}
+        onRemove={(agent) => removeAgentMutation.mutateAsync(agent)}
+        onSave={(agent) => editAgentMutation.mutateAsync(agent)}
+      />
+    </div>
+  );
+}

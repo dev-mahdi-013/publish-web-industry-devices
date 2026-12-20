@@ -293,11 +293,10 @@ export function homePathFor(role: AppRole) {
     case "companies-registerer":
       return "/company-units";
     case "technical-agent":
-      return "/industrial-units";
+    case "technical-manager":
+      return "/technical-dashboard";
     case "safety-agent":
       return "/";
-    case "technical-manager":
-      return "/safety-status";
     case "financial-agent":
     case "ceo":
       return "/financial";

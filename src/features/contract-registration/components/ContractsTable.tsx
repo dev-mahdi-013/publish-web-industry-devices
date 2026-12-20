@@ -1,7 +1,12 @@
 import { Input, Spinner, Table, TextField } from "@heroui/react";
 import { useRef, type ReactNode } from "react";
 import { useFillHeight } from "@/shared/hooks/useFillHeight";
-import { formatNumberInput, useNumberField } from "@/shared/hooks/useNumberField";
+import {
+  formatDecimalInput,
+  sanitizeNumberInput,
+  useDecimalField,
+  useNumberField,
+} from "@/shared/hooks/useNumberField";
 import type { ContractRow } from "../data";
 
 type ContractsTableProps = {
@@ -35,15 +40,25 @@ function NumberInput({
   value,
   maxLength,
   autoFocus,
+  allowDecimal = false,
+  plain = false,
   onChange,
 }: {
   ariaLabel: string;
   value: string;
   maxLength?: number;
   autoFocus?: boolean;
+  allowDecimal?: boolean;
+  plain?: boolean;
   onChange: (value: string) => void;
 }) {
-  const field = useNumberField(value, onChange, maxLength);
+  const numberField = useNumberField(value, onChange, maxLength);
+  const decimalField = useDecimalField(value, onChange);
+  const field = allowDecimal
+    ? decimalField
+    : plain
+      ? { value, onChange: (next: string) => onChange(sanitizeNumberInput(next, maxLength)) }
+      : numberField;
   return (
     <TextField
       aria-label={ariaLabel}
@@ -53,7 +68,7 @@ function NumberInput({
     >
       <Input
         className="input-ltr-type h-8 w-40 rounded-xl bg-(--field-muted) px-3 text-left text-sm text-(--dash-ink)"
-        inputMode="numeric"
+        inputMode={allowDecimal ? "decimal" : "numeric"}
         dir="ltr"
         onClick={(event) => event.stopPropagation()}
       />
@@ -73,12 +88,13 @@ function CodeValue({ row, isEditing, draftCode, onDraftChange }: {
         ariaLabel="کد تفصیلی"
         autoFocus
         maxLength={8}
+        plain
         value={draftCode}
         onChange={onDraftChange}
       />
     );
   }
-  return <>{formatNumberInput(row.code)}</>;
+  return <>{row.code}</>;
 }
 
 /** Metrage of a row: an editable input while editing, plain text otherwise. */
@@ -91,13 +107,14 @@ function AreaValue({ row, isEditing, draftArea, onDraftAreaChange }: {
   if (isEditing) {
     return (
       <NumberInput
+        allowDecimal
         ariaLabel="متراژ"
         value={draftArea}
         onChange={onDraftAreaChange}
       />
     );
   }
-  return <>{row.area.toLocaleString("en-US")}</>;
+  return <>{formatDecimalInput(String(row.area))}</>;
 }
 
 /**

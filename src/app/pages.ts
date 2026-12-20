@@ -5,6 +5,7 @@
 export const pages = {
   LoginPage: () => import("@/features/auth/pages/LoginPage"),
   DashboardPage: () => import("@/features/dashboard/pages/DashboardPage"),
+  TechnicalDashboardPage: () => import("@/features/dashboard/pages/TechnicalDashboardPage"),
   ContractsPage: () => import("@/features/contracts/pages/ContractsPage"),
   ContractDetailPage: () => import("@/features/contracts/pages/ContractDetailPage"),
   HrPage: () => import("@/features/hr/pages/HrPage"),

@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { NavLink } from "react-router";
+import { NavLink, useLocation } from "react-router";
 import { useSessionStore } from "@/features/auth/stores/session.store";
 import { useActiveRole } from "@/features/office-automation/hooks/useOfficeLetters";
 import { cn } from "@/lib/cn";
@@ -13,6 +13,7 @@ import {
   navItems,
   OfficeCorrespondenceIcon,
   safetyAgentNavItems,
+  technicalNavItems,
   townDeputyNavItems,
 } from "./nav-items";
 import { UserMenu } from "./UserMenu";
@@ -33,9 +34,11 @@ export function SidebarContent({ onNavigate, onRequestLogout, onRequestSessions 
   const setActiveRole = useSessionStore((state) => state.setActiveRole);
   const queryClient = useQueryClient();
 
-  // The town secretariat has its own copy of the correspondence page.
-  const isTownSecretariat = appRoleOf(role) === "town-secretariat";
-  const isSafetyAgent = appRoleOf(role) === "safety-agent";
+  const { pathname, search } = useLocation();
+  const appRole = appRoleOf(role);
+  const isTownSecretariat = appRole === "town-secretariat";
+  const isSafetyAgent = appRole === "safety-agent";
+  const isTechnicalRole = appRole === "technical-manager" || appRole === "technical-agent";
 
   const profile = useProfile();
   // The «دسترسی مدیریت شهرک» menu shows for every user whose flag is true; the active role stays as it is.
@@ -63,7 +66,9 @@ export function SidebarContent({ onNavigate, onRequestLogout, onRequestSessions 
           ]
         : isSafetyAgent
           ? safetyAgentNavItems
-          : isTownSecretariat
+          : isTechnicalRole
+            ? technicalNavItems
+            : isTownSecretariat
             ? [
                 {
                   to: "/office-correspondence",
@@ -96,20 +101,36 @@ export function SidebarContent({ onNavigate, onRequestLogout, onRequestSessions 
     : useDeputyLayout
       ? items.filter((item) => item.to !== "/company-units")
       : items;
+  const isQueryLinkActive = (to: string) => {
+    const [path, query] = to.split("?");
+    if (!query || path !== pathname) return false;
+    const current = new URLSearchParams(search);
+    const wanted = new URLSearchParams(query);
+    if (path === "/fee" && !current.get("tab") && wanted.get("tab") === "water") return true;
+    for (const [key, value] of wanted) {
+      if (current.get(key) !== value) return false;
+    }
+    return true;
+  };
+  const isLinkActive = (to: string, routerActive: boolean) =>
+    to.includes("?") ? isQueryLinkActive(to) : routerActive;
+
   const navLinks = panelItems.map(({ to, label, icon }) => {
     const href = isTownSecretariat && to === "/office-automation" ? "/office-correspondence" : to;
 
     return (
       <NavLink
         key={to}
-        className={({ isActive }) =>
-          cn(
+        className={({ isActive }) => {
+          const active = isLinkActive(to, isActive) || (isTownSecretariat && href === "/office-correspondence");
+          return cn(
             itemClassName,
-            isActive || (isTownSecretariat && href === "/office-correspondence")
+            isTechnicalRole && "rounded-full px-4",
+            active
               ? "bg-white font-bold text-foreground shadow-[0_2px_10px_rgba(0,0,0,0.07)]"
               : "font-normal text-(--sidebar-muted) hover:bg-white/70",
-          )
-        }
+          );
+        }}
         end={href === "/"}
         to={href}
         onClick={() => {
@@ -120,8 +141,22 @@ export function SidebarContent({ onNavigate, onRequestLogout, onRequestSessions 
           onNavigate?.();
         }}
       >
-        <span className="flex size-[22px] shrink-0 items-center justify-center">{icon}</span>
-        <span className="mt-[2px] truncate">{label}</span>
+        {({ isActive }) => {
+          const active = isLinkActive(to, isActive);
+          return (
+            <>
+              <span
+                className={cn(
+                  "flex size-[22px] shrink-0 items-center justify-center",
+                  isTechnicalRole && (active ? "text-(--dash-danger)" : "text-(--dash-danger-soft)"),
+                )}
+              >
+                {icon}
+              </span>
+              <span className="mt-[2px] truncate">{label}</span>
+            </>
+          );
+        }}
       </NavLink>
     );
   });

@@ -12,7 +12,7 @@ type FormTextFieldProps = {
   error?: string | null;
   autoFocus?: boolean;
   autoComplete?: string;
-  inputMode?: "numeric" | "text";
+  inputMode?: "numeric" | "decimal" | "text";
   maxLength?: number;
   pattern?: string;
   ltr?: boolean;

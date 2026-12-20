@@ -178,7 +178,9 @@ export function RoleSwitcher() {
                     ? "/company-units"
                     : next === "lands-agent"
                       ? "/contract-registration"
-                      : "/",
+                      : next === "technical-manager" || next === "technical-agent"
+                        ? "/technical-dashboard"
+                        : "/",
             );
           }}
         >

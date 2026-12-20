@@ -2,7 +2,7 @@ import { Button } from "@heroui/react";
 import { useState } from "react";
 import { FormTextField } from "@/shared/components/FormTextField";
 import { SectionHeading } from "@/shared/components/SectionHeading";
-import { useNumberField } from "@/shared/hooks/useNumberField";
+import { sanitizeNumberInput, useDecimalField } from "@/shared/hooks/useNumberField";
 import type { ContractForm } from "../data";
 
 type ContractRegistrationFormProps = {
@@ -37,7 +37,7 @@ function validateContract(form: ContractForm): Record<ContractField, string | nu
         : null,
     area: !area
       ? "متراژ را وارد کنید"
-      : !/^\d+$/.test(area)
+      : !/^\d+(\.\d*)?$/.test(area)
         ? "متراژ باید فقط عدد باشد"
         : null,
   };
@@ -53,12 +53,11 @@ export function ContractRegistrationForm({
 }: ContractRegistrationFormProps) {
   const [touched, setTouched] = useState(EMPTY_TOUCHED);
   const errors = validateContract(form);
-  const detailCodeField = useNumberField(
-    form.detailCode,
-    (value) => onChange("detailCode", value),
-    8,
-  );
-  const areaField = useNumberField(form.area, (value) => onChange("area", value));
+  const detailCodeField = {
+    value: form.detailCode,
+    onChange: (value: string) => onChange("detailCode", sanitizeNumberInput(value, 8)),
+  };
+  const areaField = useDecimalField(form.area, (value) => onChange("area", value));
   // Errors only appear after a field is left or after a failed submit, as in the add-agent dialog.
   const errorOf = (field: ContractField) => (touched[field] ? errors[field] : null);
 
@@ -102,7 +101,7 @@ export function ContractRegistrationForm({
           />
           <FormTextField
             error={errorOf("area")}
-            inputMode="numeric"
+            inputMode="decimal"
             ltr
             label="متراژ"
             className="!h-9"
