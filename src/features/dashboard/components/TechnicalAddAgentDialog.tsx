@@ -118,10 +118,13 @@ export function TechnicalAddAgentDialog({ isOpen, onOpenChange, onAdd }: Technic
                 onChange={phoneField.onChange}
               />
 
-              <div className="flex flex-col gap-3">
+              <div className="mt-3 flex flex-col gap-3 ">
                 <span className="text-sm font-bold text-foreground">دسترسی ها</span>
                 <div className="flex flex-col gap-2">
-                  <span className="text-xs text-(--dash-muted)">بخش ها</span>
+                  <div className="flex items-center gap-3 pb-2">
+                    <span className="text-xs text-(--dash-muted)">بخش ها</span>
+                    <span aria-hidden className="h-px flex-1 bg-(--dash-checkbox-idle)" />
+                  </div>
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     {DEPARTMENTS.map((department) => (
                       <Checkbox
@@ -132,7 +135,7 @@ export function TechnicalAddAgentDialog({ isOpen, onOpenChange, onAdd }: Technic
                         onChange={(selected) => toggleDepartment(department.id, selected)}
                       >
                         <Checkbox.Content>
-                          <Checkbox.Control className="size-4 rounded-[4px] border-(--dash-checkbox-border) bg-white [&_svg]:size-2.5 [&_svg]:text-(--dash-ink) group-data-[selected=true]:border-(--dash-action) group-data-[selected=true]:bg-(--dash-action)! group-data-[selected=true]:[&_svg]:text-white">
+                          <Checkbox.Control className="size-4 rounded-[4px] bg-(--dash-checkbox-idle)">
                             <Checkbox.Indicator />
                           </Checkbox.Control>
                           <span className="text-sm text-(--dash-ink)">{department.label}</span>
@@ -144,7 +147,7 @@ export function TechnicalAddAgentDialog({ isOpen, onOpenChange, onAdd }: Technic
               </div>
             </Modal.Body>
 
-            <Modal.Footer className="mt-3 justify-end gap-2">
+            <Modal.Footer className="mt-10 justify-end gap-2">
               <Button className="px-5" isDisabled={isSubmitting} type="button" onPress={submit}>
                 {isSubmitting ? "در حال ثبت..." : "تأیید"}
               </Button>

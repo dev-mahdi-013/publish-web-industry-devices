@@ -37,8 +37,12 @@ function IndexRoute() {
   const activeRoleId = useSessionStore((state) => state.activeRoleId);
   const activeRole =
     session?.user.roles.find((item) => item.id === activeRoleId) ?? session?.user.roles[0];
-  if (appRoleOf(activeRole) === "companies-registerer") {
+  const appRole = appRoleOf(activeRole);
+  if (appRole === "companies-registerer") {
     return <Navigate replace to="/company-units" />;
+  }
+  if (appRole === "technical-manager" || appRole === "technical-agent") {
+    return <Navigate replace to="/technical-dashboard" />;
   }
   return (
     <Suspense fallback={<FullScreenLoader />}>

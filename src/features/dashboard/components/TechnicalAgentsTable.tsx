@@ -30,7 +30,7 @@ export function TechnicalAgentsTable({ agents, onView }: TechnicalAgentsTablePro
               </Table.Column>
               <Table.Column className={headerCellClassName}>شماره تماس</Table.Column>
               <Table.Column className={`${headerCellClassName} w-64`}>تاریخ عزل و نصب</Table.Column>
-              <Table.Column className={`${headerCellClassName} w-24`}>اعمال</Table.Column>
+              <Table.Column className={`${headerCellClassName} w-24`}>جزئیات</Table.Column>
             </Table.Header>
             <Table.Body items={agents}>
               {(agent) => (
@@ -45,7 +45,8 @@ export function TechnicalAgentsTable({ agents, onView }: TechnicalAgentsTablePro
                   <Table.Cell>
                     <Button
                       aria-label={`مشاهده ${agent.name}`}
-                      className="min-w-[72px] "
+                      className={` min-w-[84px] text-sm ${agent.isActive ? "" : "opacity-50"}`}
+                      isDisabled={!agent.isActive}
                       size="sm"
                       onPress={() => onView(agent)}
                     >

@@ -129,48 +129,13 @@ function ElectionsIcon() {
 
 export const OfficeCorrespondenceIcon = AutomationIcon;
 
-function TechnicalHomeIcon() {
-  return (
-    <svg {...iconProps}>
-      <circle cx="10.4" cy="7.2" r="3.1" />
-      <ellipse cx="10.4" cy="17.2" rx="5.3" ry="3.1" />
-      <circle cx="17.2" cy="18" fill="var(--background)" r="3" />
-      <path d="m15.9 18 1 1 1.6-1.9" />
-    </svg>
-  );
-}
-
-function TechnicalUsersIcon() {
-  return (
-    <svg {...iconProps}>
-      <circle cx="10.4" cy="8.4" r="2.9" />
-      <ellipse cx="10.4" cy="17.4" rx="5" ry="3" />
-      <circle cx="15.9" cy="9.4" r="2" />
-      <path d="M15.9 14.7c1.8.3 3 1.5 3 3" />
-    </svg>
-  );
-}
-
-function TechnicalNodesIcon() {
-  return (
-    <svg {...iconProps}>
-      <circle cx="12" cy="7.2" r="2.4" />
-      <circle cx="7" cy="17" r="2.4" />
-      <circle cx="17" cy="17" r="2.4" />
-      <path d="M10.5 9.2 8.5 14.8" />
-      <path d="m13.5 9.2 2 5.6" />
-      <path d="M9.6 17h4.8" />
-    </svg>
-  );
-}
-
 export const technicalNavItems: NavItem[] = [
-  { to: "/technical-dashboard", label: "پیشخوان", icon: <TechnicalHomeIcon /> },
-  { to: "/industrial-units", label: "واحدهای صنعتی", icon: <TechnicalUsersIcon /> },
-  { to: "/fee?tab=water", label: "آب و فاضلاب", icon: <TechnicalUsersIcon /> },
-  { to: "/fee?tab=waste", label: "زباله و نخاله", icon: <TechnicalNodesIcon /> },
-  { to: "/fee?tab=wastewater-alerts", label: "اخطارهای فاضلاب", icon: <TechnicalNodesIcon /> },
-  { to: "/office-automation", label: "مکاتبات اداری", icon: <TechnicalNodesIcon /> },
+  { to: "/technical-dashboard", label: "پیشخوان", icon: <HomeIcon /> },
+  { to: "/industrial-units", label: "واحدهای صنعتی", icon: <FactoryIcon /> },
+  { to: "/fee?tab=water", label: "آب و فاضلاب", icon: <SettingsIcon /> },
+  { to: "/fee?tab=waste", label: "زباله و نخاله", icon: <SettingsIcon /> },
+  { to: "/fee?tab=wastewater-alerts", label: "اخطارهای فاضلاب", icon: <SettingsIcon /> },
+  { to: "/office-automation", label: "مکاتبات اداری", icon: <AutomationIcon /> },
 ];
 
 export const navItems: NavItem[] = [

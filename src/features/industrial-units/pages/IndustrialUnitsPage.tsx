@@ -16,13 +16,18 @@ import { IndustrialUnitCard, IndustrialUnitsTable } from "../components/Industri
 import { type IndustrialUnitRow } from "../data";
 import { useActiveRole } from "@/features/office-automation/hooks/useOfficeLetters";
 import { SafetyAgentUnitsPage } from "@/features/safety-status/pages/SafetyAgentUnitsPage";
+import { TechnicalIndustrialUnitsPage } from "@/features/dashboard/pages/TechnicalIndustrialUnitsPage";
 import { appRoleOf } from "@/shared/profile/roles";
 import { useIndustrialUnits } from "../hooks/useIndustrialUnits";
 
 /** The safety agent gets the safety list (a copy of «وضعیت ایمنی») on its own design. */
 export function IndustrialUnitsPage() {
   const { role } = useActiveRole();
-  if (appRoleOf(role) === "safety-agent") return <SafetyAgentUnitsPage />;
+  const appRole = appRoleOf(role);
+  if (appRole === "safety-agent") return <SafetyAgentUnitsPage />;
+  if (appRole === "technical-manager" || appRole === "technical-agent") {
+    return <TechnicalIndustrialUnitsPage />;
+  }
   return <IndustrialUnitsDefaultPage />;
 }
 

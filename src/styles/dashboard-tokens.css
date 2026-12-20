@@ -34,6 +34,7 @@
   /* Row checkbox of the tables (its selected fill is --dash-action). */
   --dash-checkbox: #f9f9f9;
   --dash-checkbox-border: #c1c1c1;
+  --dash-checkbox-idle: #e1e1e2;
   /* Passed item of the safety checklist (وضعیت ایمنی). */
   --dash-success-checklist: #d9ebd9;
   /* Failed item of the safety checklist (وضعیت ایمنی). */

@@ -124,10 +124,11 @@ export function TechnicalAgentsPanel() {
                   <AgentField label="شماره تماس" value={agent.phone} />
                   <AgentField label="تاریخ عزل و نصب" value={agent.period} />
                 </div>
-                <div className="mt-1 flex items-center justify-end gap-3">
+                <div className="mt-1 flex items-center gap-3">
                   <Button
                     aria-label={`مشاهده ${agent.name}`}
-                    className="min-w-[72px]"
+                    className={`h-8 w-full text-sm ${agent.isActive ? "" : "opacity-50"}`}
+                    isDisabled={!agent.isActive}
                     size="sm"
                     onPress={() => setViewingAgent(agent)}
                   >

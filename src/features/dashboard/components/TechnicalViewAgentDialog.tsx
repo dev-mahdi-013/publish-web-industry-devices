@@ -26,9 +26,11 @@ export function TechnicalViewAgentDialog({
   const [departments, setDepartments] = useState<number[]>([]);
   const [isSaving, setSaving] = useState(false);
   const [isRemoving, setRemoving] = useState(false);
+  const [isConfirmingRemove, setConfirmingRemove] = useState(false);
 
   useEffect(() => {
     setDepartments(agent?.accessDepartments ?? []);
+    setConfirmingRemove(false);
   }, [agent]);
 
   const close = () => onOpenChange(false);
@@ -57,6 +59,7 @@ export function TechnicalViewAgentDialog({
     try {
       setRemoving(true);
       await onRemove(agent);
+      setConfirmingRemove(false);
       close();
     } catch {
       // The mutation's onError already surfaces the backend message; keep the modal open.
@@ -68,6 +71,7 @@ export function TechnicalViewAgentDialog({
   const isBusy = isSaving || isRemoving;
 
   return (
+    <>
     <Modal.Backdrop
       isOpen={agent !== null}
       variant="blur"
@@ -99,10 +103,13 @@ export function TechnicalViewAgentDialog({
                 onChange={() => undefined}
               />
 
-              <div className="flex flex-col gap-3">
+              <div className="mt-4 flex flex-col gap-4">
                 <span className="text-sm font-bold text-foreground">دسترسی ها</span>
-                <div className="flex flex-col gap-2">
-                  <span className="text-xs text-(--dash-muted)">بخش ها</span>
+                <div className="flex flex-col gap-3">
+                  <div className="flex items-center gap-2 pb-2">
+                    <span className="text-xs text-(--dash-muted)">بخش ها</span>
+                    <span aria-hidden className="h-px flex-1 bg-(--dash-checkbox-idle)" />
+                  </div>
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     {DEPARTMENTS.map((department) => (
                       <Checkbox
@@ -114,7 +121,7 @@ export function TechnicalViewAgentDialog({
                         onChange={(selected) => toggleDepartment(department.id, selected)}
                       >
                         <Checkbox.Content>
-                          <Checkbox.Control className="size-4 rounded-[4px] border-(--dash-checkbox-border) bg-white [&_svg]:size-2.5 [&_svg]:text-(--dash-ink) group-data-[selected=true]:border-(--dash-action) group-data-[selected=true]:bg-(--dash-action)! group-data-[selected=true]:[&_svg]:text-white">
+                          <Checkbox.Control className="size-4 rounded-[4px] bg-(--dash-checkbox-idle)">
                             <Checkbox.Indicator />
                           </Checkbox.Control>
                           <span className="text-sm text-(--dash-ink)">{department.label}</span>
@@ -126,15 +133,15 @@ export function TechnicalViewAgentDialog({
               </div>
             </Modal.Body>
 
-            <Modal.Footer className="mt-3 flex items-center justify-between gap-2">
+            <Modal.Footer className="mt-10 flex items-center justify-between gap-2">
               <Button
                 className="gap-1.5 rounded-full px-5"
                 isDisabled={isBusy || !agent?.isActive}
                 type="button"
                 variant="danger"
-                onPress={remove}
+                onPress={() => setConfirmingRemove(true)}
               >
-                <TrashBinTrashIcon className="size-4" />
+                <TrashBinTrashIcon className="size-5" />
                 عزل
               </Button>
               <div className="flex items-center gap-2">
@@ -155,5 +162,46 @@ export function TechnicalViewAgentDialog({
         </Modal.Dialog>
       </Modal.Container>
     </Modal.Backdrop>
+
+    <Modal.Backdrop
+      isOpen={isConfirmingRemove}
+      variant="blur"
+      onOpenChange={(open) => {
+        if (!open && !isRemoving) setConfirmingRemove(false);
+      }}
+    >
+      <Modal.Container placement="center">
+        <Modal.Dialog
+          aria-label="تایید عزل"
+          className="max-w-[420px] rounded-[24px] bg-white p-5"
+          dir="rtl"
+        >
+          <Modal.Body className="flex flex-col gap-4 p-0">
+            <p className="text-base font-medium text-(--dash-ink)">
+              آیا از عزل این مامور مطمئن هستید؟
+            </p>
+            <div className="flex items-center justify-end gap-3">
+              <Button
+                className="rounded-full px-6"
+                isDisabled={isRemoving}
+                variant="secondary"
+                onPress={() => setConfirmingRemove(false)}
+              >
+                خیر
+              </Button>
+              <Button
+                className="rounded-full px-6"
+                isDisabled={isRemoving}
+                variant="danger"
+                onPress={remove}
+              >
+                {isRemoving ? "در حال عزل..." : "بله"}
+              </Button>
+            </div>
+          </Modal.Body>
+        </Modal.Dialog>
+      </Modal.Container>
+    </Modal.Backdrop>
+    </>
   );
 }
