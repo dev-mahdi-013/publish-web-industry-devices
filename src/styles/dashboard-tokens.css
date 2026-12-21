@@ -35,6 +35,10 @@
   --dash-checkbox: #f9f9f9;
   --dash-checkbox-border: #c1c1c1;
   --dash-checkbox-idle: #e1e1e2;
+  /* Inactive step circle and connector line of the meter wizard. */
+  --dash-step-idle: #d9d9d9;
+  /* Completed step circle of the meter wizard. */
+  --dash-step-done: #69ab6e;
   /* Passed item of the safety checklist (وضعیت ایمنی). */
   --dash-success-checklist: #d9ebd9;
   /* Failed item of the safety checklist (وضعیت ایمنی). */

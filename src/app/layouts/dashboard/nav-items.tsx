@@ -132,7 +132,7 @@ export const OfficeCorrespondenceIcon = AutomationIcon;
 export const technicalNavItems: NavItem[] = [
   { to: "/technical-dashboard", label: "پیشخوان", icon: <HomeIcon /> },
   { to: "/industrial-units", label: "واحدهای صنعتی", icon: <FactoryIcon /> },
-  { to: "/fee?tab=water", label: "آب و فاضلاب", icon: <SettingsIcon /> },
+  { to: "/technical/water-sewage", label: "آب و فاضلاب", icon: <SettingsIcon /> },
   { to: "/fee?tab=waste", label: "زباله و نخاله", icon: <SettingsIcon /> },
   { to: "/fee?tab=wastewater-alerts", label: "اخطارهای فاضلاب", icon: <SettingsIcon /> },
   { to: "/office-automation", label: "مکاتبات اداری", icon: <AutomationIcon /> },

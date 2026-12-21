@@ -115,6 +115,25 @@ export const router = createBrowserRouter([
                 lazy: async () => ({ Component: (await pages.IndustrialUnitsPage()).IndustrialUnitsPage }),
               },
               {
+                element: (
+                  <RequireAppRole roles={["technical-manager", "technical-agent"]} />
+                ),
+                children: [
+                  {
+                    path: "/industrial-units/:code",
+                    lazy: async () => ({
+                      Component: (await pages.TechnicalLandPage()).TechnicalLandPage,
+                    }),
+                  },
+                  {
+                    path: "/technical/water-sewage",
+                    lazy: async () => ({
+                      Component: (await pages.TechnicalWaterSewagePage()).TechnicalWaterSewagePage,
+                    }),
+                  },
+                ],
+              },
+              {
                 // Only for the company verification agent.
                 element: <RequireAppRole roles={["companies-registerer"]} />,
                 children: [

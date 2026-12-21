@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router";
 import { Spinner } from "@heroui/react";
 import { getErrorMessage } from "@/lib/http";
 import { FeedLoader } from "@/shared/components/MobileFeed";
@@ -12,7 +13,6 @@ import {
   useServerPager,
 } from "@/shared/hooks/useServerPagination";
 import type { TechnicalLandRow } from "../api/technical-lands.api";
-import { TechnicalLandDetailDialog } from "../components/TechnicalLandDetailDialog";
 import { BranchSizeChip, TechnicalLandsTable, ViewLandButton } from "../components/TechnicalLandsTable";
 import { useTechnicalLands } from "../hooks/useTechnicalLands";
 
@@ -40,19 +40,21 @@ function TechnicalLandCard({
         <LandField label="مالک" value={land.owner} />
         <div className="flex items-start justify-between gap-3">
           <span className="shrink-0 text-caption text-(--dash-muted)">سایزهای انشعاب</span>
-          <span className="flex flex-wrap items-center justify-end gap-1.5">
+          <span className="flex w-full min-w-0 flex-1 items-center overflow-x-auto overflow-y-hidden pb-1">
             {land.branches.length === 0 ? (
-              <span className="text-label text-foreground">——</span>
+              <span className="ms-auto text-label text-foreground">——</span>
             ) : (
-              land.branches.map((branch) => (
-                <BranchSizeChip key={branch.id} size={branch.size} usage={branch.usage} />
-              ))
+              <span className="ms-auto flex w-max flex-nowrap items-center gap-1.5 pl-[1px]">
+                {land.branches.map((branch) => (
+                  <BranchSizeChip key={branch.id} size={branch.size} usage={branch.usage} />
+                ))}
+              </span>
             )}
           </span>
         </div>
       </div>
 
-      <ViewLandButton onClick={() => onView(land)} />
+      <ViewLandButton className="h-8 w-full text-sm" onClick={() => onView(land)} />
     </article>
   );
 }
@@ -60,7 +62,9 @@ function TechnicalLandCard({
 export function TechnicalIndustrialUnitsPage() {
   const [query, setQuery] = useState("");
   const [page, setPage] = useUrlPage();
-  const [selected, setSelected] = useState<TechnicalLandRow | null>(null);
+  const navigate = useNavigate();
+  const openLand = (land: TechnicalLandRow) =>
+    navigate(`/industrial-units/${encodeURIComponent(land.code)}`);
   const trimmedQuery = query.trim();
   const delayedQuery = useDebouncedValue(trimmedQuery);
   const debouncedQuery = trimmedQuery === "" ? "" : delayedQuery;
@@ -108,12 +112,12 @@ export function TechnicalIndustrialUnitsPage() {
           ) : (
             <>
               <div className="hidden lg:block">
-                <TechnicalLandsTable lands={pageItems} onView={setSelected} />
+                <TechnicalLandsTable lands={pageItems} onView={openLand} />
               </div>
 
               <div className="flex flex-col gap-3 lg:hidden">
                 {list.rows.map((land) => (
-                  <TechnicalLandCard key={land.id} land={land} onView={setSelected} />
+                  <TechnicalLandCard key={land.id} land={land} onView={openLand} />
                 ))}
 
                 {feed.hasMore && (
@@ -128,13 +132,6 @@ export function TechnicalIndustrialUnitsPage() {
           </div>
         </div>
       </section>
-
-      <TechnicalLandDetailDialog
-        land={selected}
-        onOpenChange={(isOpen) => {
-          if (!isOpen) setSelected(null);
-        }}
-      />
     </div>
   );
 }

@@ -1,0 +1,342 @@
+import type { WaterRow } from "@/features/contracts/data";
+import type { BillStatusFilter } from "@/features/fee/data";
+import { formatJalali } from "@/lib/date";
+import { fromEpoch, industryHttp, industryPage } from "@/lib/industry-http";
+import type { Paginated } from "@/shared/types/api";
+import type { TechnicalLandRow } from "@/features/dashboard/api/technical-lands.api";
+
+type ApiLandMeta = {
+  landId?: string;
+  ownerName?: string;
+  companyName?: string;
+  ownerIdentityCodes?: { type?: string; data?: { nationalId?: string } };
+  codeId?: string;
+  subCodeId?: string;
+  branchId?: string;
+  branchSize?: number;
+  branchDisplaySize?: string;
+  personCount?: number;
+};
+
+type ApiWaterBill = {
+  _id: string;
+  landMeta?: ApiLandMeta;
+  meter?: {
+    currentMeterNumber?: number;
+    previousMeterNumber?: number;
+    manualUsage?: number;
+    isBroken?: boolean;
+    isReset?: boolean;
+    isFirst?: boolean;
+  };
+  calculation?: {
+    waterUsage?: number;
+    excessWaterUsage?: number;
+    ourSub?: number;
+    netOurSub?: number;
+    waterUsageCost?: number;
+    excessWaterUsageCost?: number;
+    humanWaste?: number;
+    industrialWaste?: number;
+    humanWasteCost?: number;
+    industrialWasteCost?: number;
+    pollutionFines?: number;
+    sewageFinalCost?: number;
+  };
+  workflow?: { kind?: string; data?: { userName?: string } }[];
+  meterImage?: string;
+  state?: number;
+  createdDate?: number;
+};
+
+type ApiLandBranch = {
+  _id?: string;
+  displaySize?: string;
+  size?: number;
+  permittedWaterUsage?: number;
+};
+
+type ApiLandSearch = {
+  _id: string;
+  meterage?: number;
+  codeId?: string;
+  ownerName?: string;
+  waterBranches?: ApiLandBranch[];
+};
+
+type ApiLandReading = {
+  landMeta?: ApiLandMeta;
+  meter?: { currentMeterNumber?: number };
+  createdDate?: number;
+};
+
+export type TechnicalWaterBillRow = {
+  id: string;
+  company: string;
+  code: string;
+  landId?: string;
+  branchId?: string;
+  owner?: string;
+  ownerNationalId?: string;
+  previous: number;
+  current: number;
+  manualUsage: number;
+  consumption: number;
+  excess: number;
+  agent: string;
+  alerts: number;
+  date: string;
+  time: string;
+  state?: number;
+  imageId?: string;
+  isBroken: boolean;
+  isReset: boolean;
+  isFirst: boolean;
+  subscription: number;
+  netSubscription: number;
+  waterCost: number;
+  excessCost: number;
+  humanWaste: number;
+  industrialWaste: number;
+  humanWasteCost: number;
+  industrialWasteCost: number;
+  pollutionFines: number;
+  sewageCost: number;
+  branchSize?: number;
+  branchDisplaySize?: string;
+  personCount?: number;
+};
+
+export type TechnicalLandOptionBranch = {
+  id: string;
+  size: string;
+  permittedWaterUsage?: number;
+};
+
+export type TechnicalLandOption = {
+  id: string;
+  code: string;
+  owner: string;
+  meterage: string;
+  branches: TechnicalLandOptionBranch[];
+};
+
+export type TechnicalWaterMeterPayload = {
+  landId?: string;
+  branchId: string;
+  meterNumber: number;
+  meterIsBroken: boolean;
+  manualUsage: number;
+  resetMeter: boolean;
+  meterImage: string;
+};
+
+const EMPTY = "——";
+
+const dateOf = (value: number | undefined) => formatJalali(fromEpoch(value));
+const clockOf = (value: number | undefined) => {
+  const iso = fromEpoch(value);
+  if (!iso) return EMPTY;
+  return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+};
+
+const stateByStatus: Record<BillStatusFilter, number> = {
+  notApproved: 1,
+  approved: 2,
+};
+
+const stateByValue: Record<number, "registered" | "approved" | "notApplied"> = {
+  1: "registered",
+  2: "approved",
+  3: "notApplied",
+};
+
+function creatorOf(workflow: ApiWaterBill["workflow"]) {
+  const creator = workflow?.find(
+    (step) => /agent/i.test(step.kind ?? "") || /company/i.test(step.kind ?? ""),
+  );
+  if (/company/i.test(creator?.kind ?? "")) return "شرکت";
+  if (/agent/i.test(creator?.kind ?? "")) return "مامور";
+  return EMPTY;
+}
+
+export function waterRowOfBill(row: TechnicalWaterBillRow): WaterRow {
+  return {
+    owner: row.owner,
+    ownerNationalId: row.ownerNationalId,
+    previous: row.previous,
+    current: row.current,
+    consumption: row.consumption,
+    excess: row.excess,
+    agent: row.agent,
+    status: stateByValue[row.state ?? 1] ?? "registered",
+    alerts: row.alerts,
+    date: row.date,
+    time: row.time,
+    isBroken: row.isBroken,
+    isReset: row.isReset,
+    isFirst: row.isFirst,
+    subscription: row.subscription,
+    netSubscription: row.netSubscription,
+    waterCost: row.waterCost,
+    excessCost: row.excessCost,
+    humanWaste: row.humanWaste,
+    industrialWaste: row.industrialWaste,
+    humanWasteCost: row.humanWasteCost,
+    industrialWasteCost: row.industrialWasteCost,
+    pollutionFines: row.pollutionFines,
+    sewageCost: row.sewageCost,
+    state: row.state,
+    imageId: row.imageId,
+    branchSize: row.branchSize,
+    branchDisplaySize: row.branchDisplaySize,
+    personCount: row.personCount,
+  };
+}
+
+export function landOfBill(row: TechnicalWaterBillRow): TechnicalLandRow {
+  return {
+    id: row.landId ?? row.id,
+    code: row.code,
+    meterage: EMPTY,
+    owner: row.owner ?? row.company,
+    branches: [],
+  };
+}
+
+function toBillRow(item: ApiWaterBill): TechnicalWaterBillRow {
+  const meta = item.landMeta ?? {};
+  return {
+    id: item._id,
+    company: meta.ownerName ?? meta.companyName ?? EMPTY,
+    code: meta.subCodeId ?? meta.codeId ?? EMPTY,
+    landId: meta.landId,
+    branchId: meta.branchId,
+    owner: meta.ownerName,
+    ownerNationalId: meta.ownerIdentityCodes?.data?.nationalId,
+    previous: item.meter?.previousMeterNumber ?? 0,
+    current: item.meter?.currentMeterNumber ?? 0,
+    manualUsage: item.meter?.manualUsage ?? 0,
+    consumption: item.calculation?.waterUsage ?? 0,
+    excess: item.calculation?.excessWaterUsage ?? 0,
+    agent: creatorOf(item.workflow),
+    alerts: 0,
+    date: dateOf(item.createdDate),
+    time: clockOf(item.createdDate),
+    state: item.state,
+    imageId: item.meterImage,
+    isBroken: item.meter?.isBroken ?? false,
+    isReset: item.meter?.isReset ?? false,
+    isFirst: item.meter?.isFirst ?? false,
+    subscription: item.calculation?.ourSub ?? 0,
+    netSubscription: item.calculation?.netOurSub ?? 0,
+    waterCost: item.calculation?.waterUsageCost ?? 0,
+    excessCost: item.calculation?.excessWaterUsageCost ?? 0,
+    humanWaste: item.calculation?.humanWaste ?? 0,
+    industrialWaste: item.calculation?.industrialWaste ?? 0,
+    humanWasteCost: item.calculation?.humanWasteCost ?? 0,
+    industrialWasteCost: item.calculation?.industrialWasteCost ?? 0,
+    pollutionFines: item.calculation?.pollutionFines ?? 0,
+    sewageCost: item.calculation?.sewageFinalCost ?? 0,
+    branchSize: meta.branchSize,
+    branchDisplaySize: meta.branchDisplaySize,
+    personCount: meta.personCount,
+  };
+}
+
+export async function fetchTechnicalWaterBills(
+  status: BillStatusFilter,
+  searchKeyword = "",
+  page = 1,
+): Promise<Paginated<TechnicalWaterBillRow>> {
+  return industryPage<ApiWaterBill, TechnicalWaterBillRow>(
+    "/technical/waterSewage/read",
+    { page, state: stateByStatus[status], searchKeyword: searchKeyword.trim() || undefined },
+    toBillRow,
+  );
+}
+
+export async function searchTechnicalLandOptions(
+  searchKeyword: string,
+): Promise<TechnicalLandOption[]> {
+  const result = await industryPage<ApiLandSearch, TechnicalLandOption>(
+    "/technical/lands/read",
+    { page: 1, searchKeyword: searchKeyword.trim() || undefined },
+    (land) => ({
+      id: land._id,
+      code: land.codeId?.trim() || EMPTY,
+      owner: land.ownerName?.trim() || EMPTY,
+      meterage:
+        typeof land.meterage === "number"
+          ? `${land.meterage.toLocaleString("en-US")} متر`
+          : EMPTY,
+      branches: (land.waterBranches ?? []).map((branch, index) => ({
+        id: branch._id ?? String(index),
+        size: branch.displaySize?.trim() || EMPTY,
+        permittedWaterUsage: branch.permittedWaterUsage,
+      })),
+    }),
+  );
+  return result.items;
+}
+
+export async function fetchLandLastReadings(landId: string): Promise<Record<string, number>> {
+  const readings: Record<string, number> = {};
+  for (let page = 1; page <= 5; page += 1) {
+    const result = await industryPage<ApiLandReading, ApiLandReading>(
+      `/technical/lands/${landId}/waterSewage/read`,
+      { page },
+      (item) => item,
+    );
+    for (const item of result.items) {
+      const branchId = item.landMeta?.branchId;
+      const current = item.meter?.currentMeterNumber;
+      if (branchId && typeof current === "number" && readings[branchId] === undefined) {
+        readings[branchId] = current;
+      }
+    }
+    if (page >= result.totalPages || result.items.length === 0) break;
+  }
+  return readings;
+}
+
+export async function uploadTechnicalMeterImage(file: File): Promise<string> {
+  const form = new FormData();
+  form.append("image", file);
+  const response = await industryHttp<{ data?: string } | string>(
+    "/technical/waterSewage/meterImage/upload",
+    { method: "POST", body: form },
+  );
+  if (typeof response === "string") return response;
+  return response?.data ?? "";
+}
+
+export async function addTechnicalWaterBill(payload: TechnicalWaterMeterPayload) {
+  return industryHttp<unknown>("/technical/waterSewage/add", {
+    method: "POST",
+    body: payload,
+  });
+}
+
+export async function updateTechnicalWaterBill(
+  itemId: string,
+  payload: TechnicalWaterMeterPayload,
+) {
+  return industryHttp<unknown>(`/technical/waterSewage/${itemId}/update`, {
+    method: "POST",
+    body: {
+      branchId: payload.branchId,
+      meterNumber: payload.meterNumber,
+      meterIsBroken: payload.meterIsBroken,
+      manualUsage: payload.manualUsage,
+      resetMeter: payload.resetMeter,
+      meterImage: payload.meterImage,
+    },
+  });
+}
+
+export async function deleteTechnicalWaterBill(itemId: string) {
+  return industryHttp<unknown>(`/technical/waterSewage/${itemId}/delete`, {
+    method: "POST",
+  });
+}

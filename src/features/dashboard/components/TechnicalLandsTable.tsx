@@ -15,7 +15,7 @@ const cellClassName = "py-4 text-note whitespace-nowrap";
 
 export function BranchSizeChip({ size, usage }: { size: string; usage: string }) {
   return (
-    <span className="inline-flex flex-col items-start" dir="ltr">
+    <span className="inline-flex shrink-0 flex-col items-start" dir="ltr">
       <span className="flex h-[18px] items-center justify-center rounded-t-[10px] border border-b-0 border-(--dash-ink) bg-(--dash-share-size-tint) px-2 text-[10px] leading-none whitespace-nowrap">
         {size}
       </span>
@@ -26,11 +26,17 @@ export function BranchSizeChip({ size, usage }: { size: string; usage: string })
   );
 }
 
-export function ViewLandButton({ onClick }: { onClick: () => void }) {
+export function ViewLandButton({
+  onClick,
+  className,
+}: {
+  onClick: () => void;
+  className?: string;
+}) {
   return (
     <Button
       aria-label="مشاهده اطلاعات واحد صنعتی"
-      className="min-w-[84px] gap-1.5 px-4 text-[13px]"
+      className={`min-w-[84px] gap-1.5 px-4 text-[13px] ${className ?? ""}`}
       size="sm"
       variant="primary"
       onPress={onClick}
@@ -73,7 +79,7 @@ export function TechnicalLandsTable({ lands, onView }: TechnicalLandsTableProps)
                     {land.branches.length === 0 ? (
                       <span className="text-(--dash-muted)">——</span>
                     ) : (
-                      <span className="flex flex-wrap items-center gap-1.5">
+                      <span className="flex flex-nowrap items-center gap-1.5">
                         {land.branches.map((branch) => (
                           <BranchSizeChip key={branch.id} size={branch.size} usage={branch.usage} />
                         ))}

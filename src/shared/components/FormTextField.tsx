@@ -16,6 +16,7 @@ type FormTextFieldProps = {
   maxLength?: number;
   pattern?: string;
   ltr?: boolean;
+  hideLabel?: boolean;
   readOnly?: boolean;
   className?: string;
   onChange: (value: string) => void;
@@ -35,6 +36,7 @@ export function FormTextField({
   maxLength,
   pattern,
   ltr,
+  hideLabel,
   readOnly,
   className,
   onChange,
@@ -50,7 +52,7 @@ export function FormTextField({
       onBlur={onBlur}
       onChange={onChange}
     >
-      <Label className="text-sm font-medium">{label}</Label>
+      <Label className={hideLabel ? "sr-only" : "text-sm font-medium"}>{label}</Label>
       {/* The value is bound on the input itself too: without it the field keeps the raw
           keystrokes and the formatted value the caller passes (e.g. the phone groups) never shows. */}
       <Input
