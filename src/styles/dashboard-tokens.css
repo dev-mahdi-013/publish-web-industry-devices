@@ -37,6 +37,7 @@
   --dash-checkbox-idle: #e1e1e2;
   /* Inactive step circle and connector line of the meter wizard. */
   --dash-step-idle: #d9d9d9;
+  --dash-section-dot: #d9d9d9;
   /* Completed step circle of the meter wizard. */
   --dash-step-done: #69ab6e;
   /* Passed item of the safety checklist (وضعیت ایمنی). */
@@ -119,6 +120,10 @@
   /* Close button of the dialogs. */
   --dash-close-icon: #71717a;
   --dash-ink: #1a1a1a;
+  /* Meter photo upload icon in the meter reading dialog. */
+  --dash-upload-icon: #2c2c2c;
+  /* Hint text under the meter checkboxes in the meter reading dialog. */
+  --dash-checkbox-hint: #000000;
   /* Label text of the compose letter fields. */
   --dash-ink-strong: #18181b;
   --dash-hairline: rgb(0 0 0 / 0.03);

@@ -12,6 +12,7 @@ import {
   updateTownLogo,
 } from "../api/townInfo.api";
 import { toast } from "@heroui/react";
+import { compressImageFile } from "@/shared/lib/compressImageFile";
 import { getErrorMessage } from "@/lib/http";
 import { isValidPhone } from "@/lib/phone";
 import { usePhoneField } from "@/shared/hooks/usePhoneField";
@@ -206,10 +207,11 @@ export function TownInfoForm() {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file || !file.type.startsWith("image/")) return;
-    setAvatarUrl(URL.createObjectURL(file));
     setUploadingLogo(true);
     try {
-      const imageId = await uploadTownLogo(file);
+      const compressed = await compressImageFile(file);
+      setAvatarUrl(URL.createObjectURL(compressed));
+      const imageId = await uploadTownLogo(compressed);
       if (imageId) await updateTownLogo(imageId);
       // Reading the town again brings the new logo (and its fresh `t`) into the avatar.
       await queryClient.invalidateQueries({ queryKey: ["industry", "townInfo"] });

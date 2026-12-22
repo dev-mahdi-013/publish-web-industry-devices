@@ -1,6 +1,7 @@
 import type { WaterRow } from "@/features/contracts/data";
 import type { BillStatusFilter } from "@/features/fee/data";
 import { formatJalali } from "@/lib/date";
+import { compressImageFile } from "@/shared/lib/compressImageFile";
 import { fromEpoch, industryHttp, industryPage } from "@/lib/industry-http";
 import type { Paginated } from "@/shared/types/api";
 import type { TechnicalLandRow } from "@/features/dashboard/api/technical-lands.api";
@@ -42,7 +43,9 @@ type ApiWaterBill = {
     industrialWasteCost?: number;
     pollutionFines?: number;
     sewageFinalCost?: number;
+    manualUsage?: number;
   };
+  manualUsage?: number;
   workflow?: { kind?: string; data?: { userName?: string } }[];
   meterImage?: string;
   state?: number;
@@ -62,6 +65,7 @@ type ApiLandSearch = {
   codeId?: string;
   ownerName?: string;
   waterBranches?: ApiLandBranch[];
+  personCount?: number;
 };
 
 type ApiLandReading = {
@@ -110,6 +114,7 @@ export type TechnicalWaterBillRow = {
 export type TechnicalLandOptionBranch = {
   id: string;
   size: string;
+  sizeValue?: number;
   permittedWaterUsage?: number;
 };
 
@@ -118,6 +123,8 @@ export type TechnicalLandOption = {
   code: string;
   owner: string;
   meterage: string;
+  meterageValue?: number;
+  personCount?: number;
   branches: TechnicalLandOptionBranch[];
 };
 
@@ -206,6 +213,13 @@ export function landOfBill(row: TechnicalWaterBillRow): TechnicalLandRow {
 
 function toBillRow(item: ApiWaterBill): TechnicalWaterBillRow {
   const meta = item.landMeta ?? {};
+  const isBroken = item.meter?.isBroken ?? false;
+  const isReset = item.meter?.isReset ?? false;
+  const manualUsage =
+    item.meter?.manualUsage ??
+    item.manualUsage ??
+    item.calculation?.manualUsage ??
+    (isBroken || isReset ? (item.calculation?.waterUsage ?? 0) : 0);
   return {
     id: item._id,
     company: meta.ownerName ?? meta.companyName ?? EMPTY,
@@ -216,7 +230,7 @@ function toBillRow(item: ApiWaterBill): TechnicalWaterBillRow {
     ownerNationalId: meta.ownerIdentityCodes?.data?.nationalId,
     previous: item.meter?.previousMeterNumber ?? 0,
     current: item.meter?.currentMeterNumber ?? 0,
-    manualUsage: item.meter?.manualUsage ?? 0,
+    manualUsage,
     consumption: item.calculation?.waterUsage ?? 0,
     excess: item.calculation?.excessWaterUsage ?? 0,
     agent: creatorOf(item.workflow),
@@ -225,8 +239,8 @@ function toBillRow(item: ApiWaterBill): TechnicalWaterBillRow {
     time: clockOf(item.createdDate),
     state: item.state,
     imageId: item.meterImage,
-    isBroken: item.meter?.isBroken ?? false,
-    isReset: item.meter?.isReset ?? false,
+    isBroken,
+    isReset,
     isFirst: item.meter?.isFirst ?? false,
     subscription: item.calculation?.ourSub ?? 0,
     netSubscription: item.calculation?.netOurSub ?? 0,
@@ -270,9 +284,12 @@ export async function searchTechnicalLandOptions(
         typeof land.meterage === "number"
           ? `${land.meterage.toLocaleString("en-US")} متر`
           : EMPTY,
+      meterageValue: typeof land.meterage === "number" ? land.meterage : undefined,
+      personCount: land.personCount,
       branches: (land.waterBranches ?? []).map((branch, index) => ({
         id: branch._id ?? String(index),
         size: branch.displaySize?.trim() || EMPTY,
+        sizeValue: branch.size,
         permittedWaterUsage: branch.permittedWaterUsage,
       })),
     }),
@@ -302,13 +319,21 @@ export async function fetchLandLastReadings(landId: string): Promise<Record<stri
 
 export async function uploadTechnicalMeterImage(file: File): Promise<string> {
   const form = new FormData();
-  form.append("image", file);
+  form.append("image", await compressImageFile(file));
   const response = await industryHttp<{ data?: string } | string>(
     "/technical/waterSewage/meterImage/upload",
     { method: "POST", body: form },
   );
   if (typeof response === "string") return response;
   return response?.data ?? "";
+}
+
+export async function fetchTechnicalMeterImageUrl(imageId: string): Promise<string | null> {
+  const body = await industryHttp<{ data?: string }>(
+    `/technical/waterSewage/meterImage/${imageId}/getUrl`,
+    { envelope: true },
+  );
+  return body?.data ?? null;
 }
 
 export async function addTechnicalWaterBill(payload: TechnicalWaterMeterPayload) {

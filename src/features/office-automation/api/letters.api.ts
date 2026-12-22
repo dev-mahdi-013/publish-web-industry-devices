@@ -1,4 +1,5 @@
 import { formatJalali } from "@/lib/date";
+import { compressImageFile } from "@/shared/lib/compressImageFile";
 import { decodeHtmlEntities, looksLikeHtml, stripHtml } from "../utils/letterHtml";
 import { formatFileSize } from "../utils/fileSize";
 import { fromEpoch, industryHttp, industryPage } from "@/lib/industry-http";
@@ -638,7 +639,7 @@ export async function uploadLetterFile(
   onProgress?: (percent: number) => void,
 ): Promise<LetterUpload> {
   const form = new FormData();
-  form.append("file", file);
+  form.append("file", await compressImageFile(file));
 
   const data = await industryHttp<unknown>(`/${automationPrefix(role)}/automation/uploadFile`, {
     method: "POST",

@@ -11,20 +11,21 @@ const badgeClassName =
 
 function RowActions({ onView, onEdit }: { onView: () => void; onEdit: () => void }) {
   return (
-    <span className="flex items-center gap-1.5 whitespace-nowrap">
+    <span className="flex w-full flex-col items-stretch gap-1.5 whitespace-nowrap lg:w-auto lg:flex-row lg:items-center">
       <Button
-        className="gap-1"
+        className="w-full lg:w-auto"
+        size="sm"
+        onPress={onEdit}
+      >
+        ویرایش
+      </Button>
+      <Button
+        className="w-full gap-1 lg:w-auto"
         size="sm"
         onPress={onView}
       >
         <img alt="" aria-hidden className="size-3" src={eyeIconUrl} />
         مشاهده
-      </Button>
-      <Button
-        size="sm"
-        onPress={onEdit}
-      >
-        ویرایش
       </Button>
     </span>
   );

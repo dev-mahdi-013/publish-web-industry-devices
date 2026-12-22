@@ -15,7 +15,8 @@ import { useUrlPage } from "@/shared/hooks/useUrlState";
 import { billStatusOptions, type BillStatusFilter } from "../data";
 import { TechnicalMeterDialog } from "@/features/dashboard/components/TechnicalMeterDialog";
 import { landOfBill, waterRowOfBill, type TechnicalWaterBillRow } from "../api/technical-water-sewage.api";
-import { TechnicalWaterSewageFormDialog } from "../components/TechnicalWaterSewageFormDialog";
+import { TechnicalWaterSewageAddDialog } from "../components/TechnicalWaterSewageAddDialog";
+import { TechnicalWaterSewageEditDialog } from "../components/TechnicalWaterSewageEditDialog";
 import { TechnicalWaterSewageTable } from "../components/TechnicalWaterSewageTable";
 import { useTechnicalWaterBills } from "../hooks/useTechnicalWaterSewage";
 
@@ -36,10 +37,6 @@ export function TechnicalWaterSewagePage() {
   const feed = useServerFeed(list);
   const pageItems = pageRowsOf(list, page);
 
-  const closeFormDialog = () => {
-    setNewOpen(false);
-    setEditRow(null);
-  };
 
   return (
     <div className="flex flex-col gap-4 pb-6">
@@ -129,11 +126,17 @@ export function TechnicalWaterSewagePage() {
         }}
       />
 
-      <TechnicalWaterSewageFormDialog
-        editing={editRow}
-        isOpen={isNewOpen || editRow !== null}
+      <TechnicalWaterSewageAddDialog
+        isOpen={isNewOpen}
         onOpenChange={(open) => {
-          if (!open) closeFormDialog();
+          if (!open) setNewOpen(false);
+        }}
+      />
+
+      <TechnicalWaterSewageEditDialog
+        editing={editRow}
+        onOpenChange={(open) => {
+          if (!open) setEditRow(null);
         }}
       />
     </div>

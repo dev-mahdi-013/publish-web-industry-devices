@@ -139,7 +139,7 @@ export function DataTable({
                     className="flex items-start justify-between gap-3 border-b border-(--dash-border) py-2 last:border-0"
                   >
                     <span className="shrink-0 text-caption text-(--dash-muted)">{label}</span>
-                    <span className="min-w-0 text-start text-label text-(--dash-ink)">{cell}</span>
+                    <span className="min-w-0 flex-1 text-start text-label text-(--dash-ink)">{cell}</span>
                   </div>
                 );
               })}

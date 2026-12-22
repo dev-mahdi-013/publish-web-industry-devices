@@ -37,6 +37,13 @@ const messages: Record<string, string> = {
   "must be between 4 and 50 len": "نام واحد صنعتی به انگلیسی باید بین ۴ تا ۵۰ کاراکتر باشد",
   "company already in this land": "این شرکت در این زمین ثبت شده است",
   "the national id already exists": "این شناسه ملی قبلاً ثبت شده است",
+  "meter cannot be both broken and reset at the same time":
+    "کنتور نمی‌تواند هم‌زمان خراب و ریست باشد",
+  "this item has been updated too much": "این مورد بیش از حد ویرایش شده است",
+  "this land already has an active water item for this branch size":
+    "برای این زمین با این سایز انشعاب قبلاً یک کنتور آب فعال ثبت شده است",
+  "you reached upload file count, try later":
+    "به سقف تعداد آپلود فایل رسیده‌اید، بعداً تلاش کنید",
 };
 
 /** Authorization is the session token joined to the role the user is acting as, like the commerce service. */

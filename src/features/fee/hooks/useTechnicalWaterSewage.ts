@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@heroui/react";
-import { getErrorMessage } from "@/lib/http";
 import { useSessionStore } from "@/features/auth/stores/session.store";
 import type { BillStatusFilter } from "@/features/fee/data";
 import { useServerList } from "@/shared/hooks/useServerPagination";
@@ -8,6 +7,7 @@ import {
   addTechnicalWaterBill,
   deleteTechnicalWaterBill,
   fetchLandLastReadings,
+  fetchTechnicalMeterImageUrl,
   fetchTechnicalWaterBills,
   searchTechnicalLandOptions,
   updateTechnicalWaterBill,
@@ -45,10 +45,19 @@ export function useLandLastReadings(landId: string | null) {
   });
 }
 
+export function useMeterImageUrl(imageId: string) {
+  const roleId = useSessionStore((state) => state.activeRoleId);
+
+  return useQuery({
+    queryKey: ["industry", "technical-meter-image", roleId, imageId],
+    queryFn: () => fetchTechnicalMeterImageUrl(imageId),
+    enabled: Boolean(imageId),
+  });
+}
+
 export function useUploadMeterImage() {
   return useMutation({
     mutationFn: uploadTechnicalMeterImage,
-    onError: (error) => toast.danger(getErrorMessage(error, "بارگذاری عکس کنتور انجام نشد")),
   });
 }
 
