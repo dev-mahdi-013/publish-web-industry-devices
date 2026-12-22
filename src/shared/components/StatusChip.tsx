@@ -15,7 +15,7 @@ const toneClassNames: Record<StatusTone, string> = {
   amber:
     "border-(--dash-status-amber-border) bg-(--dash-status-amber-fill) text-(--dash-highlight-text)",
   accent: "border-(--dash-accent) bg-(--dash-accent-soft) text-(--dash-highlight-text)",
-  warning: "border-(--dash-highlight-line) bg-(--dash-highlight-tint) text-(--dash-highlight-text)",
+  warning: "border-(--dash-warning-border) bg-(--dash-highlight-tint) text-(--dash-warning-text)",
   info: "border-(--dash-info) bg-(--dash-info-tint) text-(--dash-info)",
   success: "border-(--dash-success) bg-(--dash-success-tint) text-(--dash-success)",
   danger: "border-(--dash-danger-border) bg-(--dash-danger-chip) text-(--dash-danger)",

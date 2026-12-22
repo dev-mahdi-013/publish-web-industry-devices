@@ -44,6 +44,15 @@ const messages: Record<string, string> = {
     "برای این زمین با این سایز انشعاب قبلاً یک کنتور آب فعال ثبت شده است",
   "you reached upload file count, try later":
     "به سقف تعداد آپلود فایل رسیده‌اید، بعداً تلاش کنید",
+  "item not found": "مورد پیدا نشد",
+  "cannot update this item": "امکان ویرایش این مورد وجود ندارد",
+  "cannot delete this item": "امکان حذف این مورد وجود ندارد",
+  "one of the garbage or waste fields must be greater than 1":
+    "حداقل یکی از تعداد زباله یا نخاله باید وارد شود",
+  "add garbage to this land locked until make invoices":
+    "ثبت زباله برای این زمین تا صدور فاکتورها قفل است",
+  "garbage waste formula not configured for this town/zone":
+    "فرمول محاسبه زباله و نخاله برای این شهرک تنظیم نشده است",
 };
 
 /** Authorization is the session token joined to the role the user is acting as, like the commerce service. */

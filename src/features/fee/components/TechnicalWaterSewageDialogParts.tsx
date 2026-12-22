@@ -13,9 +13,9 @@ import type { TechnicalLandOptionBranch } from "../api/technical-water-sewage.ap
 
 export function SummaryField({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex min-w-0 flex-col items-center gap-1 px-1.5 py-2.5 min-[640px]:px-3">
+    <div className="flex flex-col items-center px-1.5 py-2.5 min-[640px]:px-3 pt-3">
       <span className="text-center text-[10px] text-(--dash-muted) min-[640px]:text-[11px]">{label}</span>
-      <span className="text-center text-[12px] font-medium break-words text-(--dash-ink) min-[640px]:text-sm">{value}</span>
+      <span className="text-center text-[13px] font-medium break-words text-(--dash-ink) min-[640px]:text-sm">{value}</span>
     </div>
   );
 }

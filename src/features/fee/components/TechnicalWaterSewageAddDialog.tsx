@@ -1,4 +1,4 @@
-import { CheckCircleIcon } from "@solar-icons/react/bold/check-circle";
+import { RestartIcon } from "@solar-icons/react/linear/restart";
 import { Button, Checkbox, Modal, ScrollShadow, Separator, Spinner, toast } from "@heroui/react";
 import { useEffect, useState } from "react";
 import { getErrorMessage } from "@/lib/http";
@@ -236,7 +236,7 @@ export function TechnicalWaterSewageAddDialog({
                     >
                       <span
                         className={cn(
-                          "relative z-10 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full pt-[3px] text-sm font-medium leading-[18px] tabular-nums",
+                          "relative z-10 flex h-[18px] w-[18px] items-center justify-center rounded-full pt-[3px] text-sm font-medium leading-[18px] tabular-nums",
                           item.id === 1 && "ps-[2px]",
                           active && "bg-(--dash-action) text-white",
                           done && "bg-(--dash-step-done) text-white",
@@ -246,7 +246,11 @@ export function TechnicalWaterSewageAddDialog({
                         {item.id}
                       </span>
                       <span className="whitespace-nowrap">{item.label}</span>
-                      {done && <CheckCircleIcon aria-hidden className="size-4 shrink-0 text-(--dash-ink)" />}
+                      {done && (
+                        <span className="flex size-4 items-center justify-center rounded-full bg-(--dash-ink-strong)">
+                          <RestartIcon aria-hidden className="size-3 text-white" />
+                        </span>
+                      )}
                     </Button>
 
                     {item.id === 1 && (
@@ -257,7 +261,7 @@ export function TechnicalWaterSewageAddDialog({
                               key="search-query"
                               autoFocus
                               autoComplete="off"
-                              className="h-9! rounded-[10px]! text-right [direction:rtl] [unicode-bidi:isolate] focus:bg-(--field-muted)!"
+                              className="text-start [direction:auto] focus:bg-(--field-muted)!"
                               hideLabel
                               label="جستجوی واحد صنعتی"
                               placeholder="جستجوی واحد صنعتی"

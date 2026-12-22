@@ -17,7 +17,7 @@ import { TechnicalMeterDialog } from "@/features/dashboard/components/TechnicalM
 import { landOfBill, waterRowOfBill, type TechnicalWaterBillRow } from "../api/technical-water-sewage.api";
 import { TechnicalWaterSewageAddDialog } from "../components/TechnicalWaterSewageAddDialog";
 import { TechnicalWaterSewageEditDialog } from "../components/TechnicalWaterSewageEditDialog";
-import { TechnicalWaterSewageTable } from "../components/TechnicalWaterSewageTable";
+import { TechnicalWaterSewageCard, TechnicalWaterSewageTable } from "../components/TechnicalWaterSewageTable";
 import { useTechnicalWaterBills } from "../hooks/useTechnicalWaterSewage";
 
 export function TechnicalWaterSewagePage() {
@@ -95,21 +95,31 @@ export function TechnicalWaterSewagePage() {
               موردی با این مشخصات پیدا نشد.
             </p>
           ) : (
-            <TechnicalWaterSewageTable
-              isLoading={list.isLoading}
-              mobileFooter={
+            <>
+            <div className="hidden lg:block">
+              <TechnicalWaterSewageTable
+                isLoading={list.isLoading}
+                pager={
+                  <div className="hidden px-2 pt-4 lg:block">
+                    <SimplePagination {...pager} />
+                  </div>
+                }
+                rows={pageItems}
+                onEdit={setEditRow}
+                onView={setViewRow}
+              />
+            </div>
+
+            <div className="flex flex-col gap-3 lg:hidden">
+              {list.rows.map((row) => (
+                <TechnicalWaterSewageCard key={row.id} row={row} onEdit={setEditRow} onView={setViewRow} />
+              ))}
+
+              {feed.hasMore && (
                 <FeedLoader isLoading={feed.isLoadingMore} sentinelRef={feed.sentinelRef} />
-              }
-              mobileRows={list.rows}
-              pager={
-                <div className="hidden px-2 pt-4 lg:block">
-                  <SimplePagination {...pager} />
-                </div>
-              }
-              rows={pageItems}
-              onEdit={setEditRow}
-              onView={setViewRow}
-            />
+              )}
+            </div>
+            </>
           )}
         </div>
       </section>

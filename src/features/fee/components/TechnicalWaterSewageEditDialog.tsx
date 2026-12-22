@@ -222,6 +222,14 @@ export function TechnicalWaterSewageEditDialog({
             </Modal.Body>
 
             <Modal.Footer className="mt-6 flex flex-wrap items-center justify-between gap-3">
+              <Button
+                className="w-full rounded-full bg-(--dash-danger) px-5 text-white min-[640px]:w-auto"
+                isDisabled={isPending}
+                type="button"
+                onPress={() => setConfirmDelete(true)}
+              >
+                حذف
+              </Button>
               <div className="flex w-full items-center gap-2 min-[640px]:w-auto">
                 <Button
                   className="flex-1 px-6 min-[640px]:flex-none"
@@ -240,14 +248,6 @@ export function TechnicalWaterSewageEditDialog({
                   لغو
                 </Button>
               </div>
-              <Button
-                className="w-full rounded-full bg-(--dash-danger) px-5 text-white min-[640px]:w-auto"
-                isDisabled={isPending}
-                type="button"
-                onPress={() => setConfirmDelete(true)}
-              >
-                حذف
-              </Button>
             </Modal.Footer>
           </Modal.Dialog>
         </Modal.Container>

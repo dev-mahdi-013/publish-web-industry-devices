@@ -131,6 +131,18 @@ export const router = createBrowserRouter([
                       Component: (await pages.TechnicalWaterSewagePage()).TechnicalWaterSewagePage,
                     }),
                   },
+                  {
+                    path: "/technical/wastewater-alerts",
+                    lazy: async () => ({
+                      Component: (await pages.TechnicalWarnsPage()).TechnicalWarnsPage,
+                    }),
+                  },
+                  {
+                    path: "/technical/waste",
+                    lazy: async () => ({
+                      Component: (await pages.TechnicalWastePage()).TechnicalWastePage,
+                    }),
+                  },
                 ],
               },
               {
