@@ -176,7 +176,7 @@ export function TechnicalWasteAddDialog({
               />
             </div>
 
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2 pb-2">
               <FieldLabel>تعداد سبد نخاله</FieldLabel>
               <FormTextField
                 hideLabel

@@ -149,7 +149,7 @@ export function TechnicalWasteEditDialog({
                 <h3 className="flex items-center gap-1 text-[20px] font-medium text-(--dash-ink) my-4">
                   ویرایش زباله و نخاله
                 </h3>
-                <div className="grid grid-cols-2 gap-3 mb-[5px]">
+                <div className="grid grid-cols-2 gap-3 mb-3">
                   <div className="flex flex-col gap-2.5">
                     <FieldLabel>تعداد سبد زباله</FieldLabel>
                     <FormTextField
