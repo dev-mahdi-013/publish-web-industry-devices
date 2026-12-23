@@ -50,6 +50,7 @@ type OtpVerifyResponse = {
   sessionToken: string;
   roles?: ApiRole[];
   townDeputyHaveAccess?: boolean;
+  accessTechnicalDepartments?: number[];
 };
 
 type ApiSessionDevice = {
@@ -213,6 +214,7 @@ export const authApi = {
         townDeputyHaveAccess:
           data.townDeputyHaveAccess === true ||
           (data.roles ?? []).some((role) => role.townDeputyHaveAccess === true),
+        accessTechnicalDepartments: data.accessTechnicalDepartments,
       },
     };
   },

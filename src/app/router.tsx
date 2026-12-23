@@ -6,7 +6,7 @@ import { GuestOnly, RequireAppRole, RequireAuth } from "./guards";
 import { DashboardLayout } from "./layouts/dashboard/DashboardLayout";
 import { useSessionStore } from "@/features/auth/stores/session.store";
 import { appRoleOf } from "@/shared/profile/roles";
-import { navItems } from "./layouts/dashboard/nav-items";
+import { navItems, technicalAgentHomePath } from "./layouts/dashboard/nav-items";
 import { RootLayout } from "./layouts/RootLayout";
 import { pages } from "./pages";
 
@@ -32,6 +32,28 @@ const DashboardPageLazy = lazy(async () => {
   return { default: mod.DashboardPage };
 });
 
+const TechnicalDashboardPageLazy = lazy(async () => {
+  const mod = await pages.TechnicalDashboardPage();
+  return { default: mod.TechnicalDashboardPage };
+});
+
+function TechnicalDashboardRoute() {
+  const session = useSessionStore((state) => state.session);
+  const activeRoleId = useSessionStore((state) => state.activeRoleId);
+  const activeRole =
+    session?.user.roles.find((item) => item.id === activeRoleId) ?? session?.user.roles[0];
+  if (appRoleOf(activeRole) === "technical-agent") {
+    const accessDepartments =
+      activeRole?.accessTechnicalDepartments ?? session?.user.accessTechnicalDepartments ?? [];
+    return <Navigate replace to={technicalAgentHomePath(accessDepartments)} />;
+  }
+  return (
+    <Suspense fallback={<FullScreenLoader />}>
+      <TechnicalDashboardPageLazy />
+    </Suspense>
+  );
+}
+
 function IndexRoute() {
   const session = useSessionStore((state) => state.session);
   const activeRoleId = useSessionStore((state) => state.activeRoleId);
@@ -41,8 +63,13 @@ function IndexRoute() {
   if (appRole === "companies-registerer") {
     return <Navigate replace to="/company-units" />;
   }
-  if (appRole === "technical-manager" || appRole === "technical-agent") {
+  if (appRole === "technical-manager") {
     return <Navigate replace to="/technical-dashboard" />;
+  }
+  if (appRole === "technical-agent") {
+    const accessDepartments =
+      activeRole?.accessTechnicalDepartments ?? session?.user.accessTechnicalDepartments ?? [];
+    return <Navigate replace to={technicalAgentHomePath(accessDepartments)} />;
   }
   return (
     <Suspense fallback={<FullScreenLoader />}>
@@ -84,9 +111,7 @@ export const router = createBrowserRouter([
               },
               {
                 path: "/technical-dashboard",
-                lazy: async () => ({
-                  Component: (await pages.TechnicalDashboardPage()).TechnicalDashboardPage,
-                }),
+                element: <TechnicalDashboardRoute />,
               },
               {
                 path: "/contract-registration",

@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { usePickedRoleStore } from "@/shared/stores/picked-role.store";
 import { unpinDeputyMenu } from "./deputy-menu";
+import { technicalAgentHomePath } from "./nav-items";
 import { useSessionStore } from "@/features/auth/stores/session.store";
 import { cn } from "@/lib/cn";
 import { singleSelectedKeys } from "@/shared/components/tableSelection";
@@ -178,8 +179,14 @@ export function RoleSwitcher() {
                     ? "/company-units"
                     : next === "lands-agent"
                       ? "/contract-registration"
-                      : next === "technical-manager" || next === "technical-agent"
+                      : next === "technical-manager"
                         ? "/technical-dashboard"
+                        : next === "technical-agent"
+                          ? technicalAgentHomePath(
+                              held?.accessTechnicalDepartments ??
+                                useSessionStore.getState().session?.user.accessTechnicalDepartments ??
+                                [],
+                            )
                         : "/",
             );
           }}

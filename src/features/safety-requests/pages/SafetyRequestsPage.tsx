@@ -8,19 +8,23 @@ import { SimplePagination } from "@/shared/components/SimplePagination";
 import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
 import { useUrlPage } from "@/shared/hooks/useUrlState";
 import { pageRowsOf, useServerFeed, useServerPager } from "@/shared/hooks/useServerPagination";
+import { useActiveRole } from "@/features/office-automation/hooks/useOfficeLetters";
+import { appRoleOf } from "@/shared/profile/roles";
 import { SafetyAgentDetailDialog } from "@/features/safety-status/components/SafetyAgentDetailDialog";
 import { SafetyRequestCard, SafetyRequestsTable } from "../components/SafetyRequestsTable";
 import { type SafetyRow } from "@/features/safety-status/data";
 import { useSafetyRequests } from "@/features/safety-status/hooks/useSafetyStatus";
 
 export function SafetyRequestsPage() {
+  const { role } = useActiveRole();
+  const isSafetyAgent = appRoleOf(role) === "safety-agent";
   const [query, setQuery] = useState("");
   const [page, setPage] = useUrlPage();
   const [selected, setSelected] = useState<SafetyRow | null>(null);
   const [isAddMode, setAddMode] = useState(false);
   const trimmedQuery = query.trim();
   const delayedQuery = useDebouncedValue(trimmedQuery);
-  const debouncedQuery = trimmedQuery === "" ? "" : delayedQuery;
+  const debouncedQuery = isSafetyAgent || trimmedQuery === "" ? "" : delayedQuery;
 
   const list = useSafetyRequests(debouncedQuery);
   const pager = useServerPager(list, page, setPage);
@@ -37,30 +41,32 @@ export function SafetyRequestsPage() {
               لیست شرکت‌ها
             </h1>
 
-            <div className="flex items-center gap-2">
-              <SearchField
-                className="w-full sm:w-[300px] 2xl:w-[340px]"
-                isCompactText
-                isSoft
-                placeholder="جست و جو"
-                value={query}
-                onChange={(value) => {
-                  setQuery(value);
-                  setPage(1);
-                }}
-              />
-              <Button
-                className="h-9 gap-2 self-end rounded-full"
-                size="sm"
-                onPress={() => {
-                  setAddMode(true);
-                  setSelected(null);
-                }}
-              >
-                <AddCircleIcon className="size-5" />
-                افزودن
-              </Button>
-            </div>
+            {!isSafetyAgent && (
+              <div className="flex items-center gap-2">
+                <SearchField
+                  className="w-full sm:w-[300px] 2xl:w-[340px]"
+                  isCompactText
+                  isSoft
+                  placeholder="جست و جو"
+                  value={query}
+                  onChange={(value) => {
+                    setQuery(value);
+                    setPage(1);
+                  }}
+                />
+                <Button
+                  className="h-9 gap-2 self-end rounded-full"
+                  size="sm"
+                  onPress={() => {
+                    setAddMode(true);
+                    setSelected(null);
+                  }}
+                >
+                  <AddCircleIcon className="size-5" />
+                  افزودن
+                </Button>
+              </div>
+            )}
           </div>
 
           {list.isLoading ? (

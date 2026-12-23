@@ -8,12 +8,16 @@ import { SimplePagination } from "@/shared/components/SimplePagination";
 import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
 import { useUrlPage } from "@/shared/hooks/useUrlState";
 import { pageRowsOf, useServerFeed, useServerPager } from "@/shared/hooks/useServerPagination";
+import { useActiveRole } from "@/features/office-automation/hooks/useOfficeLetters";
+import { appRoleOf } from "@/shared/profile/roles";
 import { SafetyAgentDetailDialog } from "../components/SafetyAgentDetailDialog";
 import { SafetyStatusCard, SafetyStatusTable } from "../components/SafetyStatusTable";
 import { type SafetyRow } from "../data";
 import { useSafetyStatus } from "../hooks/useSafetyStatus";
 
 export function SafetyAgentUnitsPage() {
+  const { role } = useActiveRole();
+  const isSafetyAgent = appRoleOf(role) === "safety-agent";
   const [query, setQuery] = useState("");
   const [page, setPage] = useUrlPage();
   const [selected, setSelected] = useState<SafetyRow | null>(null);
@@ -49,19 +53,21 @@ export function SafetyAgentUnitsPage() {
                   setPage(1);
                 }}
               />
-              <Button
-                className="h-9 gap-2 self-end"
-                size="sm"
-                onPress={() => {
-                  const firstRow = pageRows[0] ?? list.rows[0] ?? null;
-                  if (!firstRow) return;
-                  setAddMode(true);
-                  setSelected(firstRow);
-                }}
-              >
-                <AddCircleIcon className="size-5" />
-                افزودن
-              </Button>
+              {!isSafetyAgent && (
+                <Button
+                  className="h-9 gap-2 self-end"
+                  size="sm"
+                  onPress={() => {
+                    const firstRow = pageRows[0] ?? list.rows[0] ?? null;
+                    if (!firstRow) return;
+                    setAddMode(true);
+                    setSelected(firstRow);
+                  }}
+                >
+                  <AddCircleIcon className="size-5" />
+                  افزودن
+                </Button>
+              )}
             </div>
           </div>
 

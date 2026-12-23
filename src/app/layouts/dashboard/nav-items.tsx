@@ -138,6 +138,36 @@ export const technicalNavItems: NavItem[] = [
   { to: "/deputy-correspondence", label: "مکاتبات اداری", icon: <OfficeCorrespondenceIcon /> },
 ];
 
+const technicalDepartmentItems: { departmentId: number; item: NavItem }[] = [
+  {
+    departmentId: 16,
+    item: { to: "/technical/water-sewage", label: "آب و فاضلاب", icon: <SettingsIcon /> },
+  },
+  {
+    departmentId: 17,
+    item: { to: "/technical/waste", label: "زباله و نخاله", icon: <SettingsIcon /> },
+  },
+  {
+    departmentId: 18,
+    item: { to: "/technical/wastewater-alerts", label: "اخطارهای فاضلاب", icon: <SettingsIcon /> },
+  },
+];
+
+/** The menu of the technical agent: only the departments the agent has access to. */
+export function technicalAgentNavItems(accessDepartments: number[] = []): NavItem[] {
+  return technicalDepartmentItems
+    .filter(({ departmentId }) => accessDepartments.includes(departmentId))
+    .map(({ item }) => item);
+}
+
+/** The first page of the technical agent: the first menu item it can open. */
+export function technicalAgentHomePath(accessDepartments: number[] = []): string {
+  return (
+    technicalDepartmentItems.find(({ departmentId }) => accessDepartments.includes(departmentId))
+      ?.item.to ?? "/technical-dashboard"
+  );
+}
+
 export const navItems: NavItem[] = [
   { to: "/", label: "پیشخوان", icon: <HomeIcon /> },
   { to: "/hr", label: "مدیریت منابع انسانی", icon: <UsersIcon /> },

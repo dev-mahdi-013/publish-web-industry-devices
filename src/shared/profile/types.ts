@@ -13,6 +13,8 @@ export type UserRole = {
   companyName?: string | null;
   /** Shows the «دسترسی مدیریت شهرک» menu when it is true on any role. */
   townDeputyHaveAccess?: boolean;
+  /** Technical departments this technical agent can open: 16 water, 17 waste, 18 alerts. */
+  accessTechnicalDepartments?: number[];
 };
 
 export type Profile = {

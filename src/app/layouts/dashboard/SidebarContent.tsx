@@ -13,6 +13,7 @@ import {
   navItems,
   OfficeCorrespondenceIcon,
   safetyAgentNavItems,
+  technicalAgentNavItems,
   technicalNavItems,
   townDeputyNavItems,
 } from "./nav-items";
@@ -39,6 +40,8 @@ export function SidebarContent({ onNavigate, onRequestLogout, onRequestSessions 
   const isTownSecretariat = appRole === "town-secretariat";
   const isSafetyAgent = appRole === "safety-agent";
   const isTechnicalRole = appRole === "technical-manager" || appRole === "technical-agent";
+  const isTechnicalManager = appRole === "technical-manager";
+  const isTechnicalAgent = appRole === "technical-agent";
 
   const profile = useProfile();
   // The «دسترسی مدیریت شهرک» menu shows for every user whose flag is true; the active role stays as it is.
@@ -66,8 +69,12 @@ export function SidebarContent({ onNavigate, onRequestLogout, onRequestSessions 
           ]
         : isSafetyAgent
           ? safetyAgentNavItems
-          : isTechnicalRole
+          : isTechnicalManager
             ? technicalNavItems
+            : isTechnicalAgent
+              ? technicalAgentNavItems(
+                  role?.accessTechnicalDepartments ?? session?.user.accessTechnicalDepartments ?? [],
+                )
             : isTownSecretariat
             ? [
                 {
