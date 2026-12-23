@@ -8,7 +8,6 @@ import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
 import type { TechnicalLandOption } from "../api/technical-water-sewage.api";
 import {
   useAddTechnicalWaterBill,
-  useLandLastReadings,
   useMeterImageUrl,
   useTechnicalLandOptions,
   useUploadMeterImage,
@@ -53,7 +52,6 @@ export function TechnicalWaterSewageAddDialog({
   const delayedSearch = useDebouncedValue(trimmedSearch);
   const debouncedSearch = trimmedSearch === "" ? "" : delayedSearch;
   const landOptions = useTechnicalLandOptions(debouncedSearch, isOpen);
-  const lastReadings = useLandLastReadings(selectedLand?.id ?? null);
   const meterImageUrl = useMeterImageUrl(imageId);
   const searchResults = trimmedSearch.length >= 3 ? (landOptions.data ?? []) : [];
   const uploadImage = useUploadMeterImage();
@@ -87,7 +85,7 @@ export function TechnicalWaterSewageAddDialog({
   const selectedBranch =
     selectedLand?.branches.find((branch) => branch.id === selectedBranchId) ?? null;
   const needsManual = resetMeter || brokenMeter;
-  const previousReading = selectedBranchId ? (lastReadings.data?.[selectedBranchId] ?? 0) : 0;
+  const previousReading = selectedBranch?.lastMeterNum ?? 0;
   const waterUsage = needsManual
     ? Number(manualUsage || 0)
     : Math.max(0, Number(meterNumber || 0) - previousReading);
@@ -366,7 +364,7 @@ export function TechnicalWaterSewageAddDialog({
                               <BranchCard
                                 key={branch.id}
                                 branch={branch}
-                                lastReading={lastReadings.data?.[branch.id]}
+                                lastReading={branch.lastMeterNum}
                                 selected={selectedBranchId === branch.id}
                                 onPress={() => setSelectedBranchId(branch.id)}
                               />
@@ -380,7 +378,7 @@ export function TechnicalWaterSewageAddDialog({
                       <div className="min-w-0 ps-[22px] pe-[2px] min-[640px]:ps-[42px]">
                         <BranchCard
                           branch={selectedBranch}
-                          lastReading={lastReadings.data?.[selectedBranch.id]}
+                          lastReading={selectedBranch.lastMeterNum}
                           selected
                         />
                       </div>

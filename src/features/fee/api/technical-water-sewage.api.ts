@@ -57,6 +57,18 @@ type ApiLandBranch = {
   displaySize?: string;
   size?: number;
   permittedWaterUsage?: number;
+  lastMeterNum?: number;
+};
+
+type ApiLandCompanyDetail = {
+  companyId?: string;
+  companyLandId?: string;
+  companyName?: string;
+  ceoName?: string;
+  identityCodes?: { type?: string; data?: { nationalId?: string } };
+  industrialUse?: number;
+  employeesCount?: number;
+  isOwner?: boolean;
 };
 
 type ApiLandSearch = {
@@ -66,6 +78,16 @@ type ApiLandSearch = {
   ownerName?: string;
   waterBranches?: ApiLandBranch[];
   personCount?: number;
+  // Fields present in the /technical/lands/find response.
+  companiesDetailed?: ApiLandCompanyDetail[];
+  financialData?: {
+    waterBranches?: ApiLandBranch[];
+    subCodeId?: string;
+  };
+  location?: number[];
+  negativeSince?: number;
+  townId?: string;
+  walletBalance?: number;
 };
 
 type ApiLandReading = {
@@ -116,6 +138,7 @@ export type TechnicalLandOptionBranch = {
   size: string;
   sizeValue?: number;
   permittedWaterUsage?: number;
+  lastMeterNum?: number;
 };
 
 export type TechnicalLandOption = {
@@ -273,28 +296,43 @@ export async function fetchTechnicalWaterBills(
 export async function searchTechnicalLandOptions(
   searchKeyword: string,
 ): Promise<TechnicalLandOption[]> {
-  const result = await industryPage<ApiLandSearch, TechnicalLandOption>(
-    "/technical/lands/read",
-    { page: 1, searchKeyword: searchKeyword.trim() || undefined },
-    (land) => ({
+  const body = await industryHttp<
+    { data?: ApiLandSearch[] } | ApiLandSearch[]
+  >("/technical/lands/find", {
+    params: { searchKeyword: searchKeyword.trim() || undefined },
+    envelope: true,
+  });
+  const data = Array.isArray(body) ? body : (body as { data?: ApiLandSearch[] })?.data;
+  const rows = Array.isArray(data) ? data : [];
+  const result: TechnicalLandOption[] = [];
+  for (const land of rows) {
+    const company = land.companiesDetailed?.[0];
+    const financialBranches = land.financialData?.waterBranches ?? [];
+    result.push({
       id: land._id,
-      code: land.codeId?.trim() || EMPTY,
-      owner: land.ownerName?.trim() || EMPTY,
+      code:
+        land.codeId?.trim() ||
+        land.financialData?.subCodeId?.trim() ||
+        company?.companyLandId?.trim() ||
+        land._id,
+      owner: company?.companyName?.trim() || company?.ceoName?.trim() || EMPTY,
       meterage:
         typeof land.meterage === "number"
           ? `${land.meterage.toLocaleString("en-US")} متر`
           : EMPTY,
       meterageValue: typeof land.meterage === "number" ? land.meterage : undefined,
-      personCount: land.personCount,
-      branches: (land.waterBranches ?? []).map((branch, index) => ({
+      personCount: company?.employeesCount ?? land.personCount,
+      branches: (financialBranches.length > 0 ? financialBranches : land.waterBranches ?? []).map(
+        (branch, index) => ({
         id: branch._id ?? String(index),
         size: branch.displaySize?.trim() || EMPTY,
         sizeValue: branch.size,
         permittedWaterUsage: branch.permittedWaterUsage,
+        lastMeterNum: branch.lastMeterNum,
       })),
-    }),
-  );
-  return result.items;
+    });
+  }
+  return result;
 }
 
 export async function fetchLandLastReadings(landId: string): Promise<Record<string, number>> {

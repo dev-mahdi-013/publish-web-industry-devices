@@ -45,6 +45,8 @@ export type SafetyChecklistSection = {
   items: SafetyChecklistItem[];
   /** Whether this section is enabled; when false, its rows are shown as inactive. */
   isEnabled?: boolean;
+  /** Whether this section carries an `enable` flag in the backend form. */
+  hasEnable?: boolean;
 };
 
 /** `safetyForm` of `submitSafetyState`: section key -> item key -> checked. */

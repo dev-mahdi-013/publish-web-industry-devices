@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Button, I18nProvider, Modal, Slider, toast } from "@heroui/react";
-import { useQuery } from "@tanstack/react-query";
+import { Button, Checkbox, I18nProvider, Modal, Slider, toast } from "@heroui/react";
 import { CloseIcon } from "@solar-icons/react/linear/close";
 import calendarIconUrl from "@/assets/images/icons/calendar.svg";
 import checkIconUrl from "@/assets/images/icons/check-2.svg";
@@ -9,10 +8,8 @@ import disabledCheckIconUrl from "@/assets/images/icons/disabled-check.svg";
 import { formatJalali } from "@/lib/date";
 import { ApiError, getErrorMessage } from "@/lib/http";
 import { fromEpoch } from "@/lib/industry-http";
-import { useSessionStore } from "@/features/auth/stores/session.store";
-import { SearchableComboboxField } from "@/shared/components/SearchableComboboxField";
-import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
-import { buildEmptySafetyChecklist, buildSafetyChecklist, fetchSafetyRows } from "../api/safety.api";
+
+import { buildEmptySafetyChecklist, buildSafetyChecklist } from "../api/safety.api";
 import {
   buildSafetyForm,
   getSafetyLevel,
@@ -21,15 +18,6 @@ import {
 } from "../data";
 import { useSafetyDetail, useSubmitSafetyState } from "../hooks/useSafetyStatus";
 import { SafetyAgentMaterialsSection } from "./SafetyAgentMaterialsSection";
-
-function SectionTitle({ children }: { children: string }) {
-  return (
-    <span className="mb-2 flex items-center gap-2 text-sm leading-none text-(--dash-muted)">
-      <span className="size-1 self-center rounded-full bg-(--dash-muted-faint)" />
-      {children}
-    </span>
-  );
-}
 
 function InfoField({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -183,16 +171,41 @@ function ChecklistSectionRow({
   section,
   editable,
   onToggle,
+  onToggleEnable,
 }: {
   section: SafetyChecklistSection;
   editable: boolean;
   onToggle: (itemIndex: number) => void;
+  onToggleEnable: () => void;
 }) {
   const isEnabled = section.isEnabled !== false;
+  const hasEnable = section.hasEnable === true;
 
   return (
     <div className="flex flex-col gap-1.5" dir="rtl">
-      <SectionTitle>{section.title}</SectionTitle>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <span className="flex items-center gap-2 text-sm leading-none text-(--dash-muted)">
+          <span className="size-1 self-center rounded-full bg-(--dash-muted-faint)" />
+          {section.title}
+        </span>
+        {hasEnable && editable && (
+          <Checkbox
+            aria-label={section.title}
+            className="group"
+            isDisabled={!editable}
+            isSelected={isEnabled}
+            onChange={() => {
+              if (editable) onToggleEnable();
+            }}
+          >
+            <Checkbox.Content>
+              <Checkbox.Control className="size-5 rounded-[4px]">
+                <Checkbox.Indicator />
+              </Checkbox.Control>
+            </Checkbox.Content>
+          </Checkbox>
+        )}
+      </div>
       {section.items.map((item, itemIndex) => {
         // Only rows that exist in the backend form (they have keys) can be edited and saved.
         const canEditItem = editable && isEnabled && Boolean(section.key && item.key);
@@ -283,41 +296,7 @@ export function SafetyAgentDetailDialog({
   const error = forceNew ? null : detailError;
   const submitSafety = useSubmitSafetyState();
   // Add mode: the company the new record is for, searched like the «ارسال به شرکت» picker.
-  const roleId = useSessionStore((state) => state.activeRoleId);
-  const [companySearch, setCompanySearch] = useState("");
   const [pickedCompany, setPickedCompany] = useState("");
-  // Name of the picked company: the search list clears after a pick, so the label cannot be looked up again.
-  const [pickedCompanyLabel, setPickedCompanyLabel] = useState("");
-  const delayedCompanySearch = useDebouncedValue(companySearch.trim());
-  const debouncedCompanyQuery = companySearch.trim() === "" ? "" : delayedCompanySearch;
-  const companySearchResult = useQuery({
-    queryKey: ["industry", "safety-add-companies", roleId, debouncedCompanyQuery],
-    queryFn: () => fetchSafetyRows(1, debouncedCompanyQuery, "safety"),
-    enabled: forceNew && debouncedCompanyQuery.trim().length >= 3,
-  });
-  const companyResults =
-    forceNew && debouncedCompanyQuery.trim().length >= 3
-      ? (companySearchResult.data?.items ?? [])
-      : [];
-  const companyOptionsBase = companyResults
-    .filter((item) => item.companyId)
-    .map((item) => ({
-      value: `${item.companyId}|${item.landId ?? item.companyId}`,
-      label: `${item.company} (${item.companyCode})`,
-    }));
-  const companySelectedOptions =
-    pickedCompany && !companyOptionsBase.some((option) => option.value === pickedCompany)
-      ? [...companyOptionsBase, { value: pickedCompany, label: pickedCompanyLabel || (pickedCompany.split("|")[0] ?? pickedCompany) }]
-      : companyOptionsBase;
-  const companySearchObj = {
-    options: companyOptionsBase,
-    isSearching: companySearchResult.isFetching,
-    emptyMessage:
-      companySearch.trim().length > 0 && companySearch.trim().length < 3
-        ? "حداقل ۳ کاراکتر وارد کنید"
-        : "شرکتی پیدا نشد",
-    onQueryChange: (query: string) => setCompanySearch(query),
-  };
   const [pickedCompanyId = "", pickedLandId = ""] = pickedCompany.split("|");
     // `readSafety` answers 404 for a company that was never reviewed: its details are a new record.
   // `forceNew` (opened from the «افزودن» button) also shows the add/new state.
@@ -363,7 +342,6 @@ export function SafetyAgentDetailDialog({
       setDangerRank(1);
       setChecklist(buildEmptySafetyChecklist());
       setPickedCompany("");
-      setCompanySearch("");
     } else if (detail) {
       setNote(detail.description ?? "");
       setDangerRank(clampRank(detail.dangerRank));
@@ -388,6 +366,16 @@ export function SafetyAgentDetailDialog({
                 itemIdx === itemIndex ? { ...item, isPassed: !item.isPassed } : item,
               ),
             }
+          : section,
+      ),
+    );
+  };
+
+  const toggleSectionEnable = (sectionIndex: number) => {
+    setChecklist((previous) =>
+      previous.map((section, index) =>
+        index === sectionIndex
+          ? { ...section, isEnabled: !(section.isEnabled !== false) }
           : section,
       ),
     );
@@ -430,17 +418,6 @@ export function SafetyAgentDetailDialog({
 
   // The company shown in the «ارسال به شرکت» picker: the picked one for a new record,
   // otherwise the company of the record being viewed or edited (pre-selected, not changeable).
-  const existingCompanyValue = row?.companyId ? `${row.companyId}|${row.landId ?? row.companyId}` : "";
-  const existingCompanyLabel = row
-    ? `${effectiveRow?.company ?? row.company} (${effectiveRow?.companyCode ?? row.companyCode})`
-    : "";
-  const activeCompanyValue = forceNew ? pickedCompany : existingCompanyValue;
-  const activeCompanyLabel = forceNew ? pickedCompanyLabel : existingCompanyLabel;
-  const activeCompanyOptions = forceNew
-    ? companySelectedOptions
-    : existingCompanyValue
-      ? [{ value: existingCompanyValue, label: existingCompanyLabel }]
-      : [];
 
   return (
     <Modal.Backdrop
@@ -468,27 +445,6 @@ export function SafetyAgentDetailDialog({
               <SafetyAgentMaterialsSection
                 companyId={forceNew ? pickedCompanyId : (row?.companyId ?? "")}
                 landId={forceNew ? pickedLandId || pickedCompanyId : (row?.landId ?? row?.companyId ?? "")}
-                companyName={activeCompanyLabel.replace(/\s*\([^()]*\)\s*$/, "")}
-                companyPicker={
-                  <SearchableComboboxField
-                    label="ارسال به شرکت"
-                    placeholder="جستجوی شرکت"
-                    className="w-full"
-                    triggerClassName="!rounded-full text-xs"
-                    menuClassName="gap-1.5"
-                    optionClassName="rounded-full bg-(--field-muted) text-xs"
-                    inputClassName="text-xs"
-                    isDisabled={!forceNew}
-                    value={activeCompanyValue}
-                    options={activeCompanyOptions}
-                    onChange={(value) => {
-                      setPickedCompanyLabel(companyOptionsBase.find((option) => option.value === value)?.label ?? "");
-                      setPickedCompany(value);
-                      setCompanySearch("");
-                    }}
-                    search={companySearchObj}
-                  />
-                }
               />
             )}
 
@@ -609,6 +565,7 @@ export function SafetyAgentDetailDialog({
                             editable={isEditing}
                             section={section}
                             onToggle={(itemIndex) => toggleItem(sectionIndex, itemIndex)}
+                            onToggleEnable={() => toggleSectionEnable(sectionIndex)}
                           />
                         ))}
                     </div>

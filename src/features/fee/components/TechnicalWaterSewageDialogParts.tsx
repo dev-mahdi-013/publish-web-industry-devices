@@ -4,6 +4,7 @@ import { useRef } from "react";
 import { formatAmount } from "@/features/contracts/data";
 import { cn } from "@/lib/cn";
 import { FormTextField } from "@/shared/components/FormTextField";
+import { formatNumberInput, sanitizeNumberInput } from "@/shared/hooks/useNumberField";
 import type { TechnicalLandOptionBranch } from "../api/technical-water-sewage.api";
 
 export function SummaryField({ label, value }: { label: string; value: string }) {
@@ -204,6 +205,9 @@ export function MeterFields({
   onDownloadImage: () => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const isMobile =
+    typeof window !== "undefined" &&
+    window.matchMedia("(max-width: 768px) and (pointer: coarse)").matches;
   const needsManual = resetMeter || brokenMeter;
 
   return (
@@ -216,8 +220,8 @@ export function MeterFields({
         name="meterNumber"
         pattern="[0-9]*"
         placeholder="عدد فعلی کنتور را وارد کنید"
-        value={meterNumber}
-        onChange={(value) => onMeterNumberChange(value.replace(/[^0-9]/g, ""))}
+        value={formatNumberInput(meterNumber)}
+        onChange={(value) => onMeterNumberChange(sanitizeNumberInput(value))}
       />
 
       <div className="grid grid-cols-2 gap-3 min-[640px]:gap-4 [&>*:nth-child(2)]:justify-self-end">
@@ -249,8 +253,8 @@ export function MeterFields({
           name="manualUsage"
           pattern="[0-9]*"
           placeholder="مصرف علی‌الحساب را وارد کنید"
-          value={manualUsage}
-          onChange={(value) => onManualUsageChange(value.replace(/[^0-9]/g, ""))}
+          value={formatNumberInput(manualUsage)}
+          onChange={(value) => onManualUsageChange(sanitizeNumberInput(value))}
         />
       )}
 
@@ -306,6 +310,7 @@ export function MeterFields({
         <input
           ref={fileInputRef}
           accept="image/*"
+          capture={isMobile ? "environment" : undefined}
           className="hidden"
           type="file"
           onChange={(event) => {

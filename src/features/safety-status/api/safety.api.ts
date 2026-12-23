@@ -184,6 +184,7 @@ export function buildSafetyChecklist(
       side: SECTION_SIDE[key] ?? "right",
       items,
       isEnabled: value?.enable !== false,
+      hasEnable: Object.prototype.hasOwnProperty.call(value, "enable"),
     });
   }
 
@@ -197,12 +198,23 @@ export type SafetyScope = "town" | "safety";
 
 /** An unchecked checklist with the backend keys (`e1`…), used when a company has no safety record yet. */
 export function buildEmptySafetyChecklist(): SafetyChecklistSection[] {
+  const SECTIONS_WITH_ENABLE = new Set([
+    "area",
+    "boiler",
+    "building",
+    "environment",
+    "generator",
+    "laboratory",
+    "store",
+    "workshop",
+  ]);
   const sections: SafetyChecklistSection[] = Object.entries(SAFETY_QUESTIONS).map(
     ([key, questions]) => ({
       key,
       title: SECTION_TITLES[key] ?? key,
       side: SECTION_SIDE[key] ?? "right",
       isEnabled: true,
+      hasEnable: SECTIONS_WITH_ENABLE.has(key),
       items: questions.map((question, index) => ({
         key: `e${index + 1}`,
         question,

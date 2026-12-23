@@ -12,15 +12,6 @@ import { useSafetyDetail } from "../hooks/useSafetyStatus";
 import { fromEpoch } from "@/lib/industry-http";
 import { formatJalali } from "@/lib/date";
 
-function SectionTitle({ children }: { children: string }) {
-  return (
-    <span className="mb-2 flex items-center gap-2 text-sm leading-none text-(--dash-muted)">
-      <span className="size-1 self-center rounded-full bg-(--dash-muted-faint)" />
-      {children}
-    </span>
-  );
-}
-
 function InfoField({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1">
@@ -91,7 +82,13 @@ function ChecklistSection({ section }: { section: SafetyChecklistSection }) {
 
   return (
     <div className="flex flex-col gap-1.5" dir="rtl">
-      <SectionTitle>{section.title}</SectionTitle>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <span className="flex items-center gap-2 text-sm leading-none text-(--dash-muted)">
+          <span className="size-1 self-center rounded-full bg-(--dash-muted-faint)" />
+          {section.title}
+        </span>
+
+      </div>
       {section.items.map((item) => (
         <div
           key={item.question}

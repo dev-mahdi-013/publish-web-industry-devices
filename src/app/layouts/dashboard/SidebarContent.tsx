@@ -5,7 +5,6 @@ import { useActiveRole } from "@/features/office-automation/hooks/useOfficeLette
 import { cn } from "@/lib/cn";
 import { IndustryBrandLogo } from "@/shared/components/IndustryBrandLogo";
 import { appRoleOf } from "@/shared/profile/roles";
-import { useProfile } from "@/shared/profile/hooks/useProfile";
 import { usePickedRoleStore } from "@/shared/stores/picked-role.store";
 import {
   FactoryIcon,
@@ -43,19 +42,22 @@ export function SidebarContent({ onNavigate, onRequestLogout, onRequestSessions 
   const isTechnicalManager = appRole === "technical-manager";
   const isTechnicalAgent = appRole === "technical-agent";
 
-  const profile = useProfile();
-  // The «دسترسی مدیریت شهرک» menu shows for every user whose flag is true; the active role stays as it is.
-  const isDeputyMenu = profile.data?.townDeputyHaveAccess === true;
+  const pickedRole = usePickedRoleStore((state) =>
+    state.phone === session?.user.phone ? state.appRole : null,
+  );
+  const isCompaniesRegisterer = (pickedRole ?? appRoleOf(role)) === "companies-registerer";
+  // The acting role is the picked one when set, otherwise the session's active role.
+  const actingRole = pickedRole
+    ? (session?.user.roles.find((item) => appRoleOf(item) === pickedRole) ?? null)
+    : role;
+  // Only show the deputy box when the acting role itself carries townDeputyHaveAccess === true.
+  const isDeputyMenu = actingRole?.townDeputyHaveAccess === true;
 
   const roles = session?.user.roles ?? [];
   const bossRole = roles.find((item) => appRoleOf(item) === "town-boss");
   const registererRole = roles.find((item) => appRoleOf(item) === "companies-registerer");
   // The contract registration agent gets the same menu, with the contracts entry on the new design.
   const isLandsAgent = appRoleOf(role) === "lands-agent";
-  const pickedRole = usePickedRoleStore((state) =>
-    state.phone === session?.user.phone ? state.appRole : null,
-  );
-  const isCompaniesRegisterer = (pickedRole ?? appRoleOf(role)) === "companies-registerer";
   // Only the company verification agent (and the deputy) use the deputy layout.
   const useDeputyLayout = isDeputyMenu || isCompaniesRegisterer;
   const items = isDeputyMenu
@@ -235,16 +237,18 @@ export function SidebarContent({ onNavigate, onRequestLogout, onRequestSessions 
             )}
           </div>
 
-          <nav
-            aria-label="منوی اصلی"
-            className="mt-6 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto rounded-[24px] bg-[#EFEFF0] p-3"
-          >
-            <div className="flex items-center gap-2 px-3 pb-2 pt-1 text-[14px] text-[#000000]">
-              <span className="size-1.5 shrink-0 rounded-full bg-[#000000]" />
-              <span className="truncate">دسترسی مدیریت شهرک</span>
-            </div>
-            {navLinks}
-          </nav>
+          {isDeputyMenu ? (
+            <nav
+              aria-label="منوی اصلی"
+              className="mt-6 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto rounded-[24px] bg-[#EFEFF0] p-3"
+            >
+              <div className="flex items-center gap-2 px-3 pb-2 pt-1 text-[14px] text-[#000000]">
+                <span className="size-1.5 shrink-0 rounded-full bg-[#000000]" />
+                <span className="truncate">دسترسی مدیریت شهرک</span>
+              </div>
+              {navLinks}
+            </nav>
+          ) : null}
         </>
       ) : (
         /* The menu scrolls on its own, so the brand logo stays pinned at the bottom. */

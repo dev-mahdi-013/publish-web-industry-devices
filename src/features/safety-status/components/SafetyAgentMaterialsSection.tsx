@@ -1,8 +1,9 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState } from "react";
 import { Button, Popover } from "@heroui/react";
 import { CloseIcon } from "@solar-icons/react/linear/close";
 import { getErrorMessage } from "@/lib/http";
 import { OpaqueBackdrop } from "@/shared/components/OpaqueBackdrop";
+import { FormTextField } from "@/shared/components/FormTextField";
 import { SelectField } from "@/shared/components/SelectField";
 import { RAW_MATERIAL_TYPES, rawMaterialTypeLabel, type RawMaterial } from "../data";
 import { useAddRawMaterial, useRawMaterials, useRemoveRawMaterial } from "../hooks/useSafetyStatus";
@@ -33,13 +34,10 @@ function MaterialItem({
   material,
   isRemoving,
   onRemove,
-  companyName,
 }: {
   material: RawMaterial;
   isRemoving: boolean;
   onRemove: (itemId: string) => Promise<void>;
-  /** Name of the company picked for this record, shown under the material. */
-  companyName?: string;
 }) {
   const [isConfirmOpen, setConfirmOpen] = useState(false);
   const removeTriggerRef = useRef<HTMLButtonElement>(null);
@@ -106,9 +104,8 @@ function MaterialItem({
         <span className="text-sm leading-5 font-bold text-(--dash-ink) mb-1">
           {rawMaterialTypeLabel(material.itemType)}
         </span>
-        {companyName && <span className="max-w-[140px] text-xs leading-5 text-(--dash-muted)">{companyName}</span>}
         {material.description.trim() !== "" && (
-          <span className="max-w-[140px] text-sm leading-5 text-[#18181B]">
+          <span className="max-w-[140px] text-xs leading-5 text-(--dash-muted)">
             {material.description}
           </span>
         )}
@@ -121,17 +118,14 @@ function MaterialItem({
 export function SafetyAgentMaterialsSection({
   companyId,
   landId,
-  companyPicker,
-  companyName,
 }: {
   companyId?: string;
   landId?: string;
-  companyName?: string;
-  companyPicker: ReactNode;
 }) {
   const cid = companyId ?? "";
   const lid = landId ?? "";
   const [itemType, setItemType] = useState("");
+  const [description, setDescription] = useState("");
 
   const materials = useRawMaterials(cid, lid);
   const addMaterial = useAddRawMaterial(cid, lid);
@@ -142,9 +136,10 @@ export function SafetyAgentMaterialsSection({
     try {
       await addMaterial.mutateAsync({
         itemType: Number(itemType),
-        description: "",
+        description: description.trim(),
       });
       setItemType("");
+      setDescription("");
     } catch {
       // The mutation shows the error toast.
     }
@@ -184,7 +179,14 @@ export function SafetyAgentMaterialsSection({
                 value={itemType}
                 onChange={setItemType}
               />
-              {companyPicker}
+              <FormTextField
+                className="!h-9 !rounded-full !text-xs"
+                hideLabel
+                label="توضیحات"
+                placeholder="توضیحات"
+                value={description}
+                onChange={setDescription}
+              />
             </div>
           </div>
 
@@ -202,7 +204,6 @@ export function SafetyAgentMaterialsSection({
               materials.materials.map((material) => (
                 <MaterialItem
                   key={material.id || `${material.itemType}-${material.description}`}
-                  companyName={companyName}
                   isRemoving={removeMaterial.isPending}
                   material={material}
                   onRemove={remove}
