@@ -5,11 +5,13 @@ import {
   type WaterSewagePreview,
 } from "@/shared/vendor/hhis_wasm_utils";
 
+export const SHOW_WATER_SEWAGE_COST_PREVIEW = false;
+
 function PreviewRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between gap-3 px-3 py-2">
-      <span className="text-[11px] text-(--dash-muted)">{label}</span>
-      <span className="text-[12px] font-medium text-(--dash-ink)">{value}</span>
+    <div className="flex items-center justify-between gap-3 px-4 py-3">
+      <span className="text-sm text-(--dash-muted)">{label}</span>
+      <span className="text-sm font-medium text-(--dash-ink)">{value}</span>
     </div>
   );
 }
@@ -59,7 +61,7 @@ export function WaterSewageCostPreview({
     };
   }, [active, waterUsage, permittedWaterUsage, branchSize, personsCount, landMeterage, warnCount]);
 
-  if (!result) return null;
+  if (!SHOW_WATER_SEWAGE_COST_PREVIEW || !result) return null;
 
   const rial = (amount: number) => `${formatAmount(amount)} ریال`;
 
@@ -91,7 +93,7 @@ export function WaterSewageCostPreview({
           value={rial(result.waterSewageFinalCost + result.tax)}
         />
       </div>
-      <p className="text-[10px] text-(--dash-muted)">
+      <p className="text-xs text-(--dash-muted)">
         مبلغ تقریبی است؛ مبلغ نهایی پس از ثبت توسط سرور محاسبه می‌شود.
       </p>
     </section>

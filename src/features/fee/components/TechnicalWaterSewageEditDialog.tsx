@@ -8,7 +8,10 @@ import {
   useUploadMeterImage,
 } from "../hooks/useTechnicalWaterSewage";
 import { MeterFields, SummaryField } from "./TechnicalWaterSewageDialogParts";
-// import { WaterSewageCostPreview } from "./WaterSewageCostPreview";
+import {
+  SHOW_WATER_SEWAGE_COST_PREVIEW,
+  WaterSewageCostPreview,
+} from "./WaterSewageCostPreview";
 
 export function TechnicalWaterSewageEditDialog({
   editing,
@@ -49,9 +52,9 @@ export function TechnicalWaterSewageEditDialog({
   }, [isOpen, editing]);
 
   const needsManual = resetMeter || brokenMeter;
-  // const waterUsage = needsManual
-  //   ? Number(manualUsage || 0)
-  //   : Math.max(0, Number(meterNumber || 0) - (editing?.previous ?? 0));
+  const waterUsage = needsManual
+    ? Number(manualUsage || 0)
+    : Math.max(0, Number(meterNumber || 0) - (editing?.previous ?? 0));
   const isPending = updateBill.isPending || deleteBill.isPending;
   const canSubmit =
     meterNumber.trim() !== "" &&
@@ -148,7 +151,7 @@ export function TechnicalWaterSewageEditDialog({
         <Modal.Container placement="center">
           <Modal.Dialog
             aria-label="ویرایش کنتور"
-            className="max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-[466px] overflow-y-auto rounded-[24px] bg-white p-4 min-[640px]:w-[calc(100vw-2rem)] min-[640px]:rounded-[28px] min-[640px]:p-6"
+            className="max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-[466px] overflow-hidden rounded-[24px] bg-white p-4 min-[640px]:w-[calc(100vw-2rem)] min-[640px]:rounded-[28px] min-[640px]:p-6"
             dir="rtl"
           >
             <Modal.CloseTrigger className="start-auto end-5 top-5" />
@@ -192,15 +195,17 @@ export function TechnicalWaterSewageEditDialog({
                   <span className="size-[7px] rounded-full bg-(--dash-section-dot)" />
                   اطلاعات کنتور
                 </h3>
-                {/* <WaterSewageCostPreview
-                  branchSize={editing?.branchSize ?? 0}
-                  enabled={isOpen}
-                  landMeterage={0}
-                  permittedWaterUsage={0}
-                  personsCount={editing?.personCount ?? 0}
-                  warnCount={editing?.alerts ?? 0}
-                  waterUsage={waterUsage}
-                /> */}
+                {SHOW_WATER_SEWAGE_COST_PREVIEW && (
+                  <WaterSewageCostPreview
+                    branchSize={editing?.branchSize ?? 0}
+                    enabled={isOpen && editing !== null}
+                    landMeterage={0}
+                    permittedWaterUsage={0}
+                    personsCount={editing?.personCount ?? 0}
+                    warnCount={editing?.alerts ?? 0}
+                    waterUsage={waterUsage}
+                  />
+                )}
                 <MeterFields
                   brokenMeter={brokenMeter}
                   fileName={fileName}

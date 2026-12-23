@@ -18,7 +18,10 @@ import {
   MeterFields,
   SummaryField,
 } from "./TechnicalWaterSewageDialogParts";
-// import { WaterSewageCostPreview } from "./WaterSewageCostPreview";
+import {
+  SHOW_WATER_SEWAGE_COST_PREVIEW,
+  WaterSewageCostPreview,
+} from "./WaterSewageCostPreview";
 
 const STEPS = [
   { id: 1, label: "جستجوی واحد صنعتی" },
@@ -77,10 +80,10 @@ export function TechnicalWaterSewageAddDialog({
   const selectedBranch =
     selectedLand?.branches.find((branch) => branch.id === selectedBranchId) ?? null;
   const needsManual = resetMeter || brokenMeter;
-  // const previousReading = selectedBranchId ? (lastReadings.data?.[selectedBranchId] ?? 0) : 0;
-  // const waterUsage = needsManual
-  //   ? Number(manualUsage || 0)
-  //   : Math.max(0, Number(meterNumber || 0) - previousReading);
+  const previousReading = selectedBranchId ? (lastReadings.data?.[selectedBranchId] ?? 0) : 0;
+  const waterUsage = needsManual
+    ? Number(manualUsage || 0)
+    : Math.max(0, Number(meterNumber || 0) - previousReading);
   const isPending = addBill.isPending;
   const canSubmit =
     selectedBranchId !== null &&
@@ -197,7 +200,7 @@ export function TechnicalWaterSewageAddDialog({
       <Modal.Container placement="center">
         <Modal.Dialog
           aria-label="قرائت کنتور جدید"
-          className="max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-[600px] overflow-y-auto rounded-[24px] bg-white p-4 min-[640px]:min-h-[431px] min-[640px]:w-[calc(100vw-2rem)] min-[640px]:rounded-[28px] min-[640px]:p-7"
+          className="max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-[600px] overflow-hidden rounded-[24px] bg-white p-4 min-[640px]:min-h-[431px] min-[640px]:w-[calc(100vw-2rem)] min-[640px]:rounded-[28px] min-[640px]:p-7"
           dir="rtl"
         >
           <Modal.CloseTrigger className="start-auto end-5 top-5" />
@@ -381,15 +384,17 @@ export function TechnicalWaterSewageAddDialog({
 
                     {item.id === 3 && step === 3 && (
                       <div className="flex min-w-0 flex-col gap-5 ps-[22px] pe-[2px] min-[640px]:ps-[42px]">
-                        {/* <WaterSewageCostPreview
-                          branchSize={selectedBranch?.sizeValue ?? 0}
-                          enabled={step === 3}
-                          landMeterage={selectedLand?.meterageValue ?? 0}
-                          permittedWaterUsage={selectedBranch?.permittedWaterUsage ?? 0}
-                          personsCount={selectedLand?.personCount ?? 0}
-                          warnCount={0}
-                          waterUsage={waterUsage}
-                        /> */}
+                        {SHOW_WATER_SEWAGE_COST_PREVIEW && (
+                          <WaterSewageCostPreview
+                            branchSize={selectedBranch?.sizeValue ?? 0}
+                            enabled={step === 3}
+                            landMeterage={selectedLand?.meterageValue ?? 0}
+                            permittedWaterUsage={selectedBranch?.permittedWaterUsage ?? 0}
+                            personsCount={selectedLand?.personCount ?? 0}
+                            warnCount={0}
+                            waterUsage={waterUsage}
+                          />
+                        )}
                         {meterFields}
                       </div>
                     )}
