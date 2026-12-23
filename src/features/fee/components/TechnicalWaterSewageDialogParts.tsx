@@ -2,11 +2,6 @@ import { CheckIcon } from "@solar-icons/react/linear/check";
 import { Button, Checkbox, Spinner } from "@heroui/react";
 import { useRef } from "react";
 import { formatAmount } from "@/features/contracts/data";
-import {
-  FileChip,
-  formatFileSize,
-  toFileExt,
-} from "@/features/office-automation/components/FileChip";
 import { cn } from "@/lib/cn";
 import { FormTextField } from "@/shared/components/FormTextField";
 import type { TechnicalLandOptionBranch } from "../api/technical-water-sewage.api";
@@ -32,6 +27,41 @@ export function SelectMark({ selected }: { selected: boolean }) {
     >
       {selected && <CheckIcon aria-hidden className="size-5 text-white" />}
     </span>
+  );
+}
+
+function CameraIcon() {
+  return (
+    <svg
+      aria-hidden
+      className="size-5 shrink-0"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.6"
+      viewBox="0 0 24 24"
+    >
+      <path d="M4 8.5h2.6l1.5-2.3h7.8l1.5 2.3H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z" />
+      <circle cx="12" cy="13.5" r="3.2" />
+    </svg>
+  );
+}
+
+function ExpandIcon() {
+  return (
+    <svg
+      aria-hidden
+      className="size-5 shrink-0"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.6"
+      viewBox="0 0 24 24"
+    >
+      <path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5" />
+    </svg>
   );
 }
 
@@ -152,8 +182,7 @@ export function MeterFields({
   manualUsage,
   onManualUsageChange,
   imageId,
-  fileName,
-  fileSize,
+  imageUrl,
   isUploadingImage,
   isDownloadingImage,
   onPickImage,
@@ -168,8 +197,7 @@ export function MeterFields({
   manualUsage: string;
   onManualUsageChange: (value: string) => void;
   imageId: string;
-  fileName: string;
-  fileSize: number;
+  imageUrl: string;
   isUploadingImage: boolean;
   isDownloadingImage: boolean;
   onPickImage: (file: File | undefined) => void;
@@ -227,43 +255,54 @@ export function MeterFields({
       )}
 
       <div className="mb-2 flex flex-col gap-2 ms-[2px] me-[2px]">
-        {imageId !== "" && (
-          <FileChip
-            file={{
-              name: fileName || imageId,
-              size: fileSize > 0 ? formatFileSize(fileSize) : "",
-              ext: toFileExt(fileName || imageId),
-            }}
-            isLoading={isDownloadingImage}
-            variant="card"
-            onDownload={onDownloadImage}
-          />
-        )}
-        <Button
-          className="flex h-auto min-h-[76px] w-full items-center justify-center gap-5 rounded-[16px] bg-(--dash-track) px-4 py-4 hover:bg-(--dash-track)"
-          isDisabled={isUploadingImage}
-          variant="ghost"
-          onPress={() => fileInputRef.current?.click()}
-        >
-          {isUploadingImage ? (
-            <span className="flex items-center gap-2 text-sm text-(--dash-muted)">
-              <Spinner size="sm" />
-              در حال بارگذاری عکس...
-            </span>
-          ) : (
-            <>
-              <MeterImageIcon />
-              <span className="flex flex-col items-center gap-1">
-                <span className="text-[10px] text-(--dash-ink)">
-                  {imageId ? "عکس کنتور بارگذاری شد." : "برای بارگذاری عکس کنتور کلیک کنید."}
-                </span>
-                <span className="text-[10px] text-(--dash-danger)">
-                  {imageId ? fileName || "برای تغییر عکس دوباره کلیک کنید." : "ضروری است."}
-                </span>
+        {imageUrl ? (
+          <div className="relative w-full overflow-hidden rounded-[16px] border border-dashed border-(--dash-step-idle) bg-(--dash-track)">
+            <img alt="عکس کنتور" className="h-[230px] w-full object-cover" src={imageUrl} />
+            <Button
+              isIconOnly
+              aria-label="بزرگ‌نمایی عکس کنتور"
+              className="absolute start-3 top-3 size-10 min-w-0 rounded-full bg-white p-0 text-(--dash-ink) shadow hover:bg-white"
+              isDisabled={isDownloadingImage}
+              onPress={onDownloadImage}
+            >
+              {isDownloadingImage ? <Spinner size="sm" /> : <ExpandIcon />}
+            </Button>
+            <Button
+              className="absolute bottom-4 end-4 h-10 gap-2 rounded-full bg-white px-4 text-(--dash-ink) shadow hover:bg-white"
+              isDisabled={isUploadingImage}
+              onPress={() => fileInputRef.current?.click()}
+            >
+              {isUploadingImage ? <Spinner size="sm" /> : <CameraIcon />}
+              تغییر تصویر کنتور
+            </Button>
+          </div>
+        ) : (
+          <Button
+            className="flex h-auto min-h-[76px] w-full items-center justify-center gap-5 rounded-[16px] bg-(--dash-track) px-4 py-4 hover:bg-(--dash-track)"
+            isDisabled={isUploadingImage}
+            variant="ghost"
+            onPress={() => fileInputRef.current?.click()}
+          >
+            {isUploadingImage ? (
+              <span className="flex items-center gap-2 text-sm text-(--dash-muted)">
+                <Spinner size="sm" />
+                در حال بارگذاری عکس...
               </span>
-            </>
-          )}
-        </Button>
+            ) : (
+              <>
+                <MeterImageIcon />
+                <span className="flex flex-col items-center gap-1">
+                  <span className="text-[10px] text-(--dash-ink)">
+                    {imageId ? "عکس کنتور بارگذاری شد." : "برای بارگذاری عکس کنتور کلیک کنید."}
+                  </span>
+                  <span className="text-[10px] text-(--dash-danger)">
+                    {imageId ? "برای تغییر عکس دوباره کلیک کنید." : "ضروری است."}
+                  </span>
+                </span>
+              </>
+            )}
+          </Button>
+        )}
         <input
           ref={fileInputRef}
           accept="image/*"

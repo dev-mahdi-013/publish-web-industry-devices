@@ -26,16 +26,25 @@ export function TechnicalWaterSewageEditDialog({
   const [brokenMeter, setBrokenMeter] = useState(false);
   const [manualUsage, setManualUsage] = useState("");
   const [imageId, setImageId] = useState("");
-  const [fileName, setFileName] = useState("");
-  const [fileSize, setFileSize] = useState(0);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [isDownloadingImage, setDownloadingImage] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState("");
 
   const meterImageUrl = useMeterImageUrl(imageId);
   const uploadImage = useUploadMeterImage();
   const updateBill = useUpdateTechnicalWaterBill();
   const deleteBill = useDeleteTechnicalWaterBill();
+
+  useEffect(() => {
+    if (uploadedFile) {
+      const url = URL.createObjectURL(uploadedFile);
+      setPreviewUrl(url);
+      return () => URL.revokeObjectURL(url);
+    }
+    setPreviewUrl(meterImageUrl.data ?? "");
+    return undefined;
+  }, [uploadedFile, meterImageUrl.data]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -44,8 +53,6 @@ export function TechnicalWaterSewageEditDialog({
     setBrokenMeter(editing?.isBroken ?? false);
     setManualUsage(editing && editing.manualUsage ? String(editing.manualUsage) : "");
     setImageId(editing?.imageId ?? "");
-    setFileName("");
-    setFileSize(0);
     setUploadedFile(null);
     setDownloadingImage(false);
     setConfirmDelete(false);
@@ -74,8 +81,6 @@ export function TechnicalWaterSewageEditDialog({
       const uploaded = await uploadImage.mutateAsync(file);
       if (uploaded) {
         setImageId(uploaded);
-        setFileName(file.name);
-        setFileSize(file.size);
         setUploadedFile(file);
       }
     } catch {
@@ -208,9 +213,8 @@ export function TechnicalWaterSewageEditDialog({
                 )}
                 <MeterFields
                   brokenMeter={brokenMeter}
-                  fileName={fileName}
-                  fileSize={fileSize}
                   imageId={imageId}
+                  imageUrl={previewUrl}
                   isDownloadingImage={isDownloadingImage}
                   isUploadingImage={uploadImage.isPending}
                   manualUsage={manualUsage}

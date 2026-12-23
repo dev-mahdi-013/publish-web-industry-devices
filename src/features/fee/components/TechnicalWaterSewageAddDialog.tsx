@@ -45,10 +45,9 @@ export function TechnicalWaterSewageAddDialog({
   const [brokenMeter, setBrokenMeter] = useState(false);
   const [manualUsage, setManualUsage] = useState("");
   const [imageId, setImageId] = useState("");
-  const [fileName, setFileName] = useState("");
-  const [fileSize, setFileSize] = useState(0);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [isDownloadingImage, setDownloadingImage] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState("");
 
   const trimmedSearch = search.trim();
   const delayedSearch = useDebouncedValue(trimmedSearch);
@@ -61,6 +60,16 @@ export function TechnicalWaterSewageAddDialog({
   const addBill = useAddTechnicalWaterBill();
 
   useEffect(() => {
+    if (uploadedFile) {
+      const url = URL.createObjectURL(uploadedFile);
+      setPreviewUrl(url);
+      return () => URL.revokeObjectURL(url);
+    }
+    setPreviewUrl(meterImageUrl.data ?? "");
+    return undefined;
+  }, [uploadedFile, meterImageUrl.data]);
+
+  useEffect(() => {
     if (!isOpen) return;
     setStep(1);
     setSearch("");
@@ -71,8 +80,6 @@ export function TechnicalWaterSewageAddDialog({
     setBrokenMeter(false);
     setManualUsage("");
     setImageId("");
-    setFileName("");
-    setFileSize(0);
     setUploadedFile(null);
     setDownloadingImage(false);
   }, [isOpen]);
@@ -104,8 +111,6 @@ export function TechnicalWaterSewageAddDialog({
       const uploaded = await uploadImage.mutateAsync(file);
       if (uploaded) {
         setImageId(uploaded);
-        setFileName(file.name);
-        setFileSize(file.size);
         setUploadedFile(file);
       }
     } catch {
@@ -164,9 +169,8 @@ export function TechnicalWaterSewageAddDialog({
   const meterFields = (
     <MeterFields
       brokenMeter={brokenMeter}
-      fileName={fileName}
-      fileSize={fileSize}
       imageId={imageId}
+      imageUrl={previewUrl}
       isDownloadingImage={isDownloadingImage}
       isUploadingImage={uploadImage.isPending}
       manualUsage={manualUsage}
