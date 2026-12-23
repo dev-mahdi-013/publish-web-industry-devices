@@ -114,7 +114,6 @@ export function SafetyRequestsPage() {
       </section>
 
       <SafetyAgentDetailDialog
-        companySource="requests"
         forceNew={isAddMode}
         row={selected}
         onOpenChange={(isOpen) => {

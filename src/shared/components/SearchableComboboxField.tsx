@@ -42,8 +42,18 @@ export function SearchableComboboxField({
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const selected = options.find((option) => option.value === value);
   const inputValue = query || selected?.label || "";
+
+  // Show the start of the picked label: LTR labels get the ellipsis on the right, RTL labels on the left.
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    const firstStrong = input.value.match(/[A-Za-z\u0600-\u06FF]/)?.[0] ?? "";
+    const isRtl = /[\u0600-\u06FF]/.test(firstStrong);
+    input.scrollLeft = isRtl ? input.scrollWidth : 0;
+  }, [value, isOpen]);
 
   // A click outside the field closes the list.
   useEffect(() => {
@@ -72,6 +82,7 @@ export function SearchableComboboxField({
   const pick = (option: SelectFieldOption) => {
     onChange(option.value);
     close();
+    inputRef.current?.blur();
   };
 
   const showList = isOpen && (query.trim().length > 0 || options.length > 0);
@@ -92,6 +103,8 @@ export function SearchableComboboxField({
         <Input
           aria-label={label}
           autoComplete="off"
+          dir="auto"
+          ref={inputRef}
           className={cn("h-auto min-w-0 flex-1 rounded-none border-0 bg-transparent p-0 text-start text-sm shadow-none outline-none focus:!ring-0 focus-visible:!ring-0 data-[focused=true]:!ring-0 data-[focused=true]:!shadow-none", inputClassName)}
           disabled={isDisabled}
           placeholder={placeholder ?? label}

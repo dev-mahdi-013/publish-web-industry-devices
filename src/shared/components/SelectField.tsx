@@ -59,7 +59,9 @@ export function SelectMenu({
             <Radio.Control>
               <Radio.Indicator />
             </Radio.Control>
-            <span className="truncate">{option.label}</span>
+            <span className="truncate text-start" dir="auto">
+              {option.label}
+            </span>
           </Radio.Content>
         </Radio>
       ))}
@@ -122,7 +124,9 @@ export function SelectField({
                 <Radio.Control>
                   <Radio.Indicator />
                 </Radio.Control>
-                <span className="truncate">{option.label}</span>
+                <span className="truncate text-start" dir="auto">
+                  {option.label}
+                </span>
               </Radio.Content>
             </Radio>
           ))}

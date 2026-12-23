@@ -133,6 +133,8 @@ export function useSubmitSafetyState() {
       toast.success("وضعیت ایمنی ذخیره شد");
       return Promise.all([
         queryClient.invalidateQueries({ queryKey: ["industry", "safety"] }),
+        queryClient.invalidateQueries({ queryKey: ["industry", "safety-requests"] }),
+        queryClient.invalidateQueries({ queryKey: ["industry", "safety-add-companies"] }),
         queryClient.invalidateQueries({ queryKey: ["industry", "safety-detail"] }),
       ]);
     },

@@ -12,7 +12,7 @@ import { fromEpoch } from "@/lib/industry-http";
 import { useSessionStore } from "@/features/auth/stores/session.store";
 import { SearchableComboboxField } from "@/shared/components/SearchableComboboxField";
 import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
-import { buildEmptySafetyChecklist, buildSafetyChecklist, fetchSafetyRequests, fetchSafetyRows } from "../api/safety.api";
+import { buildEmptySafetyChecklist, buildSafetyChecklist, fetchSafetyRows } from "../api/safety.api";
 import {
   buildSafetyForm,
   getSafetyLevel,
@@ -266,12 +266,10 @@ export function SafetyAgentDetailDialog({
   row,
   onOpenChange,
   forceNew = false,
-  companySource = "companies",
 }: {
   row: SafetyRow | null;
   onOpenChange: (isOpen: boolean) => void;
   forceNew?: boolean;
-  companySource?: "companies" | "requests";
 }) {
     const {
     detail,
@@ -293,11 +291,8 @@ export function SafetyAgentDetailDialog({
   const delayedCompanySearch = useDebouncedValue(companySearch.trim());
   const debouncedCompanyQuery = companySearch.trim() === "" ? "" : delayedCompanySearch;
   const companySearchResult = useQuery({
-    queryKey: ["industry", "safety-add-companies", companySource, roleId, debouncedCompanyQuery],
-    queryFn: () =>
-      companySource === "requests"
-        ? fetchSafetyRequests(1, debouncedCompanyQuery)
-        : fetchSafetyRows(1, debouncedCompanyQuery, "safety"),
+    queryKey: ["industry", "safety-add-companies", roleId, debouncedCompanyQuery],
+    queryFn: () => fetchSafetyRows(1, debouncedCompanyQuery, "safety"),
     enabled: forceNew && debouncedCompanyQuery.trim().length >= 3,
   });
   const companyResults =
@@ -423,7 +418,11 @@ export function SafetyAgentDetailDialog({
         safetyForm: buildSafetyForm(checklist),
       });
 
-      setMode("view");
+      if (isNew) {
+        onOpenChange(false);
+      } else {
+        setMode("view");
+      }
     } catch {
       // The mutation hook shows the error toast.
     }

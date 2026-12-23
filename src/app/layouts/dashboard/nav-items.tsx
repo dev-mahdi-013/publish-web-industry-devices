@@ -135,7 +135,7 @@ export const technicalNavItems: NavItem[] = [
   { to: "/technical/water-sewage", label: "آب و فاضلاب", icon: <SettingsIcon /> },
   { to: "/technical/waste", label: "زباله و نخاله", icon: <SettingsIcon /> },
   { to: "/technical/wastewater-alerts", label: "اخطارهای فاضلاب", icon: <SettingsIcon /> },
-  { to: "/office-automation", label: "مکاتبات اداری", icon: <AutomationIcon /> },
+  { to: "/deputy-correspondence", label: "مکاتبات اداری", icon: <OfficeCorrespondenceIcon /> },
 ];
 
 export const navItems: NavItem[] = [
