@@ -12,14 +12,38 @@ import {
   useServerFeed,
   useServerPager,
 } from "@/shared/hooks/useServerPagination";
+import { ListToolbar } from "@/shared/components/ListToolbar";
+import { useIsFinancialAgent } from "@/shared/profile/useIsFinancialAgent";
 import { ContractCard } from "../components/ContractCard";
 import { ContractsTable } from "../components/ContractsTable";
 import { type Contract } from "../data";
 import { useContracts } from "../hooks/useContracts";
+import type { LandSort } from "../api/contracts.api";
+
+const contractFilterOptions = [
+  { id: "all", label: "همه" },
+  { id: "debtor", label: "بدهکار" },
+  { id: "limited", label: "دارای محدودیت دسترسی" },
+  { id: "unlimited", label: "بدون محدودیت دسترسی" },
+];
+
+const contractSortOptions = [
+  { id: "1", label: "موجودی کیف پول: زیاد به کم" },
+  { id: "2", label: "موجودی کیف پول: کم به زیاد" },
+  { id: "3", label: "زمان بدهکاری: زیاد به کم" },
+  { id: "4", label: "زمان بدهکاری: کم به زیاد" },
+  { id: "5", label: "کد تفصیلی: زیاد به کم" },
+  { id: "6", label: "کد تفصیلی: کم به زیاد" },
+  { id: "7", label: "متراژ: زیاد به کم" },
+  { id: "8", label: "متراژ: کم به زیاد" },
+];
 
 export function ContractsPage() {
   const navigate = useNavigate();
+  const isFinancial = useIsFinancialAgent();
   const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [sort, setSort] = useState("");
   // The page lives in the URL, so coming back from a contract opens the same page of the list.
   const [page, setPage] = useUrlPage();
 
@@ -29,12 +53,24 @@ export function ContractsPage() {
   // An emptied search applies at once instead of lingering on the previous text.
   const debouncedQuery = trimmedQuery === "" ? "" : delayedQuery;
 
-  const list = useContracts(debouncedQuery);
+  const list = useContracts(debouncedQuery, {
+    isDebtor: isFinancial && filter === "debtor",
+    sort: isFinancial && sort ? (Number(sort) as LandSort) : undefined,
+  });
   const pager = useServerPager(list, page, setPage);
   const feed = useServerFeed(list);
 
   // The page the pager asked the service for; mobile keeps its endless feed.
   const pageItems = pageRowsOf(list, page);
+  const now = Date.now();
+  const matchesFilter = (contract: Contract) => {
+    if (filter === "debtor") return contract.balance !== null && contract.balance < 0;
+    if (filter === "limited") return Boolean(contract.limitEndsAt && contract.limitEndsAt > now);
+    if (filter === "unlimited") return !contract.limitEndsAt || contract.limitEndsAt <= now;
+    return true;
+  };
+  const visiblePageItems = isFinancial ? pageItems.filter(matchesFilter) : pageItems;
+  const visibleFeedItems = isFinancial ? list.rows.filter(matchesFilter) : list.rows;
 
   const openContract = (contract: Contract) => navigate(`/financial/${contract.code}`);
 
@@ -43,17 +79,44 @@ export function ContractsPage() {
       <section className="rounded-[26px] bg-(--dash-panel-surface) p-4 lg:p-6">
         <header className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <h1 className="text-body font-bold text-(--dash-ink)">لیست قراردادها</h1>
-          <SearchField
-            className="w-full sm:w-[300px] 2xl:w-[340px]"
-            isCompactText
-            isSoft
-            placeholder="جست و جو"
-            value={query}
-            onChange={(value) => {
-              setQuery(value);
-              setPage(1);
-            }}
-          />
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+            {isFinancial && (
+              <ListToolbar
+                filter={filter}
+                filterOptions={contractFilterOptions}
+                sort={sort}
+                sortOptions={contractSortOptions}
+                onClear={() => {
+                  setFilter("all");
+                  setSort("");
+                  setPage(1);
+                }}
+                onFilterChange={(next) => {
+                  setFilter(next);
+                  setPage(1);
+                }}
+                onSortChange={(next) => {
+                  setSort(next);
+                  setPage(1);
+                }}
+              />
+            )}
+            <SearchField
+              className={
+                isFinancial
+                  ? "w-full sm:w-[240px] 2xl:w-[300px]"
+                  : "w-full sm:w-[300px] 2xl:w-[340px]"
+              }
+              isCompactText
+              isSoft
+              placeholder="جست و جو"
+              value={query}
+              onChange={(value) => {
+                setQuery(value);
+                setPage(1);
+              }}
+            />
+          </div>
         </header>
 
         <div className="mt-4">
@@ -73,11 +136,11 @@ export function ContractsPage() {
           ) : (
             <>
               <div className="hidden lg:block">
-                <ContractsTable contracts={pageItems} onOpen={openContract} />
+                <ContractsTable contracts={visiblePageItems} onOpen={openContract} />
               </div>
 
               <div className="flex flex-col gap-3 lg:hidden">
-                {list.rows.map((contract, index) => (
+                {visibleFeedItems.map((contract, index) => (
                   <ContractCard
                     key={`${contract.code}-${index}`}
                     contract={contract}

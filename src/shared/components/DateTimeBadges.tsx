@@ -5,7 +5,15 @@ const badgeClassName =
   "inline-flex items-center gap-1 rounded-full bg-(--dash-meta-chip) px-2 py-1 text-xs text-(--dash-muted)";
 
 /** Date and time of a record as the meta chips of the design, time first; without a time only the date shows. */
-export function DateTimeBadges({ date, time }: { date: string; time?: string }) {
+export function DateTimeBadges({
+  date,
+  time,
+  dateClassName,
+}: {
+  date: string;
+  time?: string;
+  dateClassName?: string;
+}) {
   return (
     <span className="flex  items-center gap-2 whitespace-nowrap">
       {time && (
@@ -16,7 +24,11 @@ export function DateTimeBadges({ date, time }: { date: string; time?: string }) 
           </span>
         </span>
       )}
-      <span className={badgeClassName}>
+      <span
+        className={
+          dateClassName ? `${badgeClassName} ${dateClassName}` : badgeClassName
+        }
+      >
         <img alt="" aria-hidden className="size-2.5 mt-[-2px]" src={calendarIconUrl} />
         <span className="mt-[2px]" dir="ltr">
           {date}

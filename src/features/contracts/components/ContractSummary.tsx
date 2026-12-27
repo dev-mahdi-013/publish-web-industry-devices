@@ -1,3 +1,4 @@
+import { Button } from "@heroui/react";
 import { useNow } from "@/shared/hooks/useNow";
 import { formatDuration, formatRemaining, type Contract } from "../data";
 import { ContractBalance } from "./ContractBalance";
@@ -5,6 +6,8 @@ import { ContractChip } from "./ContractChip";
 
 type ContractSummaryProps = {
   contract: Contract;
+  isFinancial?: boolean;
+  onManage?: () => void;
 };
 
 function SummaryField({ label, children }: { label: string; children: React.ReactNode }) {
@@ -33,7 +36,7 @@ function LimitField({ contract, now }: { contract: Contract; now: number }) {
 }
 
 /** The contract header: code, area, balance and limit above the report tabs. */
-export function ContractSummary({ contract }: ContractSummaryProps) {
+export function ContractSummary({ contract, isFinancial, onManage }: ContractSummaryProps) {
   const now = useNow();
   const inDebt = Boolean(contract.debtSince && contract.debtSince < now);
   const debtSpan = inDebt ? now - (contract.debtSince ?? now) : 0;
@@ -48,22 +51,39 @@ export function ContractSummary({ contract }: ContractSummaryProps) {
       <div className="flex flex-col gap-0 min-[1200px]:flex-row min-[1200px]:items-start min-[1200px]:justify-between min-[1200px]:gap-5">
         {/* Fields, shares and debt age */}
         <div className="flex  flex-1 flex-col gap-4 min-[1200px]:gap-3">
-          <div className="grid grid-cols-2 items-start gap-4 min-[1200px]:grid-cols-3 min-[1200px]:gap-5">
-            <SummaryField label="کد تفصیلی">{contract.code}</SummaryField>
-            <SummaryField label="متراژ زمین">{contract.area.toLocaleString("en-US")} متر</SummaryField>
-            <div className="col-span-2 flex flex-col items-start gap-1 min-[1200px]:col-span-1">
-              <span className="text-caption text-(--dash-muted)">موجودی</span>
-              <ContractBalance amount={contract.balance} size="lg" align="start" />
-            </div>
-            {/* Below 1200px the limit sits right under the balance, with its reason. */}
-            <div className="col-span-2 min-[1200px]:hidden">
-              <LimitField contract={contract} now={now} />
-              {debtNote && (
-                <p className="mt-7 w-full rounded-xl bg-(--field-muted) px-4 py-3 text-xs leading-6 text-(--dash-muted)">
-                  {debtNote}
-                </p>
+          <div className="flex flex-col gap-4 min-[1200px]:flex-row-reverse min-[1200px]:items-start min-[1200px]:gap-5">
+            <div className="grid grid-cols-2 flex-1 items-start gap-4 min-[1200px]:grid-cols-4 min-[1200px]:gap-5">
+              <SummaryField label="کد تفصیلی">{contract.code}</SummaryField>
+              {isFinancial && (
+                <SummaryField label="کد حسابداری">{contract.accountingCode || "——"}</SummaryField>
               )}
+              <SummaryField label="متراژ زمین">{contract.area.toLocaleString("en-US")} متر</SummaryField>
+              <div className="col-span-2 flex flex-col items-start gap-1 min-[1200px]:col-span-1">
+                <span className="text-caption text-(--dash-muted)">موجودی</span>
+                <ContractBalance amount={contract.balance} size="lg" align="start" />
+              </div>
+              {/* Below 1200px the limit sits right under the balance, with its reason. */}
+              <div className="col-span-2 min-[1200px]:hidden">
+                <LimitField contract={contract} now={now} />
+                {debtNote && (
+                  <p className="mt-7 w-full rounded-xl bg-(--field-muted) px-4 py-3 text-xs leading-6 text-(--dash-muted)">
+                    {debtNote}
+                  </p>
+                )}
+              </div>
             </div>
+            {isFinancial && onManage && (
+              <Button
+                className="flex h-9 shrink-0 items-center justify-center gap-1.5 self-end rounded-full bg-(--dash-action) px-4 text-sm font-medium text-white min-[1200px]:self-start"
+                type="button"
+                onPress={onManage}
+              >
+                <svg aria-hidden className="size-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                  <path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                مدیریت
+              </Button>
+            )}
           </div>
 
           {/* Same three columns as the row above so the debt age lines up under the balance. */}

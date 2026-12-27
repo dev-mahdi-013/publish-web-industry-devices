@@ -164,7 +164,7 @@ export function SafetyStatusDetailDialog({
               minute: "2-digit",
             })
           : row.inspectionTime,
-        score: detail?.safetyRate ?? row.score,
+        score: detail?.safetyRate == null ? row.score : Math.ceil(detail.safetyRate),
         note: detail?.description ?? row.note,
         checklist: detail?.safetyForm
           ? buildSafetyChecklist(detail.safetyForm)

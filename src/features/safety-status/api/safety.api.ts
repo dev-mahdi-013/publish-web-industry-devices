@@ -255,7 +255,7 @@ export async function fetchSafetyRows(
       inspector: EMPTY,
       inspectionDate: formatJalali(fromEpoch(item.reviewedDate)),
       inspectionTime: clockOf(item.reviewedDate),
-      score: item.safetyRate ?? null,
+      score: item.safetyRate == null ? null : Math.ceil(item.safetyRate),
       note: "",
       checklist: [],
     }),

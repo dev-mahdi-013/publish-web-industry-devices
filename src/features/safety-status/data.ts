@@ -1,26 +1,49 @@
+import { cargoLabels } from "@/features/exit-bill/data";
 import { BILL_PAGE_SIZE, billRows, type BillRow } from "@/features/fee/data";
 
 export const SAFETY_PAGE_SIZE = BILL_PAGE_SIZE;
 
 /** «نوع مواد» options of the raw materials section: `itemType` codes sent to the service. */
-export const RAW_MATERIAL_TYPES: { value: number; label: string }[] = [
-  { value: 1, label: "فولاد" },
-  { value: 2, label: "آلومینیوم" },
-  { value: 3, label: "مس" },
-  { value: 4, label: "برنج" },
-  { value: 5, label: "چوب" },
-  { value: 6, label: "مواد پلیمری (گرانول و ...)" },
-  { value: 7, label: "لاستیک خام" },
-  { value: 8, label: "شیشه" },
-  { value: 9, label: "الیاف و پارچه" },
-  { value: 10, label: "کاغذ و مقوا" },
-  { value: 11, label: "روغن پایه صنعتی" },
-  { value: 12, label: "رنگ و رزین" },
+const ALLOWED_ITEM_TYPE_RANGES: [number, number][] = [
+  [0x00, 0x0b],
+  [0x20, 0x2b],
+  [0x40, 0x4b],
+  [0x60, 0x6b],
+  [0x80, 0x85],
+  [0x90, 0x96],
+  [0xa0, 0xa8],
+  [0xb0, 0xb6],
+  [0xc0, 0xc6],
 ];
 
+function isAllowedItemType(value: number) {
+  return ALLOWED_ITEM_TYPE_RANGES.some(([start, end]) => value >= start && value <= end);
+}
+
+const RAW_MATERIAL_NAMES = [
+  "فولاد",
+  "آلومینیوم",
+  "مس",
+  "برنج",
+  "چوب",
+  "مواد پلیمری (گرانول و ...)",
+  "لاستیک خام",
+  "شیشه",
+  "الیاف و پارچه",
+  "کاغذ و مقوا",
+  "روغن پایه صنعتی",
+  "رنگ و رزین",
+];
+
+export const RAW_MATERIAL_TYPES: { value: number; label: string }[] = Object.entries(cargoLabels)
+  .map(([code, label]) => ({ value: Number(code), label }))
+  .filter((item) => isAllowedItemType(item.value));
+
 export function rawMaterialTypeLabel(value: number | string | undefined) {
-  const code = Number(value);
-  return RAW_MATERIAL_TYPES.find((item) => item.value === code)?.label ?? `نوع ${value}`;
+  const raw = Number(value);
+  if (cargoLabels[raw]) return cargoLabels[raw];
+  if (raw >= 0 && raw < RAW_MATERIAL_NAMES.length) return RAW_MATERIAL_NAMES[raw];
+  return `نوع ${value}`;
 }
 
 export type RawMaterial = {

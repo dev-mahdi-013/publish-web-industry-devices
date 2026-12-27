@@ -31,6 +31,10 @@ type DataTableProps = {
   mobileRows?: ReactNode[][];
   /** Rendered after the mobile cards, e.g. the sentinel of the endless feed. */
   mobileFooter?: ReactNode;
+  /** Indexes of columns hidden by the table toolbar. */
+  hiddenColumns?: Set<number>;
+  /** Node shown in the first header cell, e.g. an action button. */
+  headerAction?: ReactNode;
 };
 
 const headerCellClassName = "text-start text-label font-medium text-(--dash-muted) whitespace-nowrap";
@@ -53,7 +57,12 @@ export function DataTable({
   mobileCards = false,
   mobileRows,
   mobileFooter,
+  hiddenColumns,
+  headerAction,
 }: DataTableProps) {
+  const visibleIndexes = columns
+    .map((_, index) => index)
+    .filter((index) => !hiddenColumns?.has(index));
   const items = rows.map((cells, index) => ({ cells, rowKey: index }));
   const cardRef = useRef<HTMLDivElement>(null);
   const scrollHeight = useFillHeight(cardRef);
@@ -81,7 +90,7 @@ export function DataTable({
             onRowAction={onRowClick ? (key: Key) => onRowClick(Number(key)) : undefined}
           >
             <Table.Header className="sticky top-0 z-10">
-              {columns.map((column, index) => (
+              {visibleIndexes.map((index, position) => (
                 <Table.Column
                   key={index}
                   className={cn(
@@ -90,18 +99,18 @@ export function DataTable({
                     cellPaddingClassName,
                     !headerDividers && "after:hidden",
                   )}
-                  isRowHeader={index === 0}
+                  isRowHeader={position === 0}
                 >
-                  {column}
+                  {position === 0 && headerAction ? headerAction : columns[index]}
                 </Table.Column>
               ))}
             </Table.Header>
             <Table.Body items={items}>
               {(item) => (
                 <Table.Row id={item.rowKey} className={cn(rowClassName ? rowClassName(item.rowKey) : "bg-white", onRowClick && "cursor-pointer")}>
-                  {item.cells.map((cell, cellIndex) => (
+                  {visibleIndexes.map((cellIndex) => (
                     <Table.Cell key={cellIndex} className={cn(cellClassName, cellPaddingClassName)}>
-                      {cell}
+                      {item.cells[cellIndex]}
                     </Table.Cell>
                   ))}
                 </Table.Row>
@@ -121,8 +130,9 @@ export function DataTable({
                 rowClassName ? rowClassName(rowIndex) : "bg-white",
               )}
             >
-              {cells.map((cell, cellIndex) => {
-                const label = columns[cellIndex];
+              {visibleIndexes.map((cellIndex) => {
+                const cell = cells[cellIndex];
+                const label = cellIndex === 0 && headerAction ? "" : columns[cellIndex];
                 const hasLabel = typeof label === "string" ? label.trim() !== "" : Boolean(label);
 
                 if (!hasLabel) {

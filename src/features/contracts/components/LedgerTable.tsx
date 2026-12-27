@@ -7,10 +7,17 @@ import { DataTable } from "@/shared/components/DataTable";
 type LedgerTableProps = {
   rows?: LedgerRow[];
   isLoading?: boolean;
+  hiddenColumns?: Set<number>;
+  headerAction?: React.ReactNode;
 };
 
 /** «گردش حساب»: money in and out of the contract account. */
-export function LedgerTable({ rows: rowsProp, isLoading }: LedgerTableProps = {}) {
+export function LedgerTable({
+  rows: rowsProp,
+  isLoading,
+  hiddenColumns,
+  headerAction,
+}: LedgerTableProps = {}) {
   const source = rowsProp ?? ledgerRows;
   const rows = source.map((row) => [
     <span
@@ -40,7 +47,9 @@ export function LedgerTable({ rows: rowsProp, isLoading }: LedgerTableProps = {}
 
   return (
     <DataTable isLoading={isLoading}
+      hiddenColumns={hiddenColumns}
       columns={["", "منشأ", "توضیحات", "مبلغ تخصیصی", "تاریخ", "موجودی"]}
+      headerAction={headerAction}
       minWidthClassName="min-w-[820px]"
       mobileCards
       rows={rows}

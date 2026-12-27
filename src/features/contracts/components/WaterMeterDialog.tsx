@@ -1,6 +1,7 @@
 import { cn } from "@/lib/cn";
 import { getErrorMessage } from "@/lib/http";
 import { industryHttp } from "@/lib/industry-http";
+import { useIsFinancialAgent } from "@/shared/profile/useIsFinancialAgent";
 import { Modal, Spinner } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { StatusChip } from "@/shared/components/StatusChip";
@@ -13,14 +14,14 @@ type WaterMeterDialogProps = {
 };
 
 /** The signed url of a meter photo, fetched by the file name the reading stores. */
-function useMeterImageUrl(imageId: string | undefined) {
+function useMeterImageUrl(imageId: string | undefined, isFinancial: boolean) {
   return useQuery({
-    queryKey: ["industry", "meter-image", imageId],
+    queryKey: ["industry", "meter-image", imageId, isFinancial],
     queryFn: async () => {
-      const body = await industryHttp<{ data?: string }>(
-        `/tb/waterSewage/meterImage/${imageId}/getUrl`,
-        { envelope: true },
-      );
+      const path = isFinancial
+        ? `/financial/waterSewage/meterImage/${imageId}/getUrl`
+        : `/tb/waterSewage/meterImage/${imageId}/getUrl`;
+      const body = await industryHttp<{ data?: string }>(path, { envelope: true });
       return body?.data ?? null;
     },
     enabled: Boolean(imageId),
@@ -109,8 +110,10 @@ function DetailList({ items }: { items: { label: string; value: string }[] }) {
 
 /** «مشاهده کنتور»: the meter reading card opened from the water table action button. */
 export function WaterMeterDialog({ row, contract, onOpenChange }: WaterMeterDialogProps) {
+  const isFinancial = useIsFinancialAgent();
   const { data: imageUrl, isLoading: isImageLoading, error: imageError } = useMeterImageUrl(
     row?.imageId,
+    isFinancial,
   );
   const rial = (amount: number | undefined) => `${formatAmount(amount ?? 0)} ریال`;
 

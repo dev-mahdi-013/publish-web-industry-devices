@@ -197,16 +197,8 @@ export async function readAllWarns(states?: readonly number[], searchKeyword?: s
   return readAllStates<ApiWarnBill>("/tb/warns/read", states, searchKeyword);
 }
 
-/** «آب و فاضلاب»: one page of the latest reading of every land with its consumption and excess. */
-export async function fetchWaterBills(
-  status: BillStatusFilter = "approved",
-  searchKeyword = "",
-  page = 1,
-): Promise<Paginated<BillRow>> {
-  const result = await industryPage<ApiWaterBill, Omit<BillRow, "id">>(
-    "/tb/waterSewage/read",
-    { page, state: WATER_STATE_BY_STATUS[status], searchKeyword: searchKeyword.trim() || undefined },
-    (item) => ({
+const mapWaterBill = (item: ApiWaterBill): Omit<BillRow, "id"> => ({
+    apiId: item._id,
     company: landMetaOf(item).ownerName ?? landMetaOf(item).companyName ?? EMPTY,
     code: landMetaOf(item).subCodeId ?? landMetaOf(item).codeId ?? EMPTY,
     owner: landMetaOf(item).ownerName,
@@ -245,7 +237,50 @@ export async function fetchWaterBills(
     personCount: landMetaOf(item).personCount,
     date: dateOf(item.createdDate),
     time: clockOf(item.createdDate),
-    }),
+});
+
+/** «آب و فاضلاب»: one page of the latest reading of every land with its consumption and excess. */
+export type WaterBillFilters = {
+  hasExcessWaterUsage?: boolean;
+  meterIsBroken?: boolean;
+  meterIsReset?: boolean;
+};
+
+export async function fetchWaterBills(
+  status: BillStatusFilter | "all" = "approved",
+  searchKeyword = "",
+  page = 1,
+  financial = false,
+  sort = "",
+  filters: WaterBillFilters = {},
+): Promise<Paginated<BillRow>> {
+  const path = financial ? "/financial/waterSewage/read" : "/tb/waterSewage/read";
+  const params = {
+    page,
+    searchKeyword: searchKeyword.trim() || undefined,
+    sort: sort ? Number(sort) : undefined,
+    ...filters,
+  };
+
+  if (status === "all") {
+    const parts = await Promise.all(
+      ([1, 2] as const).map((state) =>
+        industryPage<ApiWaterBill, Omit<BillRow, "id">>(path, { ...params, state }, mapWaterBill),
+      ),
+    );
+    return withRowIds({
+      items: parts.flatMap((part) => part.items),
+      page,
+      pageSize: parts.reduce((sum, part) => sum + part.pageSize, 0),
+      total: parts.reduce((sum, part) => sum + part.total, 0),
+      totalPages: Math.max(1, ...parts.map((part) => part.totalPages)),
+    });
+  }
+
+  const result = await industryPage<ApiWaterBill, Omit<BillRow, "id">>(
+    path,
+    { ...params, state: WATER_STATE_BY_STATUS[status] },
+    mapWaterBill,
   );
 
   return withRowIds(result);
@@ -256,9 +291,10 @@ export async function fetchWasteBills(
   status: BillStatusFilter = "approved",
   searchKeyword = "",
   page = 1,
+  financial = false,
 ): Promise<Paginated<WasteBillRow>> {
   const result = await industryPage<ApiWasteBill, Omit<WasteBillRow, "id">>(
-    "/tb/garbageWaste/read",
+    financial ? "/financial/garbageWaste/read" : "/tb/garbageWaste/read",
     { page, state: STATES_BY_STATUS[status][0], searchKeyword: searchKeyword.trim() || undefined },
     (item) => ({
       company: landMetaOf(item).ownerName ?? landMetaOf(item).companyName ?? EMPTY,
@@ -296,6 +332,17 @@ export async function fetchAlertBills(
   );
 
   return withRowIds(result);
+}
+
+/**
+ * `POST /financial/waterSewage/updateState` approves the selected financial water bills
+ * (`toState: 2` on the financial endpoint).
+ */
+export async function approveWaterBills(ids: string[]) {
+  return industryHttp<unknown>("/financial/waterSewage/updateState", {
+    method: "POST",
+    body: { toState: 2, itemIds: ids },
+  });
 }
 
 /**

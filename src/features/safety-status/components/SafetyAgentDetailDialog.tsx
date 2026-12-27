@@ -323,7 +323,7 @@ export function SafetyAgentDetailDialog({
               minute: "2-digit",
             })
           : baseRow.inspectionTime,
-        score: detail?.safetyRate ?? baseRow.score,
+        score: detail?.safetyRate == null ? baseRow.score : Math.ceil(detail.safetyRate),
         note: detail?.description ?? baseRow.note,
         checklist: detail?.safetyForm
           ? buildSafetyChecklist(detail.safetyForm)

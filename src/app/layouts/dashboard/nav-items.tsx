@@ -127,6 +127,15 @@ function ElectionsIcon() {
   );
 }
 
+function FormulaIcon() {
+  return (
+    <svg {...iconProps}>
+      <rect x="4" y="3.5" width="16" height="17" rx="3" />
+      <path d="M8 8h8M8 12h2M14 12h2M8 15.5h2M14 15.5h2" />
+    </svg>
+  );
+}
+
 export const OfficeCorrespondenceIcon = AutomationIcon;
 
 export const technicalNavItems: NavItem[] = [
@@ -185,6 +194,18 @@ export const sidebarNavItems: NavItem[] = [
   { to: "/financial", label: "قراردادهای بهره برداری", icon: <OperationContractsIcon /> },
   { to: "/elections", label: "برگزاری انتخابات", icon: <ElectionsIcon /> },
   { to: "/office-correspondence", label: "مکاتبات اداری", icon: <OfficeCorrespondenceIcon /> },
+];
+
+/** The menu of the financial manager, in the order and labels of its design. */
+export const financialNavItems: NavItem[] = [
+  { to: "/", label: "پیشخوان", icon: <HomeIcon /> },
+  { to: "/financial", label: "قراردادهای بهره برداری", icon: <OperationContractsIcon /> },
+  { to: "/fee", label: "فنی", icon: <SettingsIcon /> },
+  { to: "/financial-invoices", label: "فاکتورها", icon: <ReceiptIcon /> },
+  { to: "/formulas", label: "فرمولاسیون", icon: <FormulaIcon /> },
+  { to: "/pay-receipts", label: "رسیدهای پرداخت", icon: <WalletIcon /> },
+  { to: "/deputy-correspondence", label: "مکاتبات اداری", icon: <AutomationIcon /> },
+  { to: "/town-info", label: "اطلاعات شهرک صنعتی", icon: <InfoIcon /> },
 ];
 
 /** The menu of the town deputy (معاون شهرک), in the order and labels of its design. */

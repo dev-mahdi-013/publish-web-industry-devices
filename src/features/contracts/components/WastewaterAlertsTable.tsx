@@ -14,6 +14,7 @@ type WastewaterAlertsTableProps = {
   mobileRows?: WastewaterAlertRow[];
   /** Sentinel of the endless mobile feed. */
   mobileFooter?: ReactNode;
+  hiddenColumns?: Set<number>;
 };
 
 /** «اخطارهای فاضلاب»: the wastewater warnings raised for the contract. */
@@ -23,6 +24,7 @@ export function WastewaterAlertsTable({
   pager,
   mobileRows: mobileSource,
   mobileFooter,
+  hiddenColumns,
 }: WastewaterAlertsTableProps) {
   const cellsOf = (list: WastewaterAlertRow[]) =>
     list.map((row) => {
@@ -44,6 +46,7 @@ export function WastewaterAlertsTable({
     <div className="flex flex-col gap-3">
       <DataTable
         isLoading={isLoading}
+        hiddenColumns={hiddenColumns}
         columns={["نام مأمور ثبت کننده", "توضیحات", "وضعیت", "تاریخ"]}
         headerDividers
         minWidthClassName="min-w-[820px]"

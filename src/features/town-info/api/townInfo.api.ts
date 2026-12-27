@@ -91,6 +91,38 @@ export async function updateTownLogo(imageId: string): Promise<void> {
   });
 }
 
+export async function updateFinancialIdentityCodes(input: UpdateIdentityCodesInput): Promise<void> {
+  await industryHttp<unknown>("/financial/town/info/updateIdentityCodes", {
+    method: "POST",
+    body: input,
+  });
+}
+
+export async function updateFinancialCompanyRules(input: UpdateCompanyRulesInput): Promise<void> {
+  await industryHttp<unknown>("/financial/town/info/updateCompanyRules", {
+    method: "POST",
+    body: input,
+  });
+}
+
+export async function uploadFinancialTownLogo(file: File): Promise<string> {
+  const form = new FormData();
+  form.append("image", file);
+  const response = await industryHttp<{ data?: string } | string>("/financial/town/info/uploadLogo", {
+    method: "POST",
+    body: form,
+  });
+  if (typeof response === "string") return response;
+  return response?.data ?? "";
+}
+
+export async function updateFinancialTownLogo(imageId: string): Promise<void> {
+  await industryHttp<unknown>("/financial/town/info/updateLogo", {
+    method: "POST",
+    body: { imageId },
+  });
+}
+
 export async function fetchTownInfo(): Promise<ApiTownInfo | null> {
   const body = await industryHttp<TownList>("/public/readTowns", { envelope: true });
   const towns = Array.isArray(body) ? body : (body?.data ?? []);

@@ -246,6 +246,32 @@ export const router = createBrowserRouter([
                 path: "/financial/:code",
                 lazy: async () => ({ Component: (await pages.ContractDetailPage()).ContractDetailPage }),
               },
+              {
+                path: "/financial-invoices",
+                lazy: async () => ({
+                  Component: (await pages.FinanceInvoicesPage()).FinanceInvoicesPage,
+                }),
+              },
+              {
+                path: "/pay-receipts",
+                lazy: async () => ({ Component: (await pages.PayReceiptsPage()).PayReceiptsPage }),
+              },
+              {
+                path: "/financial/formulas",
+                lazy: async () => ({
+                  Component: (await pages.FormulaBuilderPage()).FormulaBuilderPage,
+                }),
+              },
+              {
+                path: "/formulas",
+                lazy: async () => ({ Component: (await pages.FormulasPage()).FormulasPage }),
+              },
+              {
+                path: "/formulas/:id",
+                lazy: async () => ({
+                  Component: (await pages.FormulaBuilderPage()).FormulaBuilderPage,
+                }),
+              },
               ...sectionRoutes,
               { path: "*", element: <Navigate replace to="/" /> },
             ],

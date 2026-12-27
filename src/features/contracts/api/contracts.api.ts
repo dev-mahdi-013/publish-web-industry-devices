@@ -1,13 +1,16 @@
 import { formatJalali } from "@/lib/date";
-import { fromEpoch, industryBlob, industryPage } from "@/lib/industry-http";
+import { fromEpoch, industryBlob, industryHttp, industryPage } from "@/lib/industry-http";
 import type { Paginated } from "@/shared/types/api";
 import { waterStatusByState } from "../data";
 import type {
   Contract,
   ContractCompany,
+  InvoiceAdjustment,
   InvoiceRow,
   InvoiceStatus,
   LedgerRow,
+  PayReceiptRow,
+  PayReceiptStatus,
   WasteRow,
   WasteStatus,
   WaterRow,
@@ -28,7 +31,7 @@ type ApiCompany = {
   personCount?: number;
 };
 
-type ApiLand = {
+export type ApiLand = {
   _id: string;
   codeId?: string;
   meterage?: number;
@@ -37,6 +40,7 @@ type ApiLand = {
   limitedAccess?: { endDate?: number; description?: string } | null;
   negativeSince?: number;
   financialData?: {
+    subCodeId?: string;
     waterBranches?: { _id?: string; displaySize?: string; permittedWaterUsage?: number }[];
   };
 };
@@ -55,8 +59,15 @@ type ApiTransaction = {
       refId?: string;
       reason?: string;
       agentId?: string;
+      userName?: string;
+      agentName?: string;
+      creatorName?: string;
+      note?: string;
+      comment?: string;
     };
   };
+  description?: string;
+  reason?: string;
   allocatedAmount?: number;
   amount?: number;
   balanceAfter?: number;
@@ -117,6 +128,20 @@ type ApiWater = {
   createdDate?: number;
 };
 
+type ApiAdjustment = {
+  amount?: number;
+  adjustAmount?: number;
+  description?: string;
+  reason?: string;
+  note?: string;
+  comment?: string;
+  createdDate?: number;
+  date?: number;
+  userName?: string;
+  agentName?: string;
+  creatorName?: string;
+};
+
 type ApiInvoice = {
   _id: string;
   shortId?: string;
@@ -151,9 +176,65 @@ type ApiInvoice = {
   invoiceDate?: number;
   createdDate?: number;
   payments?: { transactionId?: string; amount?: number; date?: number }[];
+  adjustments?: ApiAdjustment[];
+  invoiceAdjustments?: ApiAdjustment[];
+  adjustment?: ApiAdjustment | ApiAdjustment[];
 };
+type ApiPayReceipt = {
+  _id?: string;
+  landId?: string;
+  landCodeId?: string;
+  senderName?: string;
+  bank?: number;
+  trackingNum?: string;
+  imageId?: string;
+  currentState?: number;
+  createdDate?: number;
+  amount?: number;
+  approvedAmount?: number;
+  approvedDate?: number;
+  stateDate?: number;
+  reviewedDate?: number;
+};
+
 const MAX_PAGES = 20;
 const EMPTY = "——";
+
+const PAY_RECEIPT_STATES: Record<number, PayReceiptStatus> = {
+  1: "pending",
+  2: "approved",
+  3: "rejected",
+};
+
+const BANK_NAMES: Record<number, string> = {
+  0x01: "قرض‌الحسنه مهر ایران",
+  0x02: "قرض‌الحسنه رسالت",
+  0x03: "مؤسسه ملل",
+  0x04: "اقتصاد نوین",
+  0x05: "پارسیان",
+  0x06: "پاسارگاد",
+  0x07: "کارآفرین",
+  0x08: "سامان",
+  0x09: "سینا",
+  0x0a: "سرمایه",
+  0x0b: "شهر",
+  0x0c: "دی",
+  0x0d: "صادرات ایران",
+  0x0e: "ملت",
+  0x0f: "تجارت",
+  0x10: "رفاه",
+  0x11: "گردشگری",
+  0x12: "ایران زمین",
+  0x13: "خاورمیانه",
+  0x14: "ملی ایران",
+  0x15: "سپه",
+  0x16: "توسعه صادرات",
+  0x17: "صنعت و معدن",
+  0x18: "کشاورزی",
+  0x19: "مسکن",
+  0x1a: "پست بانک",
+  0x1b: "توسعه تعاون",
+};
 
 /**
  * Formats the «منشأ» and «توضیحات» of a wallet transaction from its `transactionOrigin`.
@@ -205,6 +286,7 @@ function toContract(land: ApiLand): Contract {
 
   return {
     code: land.codeId ?? EMPTY,
+    accountingCode: land.financialData?.subCodeId || undefined,
     area: land.meterage ?? 0,
     owner: company?.companyName ?? EMPTY,
     balance: land.walletBalance ? land.walletBalance : null,
@@ -230,20 +312,101 @@ function invoiceStatus(paid: number, amount: number): InvoiceStatus {
   return "unpaid";
 }
 
-/** One page of the town's lands as contract rows; the search runs on the server via `searchKeyword`. */
-export async function fetchContracts(page = 1, searchKeyword = ""): Promise<Paginated<Contract>> {
+/** Sort orders of `GET /financial/lands/read`. */
+export const LAND_SORTS = {
+  balanceDesc: 1,
+  balanceAsc: 2,
+  debtDateDesc: 3,
+  debtDateAsc: 4,
+  codeDesc: 5,
+  codeAsc: 6,
+  areaDesc: 7,
+  areaAsc: 8,
+} as const;
+
+export type LandSort = (typeof LAND_SORTS)[keyof typeof LAND_SORTS];
+
+/** One page of the town's lands as contract rows; the search and filters run on the server. */
+export async function fetchContracts(
+  page = 1,
+  searchKeyword = "",
+  financial = false,
+  options: { isDebtor?: boolean; sort?: LandSort } = {},
+): Promise<Paginated<Contract>> {
   return industryPage<ApiLand, Contract>(
-    "/tb/lands/read",
-    { page, searchKeyword: searchKeyword.trim() || undefined },
+    financial ? "/financial/lands/read" : "/tb/lands/read",
+    {
+      page,
+      searchKeyword: searchKeyword.trim() || undefined,
+      isDebtor: financial ? options.isDebtor : undefined,
+      sort: financial ? options.sort : undefined,
+    },
     toContract,
   );
 }
 
+/** Creates a manual wallet transaction for one land (1 = deposit, 2 = withdrawal). */
+export async function createLandWalletTransaction(
+  landId: string,
+  input: { transactionType: 1 | 2; amount: number; description: string },
+): Promise<void> {
+  await industryHttp<unknown>(`/financial/lands/${landId}/wallet/createTransaction`, {
+    method: "POST",
+    body: input,
+    headers: { "Idempotency-Key": crypto.randomUUID() },
+  });
+}
+
+/** Changes the accounting code (`subCodeId`) of one land. */
+export async function updateLandSubCode(landId: string, newSubCode: string): Promise<void> {
+  await industryHttp<unknown>(`/financial/lands/${landId}/info/editSubCodeId`, {
+    method: "POST",
+    body: { newSubCode },
+  });
+}
+
+/** Adds a water branch to one land. */
+export async function addLandWaterBranch(
+  landId: string,
+  input: { branchSize: string; maxPermittedWater: number },
+): Promise<void> {
+  await industryHttp<unknown>(`/financial/lands/${landId}/info/waterBranch/add`, {
+    method: "POST",
+    body: input,
+    headers: { "Idempotency-Key": crypto.randomUUID() },
+  });
+}
+
+/** Removes a water branch from one land. */
+export async function removeLandWaterBranch(landId: string, branchId: string): Promise<void> {
+  await industryHttp<unknown>(`/financial/lands/${landId}/info/waterBranch/${branchId}/remove`, {
+    method: "POST",
+  });
+}
+
+/** Puts a land under an access limit until `endDate` (or forever with -1). */
+export async function addLandLimitedAccess(
+  landId: string,
+  input: { endDate: number; description?: string },
+): Promise<void> {
+  await industryHttp<unknown>(`/financial/lands/${landId}/limitedAccess/add`, {
+    method: "POST",
+    body: input,
+  });
+}
+
+/** Removes the access limit of one land. */
+export async function removeLandLimitedAccess(landId: string): Promise<void> {
+  await industryHttp<unknown>(`/financial/lands/${landId}/limitedAccess/remove`, {
+    method: "POST",
+  });
+}
+
 /** The land (with its id) that matches the contract code, or null. */
-export async function fetchLandByCode(code: string): Promise<ApiLand | null> {
+export async function fetchLandByCode(code: string, financial = false): Promise<ApiLand | null> {
   for (let page = 1; page <= MAX_PAGES; page += 1) {
     const result = await industryPage<ApiLand, ApiLand>(
-      "/tb/lands/read",
+      financial ? "/financial/lands/read" : "/tb/lands/read",
       { page },
       (item) => item,
     );
@@ -255,13 +418,16 @@ export async function fetchLandByCode(code: string): Promise<ApiLand | null> {
 }
 
 /** The wallet transactions of one land as ledger rows. */
-export async function fetchLedgerRows(landId: string): Promise<LedgerRow[]> {
+export async function fetchLedgerRows(landId: string, financial = false): Promise<LedgerRow[]> {
   const rows: LedgerRow[] = [];
   let index = 0;
+  const path = financial
+    ? `/financial/lands/${landId}/wallet/transactions`
+    : `/tb/lands/${landId}/wallet/transactions`;
 
   for (let page = 1; page <= MAX_PAGES; page += 1) {
     const result = await industryPage<ApiTransaction, ApiTransaction>(
-      `/tb/lands/${landId}/wallet/transactions`,
+      path,
       { page },
       (item) => item,
     );
@@ -304,9 +470,13 @@ export async function fetchWastewaterAlertRows(
 }
 
 /** One page of the waste services recorded for one land. */
-export async function fetchWasteRows(landId: string, page = 1): Promise<Paginated<WasteRow>> {
+export async function fetchWasteRows(
+  landId: string,
+  page = 1,
+  financial = false,
+): Promise<Paginated<WasteRow>> {
   return industryPage<ApiWaste, WasteRow>(
-    `/tb/lands/${landId}/garbageWaste/read`,
+    financial ? `/financial/lands/${landId}/garbageWaste/read` : `/tb/lands/${landId}/garbageWaste/read`,
     { page },
     (item) => ({
       wasteCount: item.garbageCount ?? 0,
@@ -320,9 +490,13 @@ export async function fetchWasteRows(landId: string, page = 1): Promise<Paginate
 }
 
 /** One page of the water meter readings recorded for one land. */
-export async function fetchWaterRows(landId: string, page = 1): Promise<Paginated<WaterRow>> {
+export async function fetchWaterRows(
+  landId: string,
+  page = 1,
+  financial = false,
+): Promise<Paginated<WaterRow>> {
   return industryPage<ApiWater, WaterRow>(
-    `/tb/lands/${landId}/waterSewage/read`,
+    financial ? `/financial/lands/${landId}/waterSewage/read` : `/tb/lands/${landId}/waterSewage/read`,
     { page },
     (item) => ({
       previous: item.meter?.previousMeterNumber ?? 0,
@@ -370,12 +544,15 @@ export async function fetchWaterRows(landId: string, page = 1): Promise<Paginate
 }
 
 /** Creation date of every wallet transaction, keyed by id (some invoice payments have no date of their own). */
-async function fetchTransactionDates(landId: string): Promise<Map<string, number>> {
+async function fetchTransactionDates(landId: string, financial = false): Promise<Map<string, number>> {
   const dates = new Map<string, number>();
+  const path = financial
+    ? `/financial/lands/${landId}/wallet/transactions`
+    : `/tb/lands/${landId}/wallet/transactions`;
 
   for (let page = 1; page <= MAX_PAGES; page += 1) {
     const result = await industryPage<ApiTransaction, ApiTransaction>(
-      `/tb/lands/${landId}/wallet/transactions`,
+      path,
       { page },
       (item) => item,
     );
@@ -389,12 +566,63 @@ async function fetchTransactionDates(landId: string): Promise<Map<string, number
   return dates;
 }
 
+/** Wallet payment receipts, filtered to one land when its id is given. */
+export async function fetchPayReceipts(landId?: string): Promise<PayReceiptRow[]> {
+  const body = await industryHttp<{ data?: ApiPayReceipt[] } | ApiPayReceipt[]>(
+    "/financial/payReceipts/read",
+    { envelope: true },
+  );
+  const list = Array.isArray(body) ? body : (body?.data ?? []);
+  return list
+    .filter((item) => !landId || item.landId === landId)
+    .map((item, index) => ({
+      id: item._id ?? String(index),
+      landId: item.landId ?? "",
+      landCode: item.landCodeId ?? EMPTY,
+      senderName: item.senderName ?? EMPTY,
+      bank: item.bank != null ? (BANK_NAMES[item.bank] ?? "نامشخص") : EMPTY,
+      trackingNum: item.trackingNum ?? EMPTY,
+      status: PAY_RECEIPT_STATES[item.currentState ?? 1] ?? "pending",
+      amount: item.approvedAmount ?? item.amount ?? null,
+      sentAt: dateOf(item.createdDate),
+      approvedAt: dateOf(item.approvedDate ?? item.reviewedDate ?? item.stateDate),
+      imageId: item.imageId,
+    }));
+}
+
+/** Signed image url of one payment receipt. */
+export async function fetchPayReceiptImageUrl(landId: string, itemId: string) {
+  const body = await industryHttp<{ data?: string }>(
+    `/financial/payReceipts/${landId}/${itemId}/getImageUrl`,
+    { envelope: true },
+  );
+  return body?.data ?? null;
+}
+
+/** Accepts or rejects a pending payment receipt. */
+export async function operatePayReceipt(
+  landId: string,
+  itemId: string,
+  payload:
+    | { type: "Accept"; data: { amount: number } }
+    | { type: "Reject"; data: { description?: string } },
+) {
+  return industryHttp(`/financial/payReceipts/${landId}/${itemId}/newOperation`, {
+    method: "POST",
+    body: payload,
+  });
+}
+
 /** One page of the invoices issued for one land. */
-export async function fetchInvoices(landId: string, page = 1): Promise<Paginated<InvoiceRow>> {
-  const transactionDates = await fetchTransactionDates(landId);
+export async function fetchInvoices(
+  landId: string,
+  page = 1,
+  financial = false,
+): Promise<Paginated<InvoiceRow>> {
+  const transactionDates = await fetchTransactionDates(landId, financial);
 
   return industryPage<ApiInvoice, InvoiceRow>(
-    `/tb/lands/${landId}/invoices/read`,
+    financial ? `/financial/lands/${landId}/invoices/read` : `/tb/lands/${landId}/invoices/read`,
     { page },
     (item) => {
       const amount =
@@ -421,6 +649,16 @@ export async function fetchInvoices(landId: string, page = 1): Promise<Paginated
         })
         .sort((a, b) => a.time - b.time)
         .map(({ amount: paymentAmount, date }) => ({ amount: paymentAmount, date }));
+      const rawAdjustments = item.adjustments ?? item.invoiceAdjustments ?? item.adjustment ?? [];
+      const adjustments = (Array.isArray(rawAdjustments) ? rawAdjustments : [rawAdjustments]).map(
+        (adjustment) => ({
+          description:
+            adjustment.description ?? adjustment.reason ?? adjustment.note ?? adjustment.comment ?? EMPTY,
+          date: dateOf(adjustment.createdDate ?? adjustment.date),
+          amount: adjustment.amount ?? adjustment.adjustAmount ?? 0,
+          by: adjustment.userName ?? adjustment.agentName ?? adjustment.creatorName ?? "مدیر مالی",
+        }),
+      );
       const lastPayment = paymentList[paymentList.length - 1];
       const settledAt = item.paidDate
         ? dateOf(item.paidDate)
@@ -437,16 +675,77 @@ export async function fetchInvoices(landId: string, page = 1): Promise<Paginated
         createdAt: item.createdDate ? dateOf(item.createdDate) : "------",
         payments: paymentList.length,
         paymentList,
+        adjustments,
         invoiceId: item._id,
+        shortId: item.shortId,
         landId,
       };
     },
   );
 }
 
+/** Adjustments of one invoice, read from the land wallet transactions of kind InvoiceAdjustment. */
+export async function fetchInvoiceAdjustments(
+  landId: string,
+  invoiceId: string,
+  shortId?: string,
+  financial = false,
+): Promise<InvoiceAdjustment[]> {
+  const rows: InvoiceAdjustment[] = [];
+  const path = financial
+    ? `/financial/lands/${landId}/wallet/transactions`
+    : `/tb/lands/${landId}/wallet/transactions`;
+
+  for (let page = 1; page <= MAX_PAGES; page += 1) {
+    const result = await industryPage<ApiTransaction, ApiTransaction>(path, { page }, (item) => item);
+    for (const item of result.items) {
+      if (item.transactionOrigin?.kind !== "InvoiceAdjustment") continue;
+      const data = item.transactionOrigin.data;
+      if (data?.invoiceId !== invoiceId && (!shortId || data?.shortId !== shortId)) continue;
+      rows.push({
+        description:
+          data?.description ||
+          data?.reason ||
+          data?.note ||
+          data?.comment ||
+          item.description ||
+          item.reason ||
+          "اصلاح فاکتور",
+        date: dateOf(item.createdDate),
+        amount: Math.abs(item.amount ?? 0),
+        by: data?.userName ?? data?.agentName ?? data?.creatorName ?? "مدیر مالی",
+      });
+    }
+    if (page >= result.totalPages) break;
+    if (result.items.length === 0) break;
+  }
+
+  return rows;
+}
+
+/** Applies an adjustment (1 = increase, 2 = decrease) to one invoice. */
+export async function adjustInvoice(
+  invoiceId: string,
+  input: { adjustType: 1 | 2; amount: number; description: string },
+): Promise<void> {
+  await industryHttp<unknown>(`/financial/invoices/${invoiceId}/adjustment`, {
+    method: "POST",
+    body: input,
+    headers: { "Idempotency-Key": crypto.randomUUID() },
+  });
+}
+
 /** The invoice document rendered by the town service. */
-export async function fetchInvoicePrint(landId: string, invoiceId: string): Promise<Blob> {
-  return industryBlob(`/tb/lands/${landId}/invoices/${invoiceId}/print`);
+export async function fetchInvoicePrint(
+  landId: string,
+  invoiceId: string,
+  financial = false,
+): Promise<Blob> {
+  return industryBlob(
+    financial
+      ? `/financial/invoices/${invoiceId}/print`
+      : `/tb/lands/${landId}/invoices/${invoiceId}/print`,
+  );
 }
 
 /** The companies party to a land, read from the land's own companiesDetailed list. */

@@ -24,6 +24,7 @@ type WaterTableProps = {
   mobileRows?: WaterRow[];
   /** Sentinel of the endless mobile feed. */
   mobileFooter?: ReactNode;
+  hiddenColumns?: Set<number>;
 };
 
 /** «آب و فاضلاب»: the meter readings recorded for the contract. */
@@ -34,6 +35,7 @@ export function WaterTable({
   pager,
   mobileRows: mobileSource,
   mobileFooter,
+  hiddenColumns,
 }: WaterTableProps) {
   const [meterRow, setMeterRow] = useState<WaterRow | null>(null);
 
@@ -68,6 +70,7 @@ export function WaterTable({
     <div className="flex flex-col gap-3">
       <DataTable
         isLoading={isLoading}
+        hiddenColumns={hiddenColumns}
         columns={[
           "کارکرد قبلی",
           "کارکرد فعلی",

@@ -2,6 +2,7 @@ import type { StatusTone } from "@/shared/components/StatusChip";
 
 export type Contract = {
   code: string;
+  accountingCode?: string;
   area: number;
   owner: string;
   /** null when the account has no balance at all. */
@@ -43,6 +44,7 @@ export type LedgerRow = {
 export const contractTabs = [
   { id: "companies", label: "شرکت‌ها" },
   { id: "ledger", label: "گردش حساب" },
+  { id: "payments", label: "پرداخت‌های انجام شده" },
   { id: "invoices", label: "فاکتورها" },
   { id: "water", label: "آب و فاضلاب" },
   { id: "waste", label: "زباله و نخاله" },
@@ -263,6 +265,13 @@ export const invoiceTable = {
 
 export type InvoiceStatus = "settling" | "settled" | "unpaid";
 
+export type InvoiceAdjustment = {
+  description: string;
+  date: string;
+  amount: number;
+  by: string;
+};
+
 export type InvoiceRow = {
   subject: string;
   amount: number;
@@ -274,8 +283,12 @@ export type InvoiceRow = {
   payments: number;
   /** Real payment entries from the town service (optional). */
   paymentList?: { amount: number; date: string }[];
+  /** Adjustments applied to the invoice (optional). */
+  adjustments?: InvoiceAdjustment[];
   /** Town invoice id, used for the print endpoint (optional). */
   invoiceId?: string;
+  /** Short invoice number used by wallet transactions of type InvoiceAdjustment. */
+  shortId?: string;
   /** Land the invoice belongs to, needed by the print endpoint. */
   landId?: string;
 };
@@ -353,6 +366,28 @@ export const invoiceRows: InvoiceRow[] = [
     payments: 21,
   },
 ];
+
+export type PayReceiptStatus = "pending" | "approved" | "rejected";
+
+export const payReceiptStatusStyles: Record<PayReceiptStatus, { label: string; tone: StatusTone }> = {
+  pending: { label: "در انتظار تایید", tone: "amber" },
+  approved: { label: "تایید شده", tone: "success" },
+  rejected: { label: "رد شده", tone: "danger" },
+};
+
+export type PayReceiptRow = {
+  id: string;
+  landId: string;
+  landCode: string;
+  senderName: string;
+  bank: string;
+  trackingNum: string;
+  status: PayReceiptStatus;
+  amount: number | null;
+  sentAt: string;
+  approvedAt: string;
+  imageId?: string;
+};
 
 export type WaterStatus = "registered" | "approved" | "notApplied";
 

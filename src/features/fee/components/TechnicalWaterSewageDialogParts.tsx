@@ -1,6 +1,6 @@
 import { CheckIcon } from "@solar-icons/react/linear/check";
-import { Button, Checkbox, Spinner } from "@heroui/react";
-import { useRef } from "react";
+import { Button, Checkbox, Modal, Spinner } from "@heroui/react";
+import { useRef, useState } from "react";
 import { formatAmount } from "@/features/contracts/data";
 import { cn } from "@/lib/cn";
 import { FormTextField } from "@/shared/components/FormTextField";
@@ -205,10 +205,16 @@ export function MeterFields({
   onDownloadImage: () => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const [sourceDialogOpen, setSourceDialogOpen] = useState(false);
   const isMobile =
     typeof window !== "undefined" &&
     window.matchMedia("(max-width: 768px) and (pointer: coarse)").matches;
   const needsManual = resetMeter || brokenMeter;
+  const openPicker = () => {
+    if (isMobile) setSourceDialogOpen(true);
+    else fileInputRef.current?.click();
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -274,7 +280,7 @@ export function MeterFields({
             <Button
               className="absolute bottom-4 end-4 h-10 gap-2 rounded-full bg-white px-4 text-(--dash-ink) shadow hover:bg-white"
               isDisabled={isUploadingImage}
-              onPress={() => fileInputRef.current?.click()}
+              onPress={openPicker}
             >
               {isUploadingImage ? <Spinner size="sm" /> : <CameraIcon />}
               تغییر تصویر کنتور
@@ -282,10 +288,10 @@ export function MeterFields({
           </div>
         ) : (
           <Button
-            className="flex h-auto min-h-[76px] w-full items-center justify-center gap-5 rounded-[16px] bg-(--dash-track) px-4 py-4 hover:bg-(--dash-track)"
+            className="flex h-auto min-h-[76px]"
             isDisabled={isUploadingImage}
             variant="ghost"
-            onPress={() => fileInputRef.current?.click()}
+            onPress={openPicker}
           >
             {isUploadingImage ? (
               <span className="flex items-center gap-2 text-sm text-(--dash-muted)">
@@ -310,7 +316,17 @@ export function MeterFields({
         <input
           ref={fileInputRef}
           accept="image/*"
-          capture={isMobile ? "environment" : undefined}
+          className="hidden"
+          type="file"
+          onChange={(event) => {
+            onPickImage(event.target.files?.[0]);
+            event.target.value = "";
+          }}
+        />
+        <input
+          ref={cameraInputRef}
+          accept="image/*"
+          capture="environment"
           className="hidden"
           type="file"
           onChange={(event) => {
@@ -319,6 +335,48 @@ export function MeterFields({
           }}
         />
       </div>
+
+      <Modal.Backdrop
+        isOpen={sourceDialogOpen}
+        variant="blur"
+        onOpenChange={(open) => {
+          if (!open) setSourceDialogOpen(false);
+        }}
+      >
+        <Modal.Container placement="center">
+          <Modal.Dialog
+            aria-label="انتخاب عکس کنتور"
+            className="max-w-[360px] rounded-[24px] bg-white p-5"
+            dir="rtl"
+          >
+            <Modal.CloseTrigger className="start-auto end-5 top-5" />
+            <Modal.Body className="flex flex-col gap-3 p-0">
+              <p className="mb-2 text-base font-medium text-(--dash-ink)">عکس کنتور</p>
+              <Button
+                className="w-full"
+                type="button"
+                onPress={() => {
+                  setSourceDialogOpen(false);
+                  cameraInputRef.current?.click();
+                }}
+              >
+                گرفتن عکس
+              </Button>
+              <Button
+                className="w-full"
+                type="button"
+                variant="secondary"
+                onPress={() => {
+                  setSourceDialogOpen(false);
+                  fileInputRef.current?.click();
+                }}
+              >
+                انتخاب عکس
+              </Button>
+            </Modal.Body>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
     </div>
   );
 }

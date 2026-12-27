@@ -1,11 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSessionStore } from "@/features/auth/stores/session.store";
+import { useIsFinancialAgent } from "@/shared/profile/useIsFinancialAgent";
 import { type PageControl, usePagedTab, useServerList } from "@/shared/hooks/useServerPagination";
 import {
   companyRowsOf,
   fetchInvoices,
   fetchLandByCode,
   fetchLedgerRows,
+  fetchPayReceipts,
   fetchWasteRows,
   fetchWaterRows,
   fetchWastewaterAlertRows,
@@ -15,10 +17,11 @@ import type { Contract } from "../data";
 /** The land behind a contract code, including its id for the tab queries. */
 export function useContractDetail(code: string) {
   const roleId = useSessionStore((state) => state.activeRoleId);
+  const isFinancial = useIsFinancialAgent();
 
   const landQuery = useQuery({
     queryKey: ["industry", "land", code, roleId],
-    queryFn: () => fetchLandByCode(code),
+    queryFn: () => fetchLandByCode(code, isFinancial),
     enabled: Boolean(code),
   });
 
@@ -30,6 +33,7 @@ export function useContractDetail(code: string) {
   const contract: Contract | null = land
     ? {
         code: land.codeId ?? "——",
+        accountingCode: land.financialData?.subCodeId || undefined,
         area: land.meterage ?? 0,
         owner: land.companiesDetailed?.[0]?.companyName ?? "——",
         balance: land.walletBalance ? land.walletBalance : null,
@@ -94,10 +98,29 @@ export function useContractDetail(code: string) {
 /** The ledger rows of one land; a role switch reads them again. */
 export function useLedger(landId: string | null, enabled = true) {
   const roleId = useSessionStore((state) => state.activeRoleId);
+  const isFinancial = useIsFinancialAgent();
 
   const query = useQuery({
     queryKey: ["industry", "ledger", landId, roleId],
-    queryFn: () => fetchLedgerRows(landId as string),
+    queryFn: () => fetchLedgerRows(landId as string, isFinancial),
+    enabled: Boolean(landId) && enabled,
+  });
+
+  return {
+    rows: query.data ?? [],
+    isLoading: query.isPending,
+    isError: query.isError,
+    error: query.error,
+  };
+}
+
+/** The wallet payment receipts of one land. */
+export function usePayReceipts(landId: string | null, enabled = true) {
+  const roleId = useSessionStore((state) => state.activeRoleId);
+
+  const query = useQuery({
+    queryKey: ["industry", "pay-receipts", landId, roleId],
+    queryFn: () => fetchPayReceipts(landId as string),
     enabled: Boolean(landId) && enabled,
   });
 
@@ -125,10 +148,11 @@ export function useWastewaterAlerts(landId: string | null, enabled = true, contr
 /** The invoices issued for one land, read one page at a time. */
 export function useInvoices(landId: string | null, enabled = true, control?: PageControl) {
   const roleId = useSessionStore((state) => state.activeRoleId);
+  const isFinancial = useIsFinancialAgent();
 
   const list = useServerList(
     ["industry", "invoices", landId, roleId],
-    (page) => fetchInvoices(landId as string, page),
+    (page) => fetchInvoices(landId as string, page, isFinancial),
     Boolean(landId) && enabled,
   );
 
@@ -138,10 +162,11 @@ export function useInvoices(landId: string | null, enabled = true, control?: Pag
 /** The water meter readings of one land, read one page at a time. */
 export function useWater(landId: string | null, enabled = true, control?: PageControl) {
   const roleId = useSessionStore((state) => state.activeRoleId);
+  const isFinancial = useIsFinancialAgent();
 
   const list = useServerList(
     ["industry", "water", landId, roleId],
-    (page) => fetchWaterRows(landId as string, page),
+    (page) => fetchWaterRows(landId as string, page, isFinancial),
     Boolean(landId) && enabled,
   );
 
@@ -151,10 +176,11 @@ export function useWater(landId: string | null, enabled = true, control?: PageCo
 /** The waste services of one land, read one page at a time. */
 export function useWaste(landId: string | null, enabled = true, control?: PageControl) {
   const roleId = useSessionStore((state) => state.activeRoleId);
+  const isFinancial = useIsFinancialAgent();
 
   const list = useServerList(
     ["industry", "waste", landId, roleId],
-    (page) => fetchWasteRows(landId as string, page),
+    (page) => fetchWasteRows(landId as string, page, isFinancial),
     Boolean(landId) && enabled,
   );
 

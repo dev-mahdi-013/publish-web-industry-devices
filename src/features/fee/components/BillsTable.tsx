@@ -5,13 +5,54 @@ import { ActionIconButton } from "@/shared/components/ActionIconButton";
 import { DataTable } from "@/shared/components/DataTable";
 import { MobileField } from "@/shared/components/MobileFeed";
 import type { BillRow } from "../data";
+import { SelectionCircle } from "./SelectionCircle";
 
 const badgeClassName =
   "inline-flex items-center gap-1 rounded-full bg-(--dash-meta-chip) px-2 pt-1.5 pb-1 text-xs text-(--dash-muted)";
 
+type BillsTableProps = {
+  rows: BillRow[];
+  onViewMeter?: (row: BillRow) => void;
+  selected?: ReadonlySet<number>;
+  onSelectedChange?: (selected: Set<number>) => void;
+};
+
 /** «مشاهده قبض»: the bill readings of every company. */
-export function BillsTable({ rows, onViewMeter }: { rows: BillRow[]; onViewMeter?: (row: BillRow) => void }) {
+export function BillsTable({ rows, onViewMeter, selected, onSelectedChange }: BillsTableProps) {
+  const selectable = Boolean(selected && onSelectedChange);
+  const allSelected = selectable && rows.length > 0 && rows.every((row) => selected!.has(row.id));
+  const someSelected = selectable && rows.some((row) => selected!.has(row.id));
+
+  const toggle = (id: number) => {
+    if (!selected || !onSelectedChange) return;
+    const next = new Set(selected);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    onSelectedChange(next);
+  };
+
+  const toggleAll = () => {
+    if (!selected || !onSelectedChange) return;
+    if (allSelected) {
+      const next = new Set(selected);
+      rows.forEach((row) => next.delete(row.id));
+      onSelectedChange(next);
+      return;
+    }
+    onSelectedChange(new Set([...selected, ...rows.map((row) => row.id)]));
+  };
+
   const cells = rows.map((row) => [
+    ...(selectable
+      ? [
+          <SelectionCircle
+            key={`select-${row.id}`}
+            isSelected={selected!.has(row.id)}
+            label={`انتخاب ${row.company}`}
+            onChange={() => toggle(row.id)}
+          />,
+        ]
+      : []),
     <span className="font-medium whitespace-nowrap">{row.company}</span>,
     <span className="font-medium whitespace-nowrap" dir="ltr">
       {row.code}
@@ -45,6 +86,17 @@ export function BillsTable({ rows, onViewMeter }: { rows: BillRow[]; onViewMeter
   return (
     <DataTable
       columns={[
+        ...(selectable
+          ? [
+              <SelectionCircle
+                key="select-all"
+                isIndeterminate={someSelected && !allSelected}
+                isSelected={allSelected}
+                label="انتخاب همه"
+                onChange={toggleAll}
+              />,
+            ]
+          : []),
         "نام شرکت",
         "کد تفصیلی",
         "کارکرد قبلی",
@@ -57,7 +109,7 @@ export function BillsTable({ rows, onViewMeter }: { rows: BillRow[]; onViewMeter
         "عملیات",
       ]}
       headerDividers
-      minWidthClassName="min-w-[1080px]"
+      minWidthClassName={selectable ? "min-w-[1130px]" : "min-w-[1080px]"}
       rows={cells}
     />
   );

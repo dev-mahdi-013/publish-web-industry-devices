@@ -5,7 +5,7 @@ import {
   type WastewaterAlertStatus,
 } from "@/features/contracts/data";
 
-/** Same items as the contract report tabs: آب و فاضلاب، زباله و نخاله، اخطارهای فاضلاب. */
+/** The bills tabs of the bills page: آب و فاضلاب، زباله و نخاله، اخطارهای فاضلاب. */
 export const feeTabs = [
   { id: "water", label: "آب و فاضلاب" },
   { id: "waste", label: "زباله و نخاله" },
@@ -13,6 +13,23 @@ export const feeTabs = [
 ] as const;
 
 export type FeeTabId = (typeof feeTabs)[number]["id"];
+
+/** The bills tabs of the financial manager: آب و فاضلاب، زباله و نخاله. */
+export const financialFeeTabs: readonly { id: FeeTabId; label: string }[] = feeTabs.filter(
+  (item) => item.id !== "wastewater-alerts",
+);
+
+/** `sort` values of `GET /financial/waterSewage/read` (0x01..0x08). */
+export const waterSortOptions = [
+  { id: "1", label: "مصرف آب: زیاد به کم" },
+  { id: "2", label: "مصرف آب: کم به زیاد" },
+  { id: "3", label: "مصرف مازاد: زیاد به کم" },
+  { id: "4", label: "مصرف مازاد: کم به زیاد" },
+  { id: "5", label: "کد تفصیلی: زیاد به کم" },
+  { id: "6", label: "کد تفصیلی: کم به زیاد" },
+  { id: "7", label: "جدیدترین" },
+  { id: "8", label: "قدیمی‌ترین" },
+] as const;
 
 /** Items of the status dropdown next to the search field. */
 export const billStatusOptions = [
@@ -24,6 +41,7 @@ export type BillStatusFilter = (typeof billStatusOptions)[number]["id"];
 
 export type BillRow = {
   id: number;
+  apiId?: string;
   imageId?: string;
   company: string;
   owner?: string;

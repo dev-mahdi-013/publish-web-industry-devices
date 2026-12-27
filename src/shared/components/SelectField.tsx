@@ -111,7 +111,10 @@ export function SelectField({
       >
         <RadioGroup
           aria-label={label}
-          className={cn("flex flex-col gap-0 [&_[data-slot=radio]]:!mt-0", menuClassName)}
+          className={cn(
+            "-me-2 flex max-h-72 flex-col gap-0 overflow-y-auto [scrollbar-width:thin] [&::-webkit-scrollbar]:w-[2px] [&_[data-slot=radio]]:!mt-0",
+            menuClassName,
+          )}
           value={value}
           onChange={(next) => {
             if (next !== value) onChange(next);
@@ -124,7 +127,7 @@ export function SelectField({
                 <Radio.Control>
                   <Radio.Indicator />
                 </Radio.Control>
-                <span className="truncate text-start" dir="auto">
+                <span className="text-start leading-5" dir="auto">
                   {option.label}
                 </span>
               </Radio.Content>

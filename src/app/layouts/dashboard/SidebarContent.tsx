@@ -8,6 +8,7 @@ import { appRoleOf } from "@/shared/profile/roles";
 import { usePickedRoleStore } from "@/shared/stores/picked-role.store";
 import {
   FactoryIcon,
+  financialNavItems,
   landsAgentNavItems,
   navItems,
   OfficeCorrespondenceIcon,
@@ -38,6 +39,7 @@ export function SidebarContent({ onNavigate, onRequestLogout, onRequestSessions 
   const appRole = appRoleOf(role);
   const isTownSecretariat = appRole === "town-secretariat";
   const isSafetyAgent = appRole === "safety-agent";
+  const isFinancialAgent = appRole === "financial-agent";
   const isTechnicalRole = appRole === "technical-manager" || appRole === "technical-agent";
   const isTechnicalManager = appRole === "technical-manager";
   const isTechnicalAgent = appRole === "technical-agent";
@@ -71,7 +73,9 @@ export function SidebarContent({ onNavigate, onRequestLogout, onRequestSessions 
           ]
         : isSafetyAgent
           ? safetyAgentNavItems
-          : isTechnicalManager
+          : isFinancialAgent
+            ? financialNavItems
+            : isTechnicalManager
             ? technicalNavItems
             : isTechnicalAgent
               ? technicalAgentNavItems(

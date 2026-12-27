@@ -2,12 +2,15 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@heroui/react";
 import { getErrorMessage } from "@/lib/http";
 import { useSessionStore } from "@/features/auth/stores/session.store";
+import { useIsFinancialAgent } from "@/shared/profile/useIsFinancialAgent";
 import { useServerList } from "@/shared/hooks/useServerPagination";
 import {
   approveWarns,
+  approveWaterBills,
   fetchAlertBills,
   fetchWasteBills,
   fetchWaterBills,
+  type WaterBillFilters,
 } from "../api/bills.api";
 import type { BillStatusFilter } from "../data";
 
@@ -15,15 +18,29 @@ import type { BillStatusFilter } from "../data";
 
 /** «آب و فاضلاب» rows of the bills page, read one page at a time. */
 export function useWaterBills(
-  status: BillStatusFilter = "approved",
+  status: BillStatusFilter | "all" = "approved",
   search = "",
   enabled = true,
+  sort = "",
+  filters: WaterBillFilters = {},
 ) {
   const roleId = useSessionStore((state) => state.activeRoleId);
+  const isFinancial = useIsFinancialAgent();
 
   return useServerList(
-    ["industry", "bills", "water", roleId, status, search],
-    (page) => fetchWaterBills(status, search, page),
+    [
+      "industry",
+      "bills",
+      "water",
+      roleId,
+      status,
+      search,
+      sort,
+      filters.hasExcessWaterUsage,
+      filters.meterIsBroken,
+      filters.meterIsReset,
+    ],
+    (page) => fetchWaterBills(status, search, page, isFinancial, sort, filters),
     // The page calls this hook on every tab; only the water tab may read the water list.
     enabled,
   );
@@ -32,9 +49,10 @@ export function useWaterBills(
 /** «زباله و نخاله» rows of the bills page, read one page at a time. */
 export function useWasteBills(status: BillStatusFilter = "approved", search = "") {
   const roleId = useSessionStore((state) => state.activeRoleId);
+  const isFinancial = useIsFinancialAgent();
 
   return useServerList(["industry", "bills", "waste", roleId, status, search], (page) =>
-    fetchWasteBills(status, search, page),
+    fetchWasteBills(status, search, page, isFinancial),
   );
 }
 
@@ -51,6 +69,18 @@ export function useAlertBills(
     (page) => fetchAlertBills(status, search, page),
     enabled,
   );
+}
+
+/** Approves the selected water bills on the server, then reads the water list again. */
+export function useApproveWaterBills() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: approveWaterBills,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["industry", "bills", "water"] });
+      toast.success("قبوض آب تایید شدند");
+    },
+  });
 }
 
 /** Approves the selected warns on the server, then reads the alerts again. */

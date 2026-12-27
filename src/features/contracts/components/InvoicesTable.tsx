@@ -23,6 +23,7 @@ type InvoicesTableProps = {
   mobileRows?: InvoiceRow[];
   /** Sentinel of the endless mobile feed. */
   mobileFooter?: ReactNode;
+  hiddenColumns?: Set<number>;
 };
 
 /** «فاکتورها»: the invoices issued for the contract. */
@@ -32,6 +33,7 @@ export function InvoicesTable({
   pager,
   mobileRows: mobileSource,
   mobileFooter,
+  hiddenColumns,
 }: InvoicesTableProps) {
   const [invoiceRow, setInvoiceRow] = useState<InvoiceRow | null>(null);
 
@@ -64,6 +66,7 @@ export function InvoicesTable({
     <div className="flex flex-col gap-3">
       <DataTable
         isLoading={isLoading}
+        hiddenColumns={hiddenColumns}
         columns={[
           "بابت",
           "مبلغ فاکتور",

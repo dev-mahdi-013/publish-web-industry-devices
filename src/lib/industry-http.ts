@@ -35,6 +35,7 @@ const messages: Record<string, string> = {
     "پیش‌نویس پیدا نشد یا دسترسی به آن ندارید",
   "english name is invalid": "نام واحد صنعتی به انگلیسی معتبر نیست",
   "must be between 4 and 50 len": "نام واحد صنعتی به انگلیسی باید بین ۴ تا ۵۰ کاراکتر باشد",
+  "must be between 10 and 512 len": "توضیحات باید بین ۱۰ تا ۵۱۲ کاراکتر باشد",
   "company already in this land": "این شرکت در این زمین ثبت شده است",
   "the national id already exists": "این شناسه ملی قبلاً ثبت شده است",
   "meter cannot be both broken and reset at the same time":
@@ -53,6 +54,15 @@ const messages: Record<string, string> = {
     "ثبت زباله برای این زمین تا صدور فاکتورها قفل است",
   "garbage waste formula not configured for this town/zone":
     "فرمول محاسبه زباله و نخاله برای این شهرک تنظیم نشده است",
+  "no items found for issuing invoices": "موردی برای صدور فاکتور پیدا نشد",
+  "otp code not valid": "کد تایید نامعتبر است",
+  "invoice date must be greater than last invoice date":
+    "تاریخ صدور فاکتور باید بعد از تاریخ آخرین فاکتور باشد",
+  "invoice deadline must be greater than current date": "مهلت پرداخت باید بعد از تاریخ امروز باشد",
+  "formula not configured for this town/zone": "فرمول محاسبه برای این شهرک تنظیم نشده است",
+  "town identity information not completed": "اطلاعات هویتی شهرک تکمیل نشده است",
+  "identification details for the town have not been recorded":
+    "اطلاعات هویتی شهرک ثبت نشده است",
 };
 
 /** Authorization is the session token joined to the role the user is acting as, like the commerce service. */
@@ -66,6 +76,8 @@ function translateIndustryMessage(message: string) {
   if (key.includes("english name is invalid")) return "نام واحد صنعتی به انگلیسی معتبر نیست";
   if (key.includes("must be between 4 and 50 len"))
     return "نام واحد صنعتی به انگلیسی باید بین ۴ تا ۵۰ کاراکتر باشد";
+  if (key.includes("must be between 10 and 512 len"))
+    return "توضیحات باید بین ۱۰ تا ۵۱۲ کاراکتر باشد";
   if (key.includes("company already in this land")) return "این شرکت در این زمین ثبت شده است";
   if (key.includes("national id already exists")) return "این شناسه ملی قبلاً ثبت شده است";
   return message;
@@ -97,12 +109,31 @@ export type IndustryListParams = {
   readType?: number;
   priority?: number;
   sortBy?: number;
+  /** `financial/lands/read` filters and sort order, as listed in the town docs. */
+  isDebtor?: boolean;
+  sort?: number;
+  /** `financial/waterSewage/read` filters. */
+  hasExcessWaterUsage?: boolean;
+  meterIsBroken?: boolean;
+  meterIsReset?: boolean;
 };
 
 /** Fetches one page of a list endpoint and maps its rows, keeping the server pager in `meta`. */
 export async function industryPage<T, R>(
   path: string,
-  { page = 1, searchKeyword, state, readType, priority, sortBy }: IndustryListParams,
+  {
+    page = 1,
+    searchKeyword,
+    state,
+    readType,
+    priority,
+    sortBy,
+    isDebtor,
+    sort,
+    hasExcessWaterUsage,
+    meterIsBroken,
+    meterIsReset,
+  }: IndustryListParams,
   map: (item: T) => R,
 ): Promise<Paginated<R>> {
   const body = await industryHttp<ListEnvelope<T> | T[]>(path, {
@@ -113,6 +144,11 @@ export async function industryPage<T, R>(
       readType,
       priority,
       sortBy,
+      isDebtor: isDebtor ? "true" : undefined,
+      sort,
+      hasExcessWaterUsage: hasExcessWaterUsage ? "true" : undefined,
+      meterIsBroken: meterIsBroken ? "true" : undefined,
+      meterIsReset: meterIsReset ? "true" : undefined,
     },
     envelope: true,
   });

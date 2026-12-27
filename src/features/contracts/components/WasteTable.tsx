@@ -14,6 +14,7 @@ type WasteTableProps = {
   mobileRows?: WasteRow[];
   /** Sentinel of the endless mobile feed. */
   mobileFooter?: ReactNode;
+  hiddenColumns?: Set<number>;
 };
 
 /** «زباله و نخاله»: the waste services recorded for the contract. */
@@ -23,6 +24,7 @@ export function WasteTable({
   pager,
   mobileRows: mobileSource,
   mobileFooter,
+  hiddenColumns,
 }: WasteTableProps) {
   const cellsOf = (list: WasteRow[]) =>
     list.map((row) => {
@@ -46,6 +48,7 @@ export function WasteTable({
     <div className="flex flex-col gap-3">
       <DataTable
         isLoading={isLoading}
+        hiddenColumns={hiddenColumns}
         columns={["تعداد زباله", "تعداد نخاله", "هزینه زباله", "هزینه نخاله", "وضعیت", "تاریخ"]}
         headerDividers
         minWidthClassName="min-w-[900px]"
