@@ -337,7 +337,7 @@ export function IssueInvoiceDialog({
             <div className="mt-4 flex items-center gap-3">
               <Button
                 aria-label={canResend ? "ارسال کد تایید" : "ارسال مجدد کد"}
-                className="flex items-center gap-2 rounded-full bg-(--dash-action) px-4 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex w-[140px]  items-center justify-center gap-2 rounded-full bg-(--dash-action) px-4 text-sm font-medium whitespace-nowrap text-white disabled:cursor-not-allowed disabled:opacity-60"
                 isDisabled={sendOtp.isPending || generate.isPending || (isSent && seconds > 0)}
                 type="button"
                 onPress={() => sendOtp.mutate()}
@@ -347,7 +347,7 @@ export function IssueInvoiceDialog({
                 ) : isSent && seconds > 0 ? (
                   <>
                     <RefreshIcon />
-                    <span className="mt-1.5 text-[20px] leading-none" dir="ltr">
+                    <span className="mt-1.5 text-[20px] leading-none tabular-nums" dir="ltr">
                       {clockLabel(seconds)}
                     </span>
                   </>
@@ -356,7 +356,7 @@ export function IssueInvoiceDialog({
                 )}
               </Button>
               <Button
-                className=" flex-1 rounded-full bg-(--dash-action) px-6 text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-[#EBEBEC] disabled:text-(--dash-muted)"
+                className="flex-1 rounded-full bg-(--dash-action) px-6 text-sm font-medium whitespace-nowrap text-white disabled:cursor-not-allowed disabled:bg-[#EBEBEC] disabled:text-(--dash-muted)"
                 isDisabled={!canSubmit}
                 type="button"
                 onPress={submit}

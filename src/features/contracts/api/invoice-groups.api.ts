@@ -50,16 +50,15 @@ function toGroup(item: unknown, index: number): InvoiceGroupRow {
   const rawInvoices = [raw.invoices, raw.items, raw.invoiceList].find(Array.isArray) as unknown[] | undefined;
   const firstInvoice = asRecord(rawInvoices?.[0]);
   const periodNumber = num(raw.periodNumber ?? raw.period ?? firstInvoice.periodNumber);
+  const invoiceDate = dateOf(
+    raw.invoiceDate ?? raw.createdDate ?? raw.fromDate ?? firstInvoice.invoiceDate ?? firstInvoice.createdDate,
+  );
   return {
     id: String(raw._id ?? raw.id ?? raw.groupId ?? index),
     title: String(raw.title ?? raw.name ?? raw.description ?? (periodNumber ? `دوره ${periodNumber}` : EMPTY)),
     periodNumber,
-    invoiceDate: dateOf(
-      raw.invoiceDate ?? raw.createdDate ?? raw.fromDate ?? firstInvoice.invoiceDate ?? firstInvoice.createdDate,
-    ),
-    paymentDeadline: dateOf(
-      raw.paymentDeadline ?? raw.payDeadline ?? raw.deadline ?? raw.dueDate ?? firstInvoice.payDeadline,
-    ),
+    invoiceDate,
+    paymentDeadline: dateOf(raw.paymentDeadline ?? firstInvoice.payDeadline),
     fromDate: dateOf(
       raw.previousInvoiceDate ??
         raw.fromDate ??
@@ -72,31 +71,9 @@ function toGroup(item: unknown, index: number): InvoiceGroupRow {
         raw.invoicesFrom ??
         firstInvoice.fromDate,
     ),
-    toDate: dateOf(
-      raw.toDate ??
-        raw.endDate ??
-        raw.to ??
-        raw.periodTo ??
-        raw.periodEnd ??
-        raw.invoiceToDate ??
-        raw.toInvoiceDate ??
-        raw.invoicesTo ??
-        firstInvoice.toDate ??
-        raw.invoiceDate,
-    ),
+    toDate: invoiceDate,
     totalAmount: num(raw.totalAmount ?? raw.totalCost ?? raw.sumAmount ?? raw.amount),
-    count: num(
-      raw.count ??
-        raw.invoiceCount ??
-        raw.invoicesCount ??
-        raw.totalInvoices ??
-        raw.numberOfInvoices ??
-        raw.totalCount ??
-        raw.totalItems ??
-        raw.total ??
-        (Array.isArray(raw.invoices) ? raw.invoices.length : raw.invoices) ??
-        rawInvoices?.length,
-    ),
+    count: num(raw.processedCount),
     status: num(raw.status ?? firstInvoice.status),
   };
 }
@@ -330,23 +307,14 @@ export type BulkGenerationState = {
 };
 
 export async function fetchBulkState(invoiceType: 1 | 2): Promise<BulkGenerationState> {
-  const raw = asRecord(
+  const response = asRecord(
     await industryHttp<unknown>("/financial/invoices/bulk/getState", { params: { invoiceType } }),
   );
+  const nested = asRecord(response.data);
+  const raw = Object.keys(nested).length > 0 ? nested : response;
   const statusText = String(raw.status ?? raw.state ?? raw.jobState ?? "").toLowerCase();
-  const total = num(
-    raw.totalInvoices ?? raw.total ?? raw.totalCount ?? raw.count ?? raw.totalItems ?? raw.itemsCount ?? raw.invoiceCount,
-  );
-  const done = num(
-    raw.done ??
-      raw.processed ??
-      raw.processedCount ??
-      raw.generated ??
-      raw.generatedCount ??
-      raw.createdCount ??
-      raw.successCount ??
-      raw.completed,
-  );
+  const total = num(raw.totalInvoices);
+  const done = num(raw.processedCount);
   const failed =
     statusText.includes("fail") || statusText.includes("error") || Boolean(raw.isFailed);
   // With a numeric status only 3 means finished: the two counts can differ from each other,
@@ -365,11 +333,11 @@ export async function fetchBulkState(invoiceType: 1 | 2): Promise<BulkGeneration
     status: failed ? "failed" : finished ? "done" : "running",
     done,
     total,
-    periodNumber: num(raw.periodNumber ?? raw.period),
+    periodNumber: num(raw.periodNumber),
     invoiceDate: dateOf(raw.invoiceDate ?? raw.createdDate),
-    fromDate: dateOf(raw.previousInvoiceDate ?? raw.fromDate ?? raw.startDate ?? raw.from ?? raw.periodFrom),
-    toDate: dateOf(raw.toDate ?? raw.endDate ?? raw.to ?? raw.periodTo ?? raw.invoiceDate),
-    paymentDeadline: dateOf(raw.paymentDeadline ?? raw.payDeadline ?? raw.deadline),
-    count: num(raw.totalInvoices ?? raw.count ?? raw.totalCount ?? raw.invoiceCount ?? raw.total ?? raw.totalItems),
+    fromDate: dateOf(raw.previousInvoiceDate),
+    toDate: dateOf(raw.invoiceDate),
+    paymentDeadline: dateOf(raw.paymentDeadline),
+    count: num(raw.processedCount),
   };
 }
