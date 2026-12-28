@@ -148,7 +148,12 @@ function Builder({ type, recordId }: { type: FormulaTabId; recordId?: string }) 
     staleTime: 60_000,
     refetchOnWindowFocus: false,
   });
-  const formulas: Record<string, string> = { ...defaultFormulas[type], ...saved.data, ...edits };
+  const isNew = !recordId || recordId === "new";
+  const formulas: Record<string, string> = {
+    ...(isNew ? {} : defaultFormulas[type]),
+    ...saved.data,
+    ...edits,
+  };
   const [active, setActive] = useState(fields[type][0]![0]);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [numbers, setNumbers] = useState<Record<string, string>>(() =>
