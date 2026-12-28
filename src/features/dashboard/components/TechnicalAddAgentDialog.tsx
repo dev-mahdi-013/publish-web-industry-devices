@@ -12,13 +12,19 @@ const DEPARTMENTS = [
 
 type TechnicalAddAgentDialogProps = {
   isOpen: boolean;
+  isGuard: boolean;
   onOpenChange: (isOpen: boolean) => void;
   onAdd: (agent: { name: string; phone: string; accessDepartments: number[] }) => void | Promise<unknown>;
 };
 
 const EMPTY_FORM = { name: "", phone: "", departments: [] as number[] };
 
-export function TechnicalAddAgentDialog({ isOpen, onOpenChange, onAdd }: TechnicalAddAgentDialogProps) {
+export function TechnicalAddAgentDialog({
+  isOpen,
+  isGuard,
+  onOpenChange,
+  onAdd,
+}: TechnicalAddAgentDialogProps) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [isSubmitting, setSubmitting] = useState(false);
   const [touched, setTouched] = useState({ name: false, phone: false });
@@ -31,7 +37,9 @@ export function TechnicalAddAgentDialog({ isOpen, onOpenChange, onAdd }: Technic
       : null;
   const phoneError =
     isOpen && !isClosing && touched.phone && !isValidPhone(form.phone)
-      ? "شماره موبایل معتبر نیست"
+      ? isGuard
+        ? "شماره موبایل معتبر نیست"
+        : "شماره موبایل معتبر نیست"
       : null;
 
   const close = () => {
@@ -68,7 +76,7 @@ export function TechnicalAddAgentDialog({ isOpen, onOpenChange, onAdd }: Technic
       await onAdd({
         name: form.name.trim(),
         phone: sanitizePhoneInput(form.phone),
-        accessDepartments: form.departments,
+        accessDepartments: isGuard ? [] : form.departments,
       });
       close();
     } catch {
@@ -88,7 +96,9 @@ export function TechnicalAddAgentDialog({ isOpen, onOpenChange, onAdd }: Technic
         <Modal.Dialog className="w-full max-w-[calc(100vw-2rem)] rounded-[28px] p-6 sm:max-w-[440px]">
           <Modal.CloseTrigger className="start-auto end-5 top-5" />
           <Modal.Header>
-            <Modal.Heading className="text-lg font-bold">افزودن مامور</Modal.Heading>
+            <Modal.Heading className="text-lg font-bold">
+              {isGuard ? "افزودن نگهبان" : "افزودن مامور"}
+            </Modal.Heading>
           </Modal.Header>
 
           <div className="contents">
@@ -107,53 +117,74 @@ export function TechnicalAddAgentDialog({ isOpen, onOpenChange, onAdd }: Technic
                 autoComplete="off"
                 error={phoneError}
                 inputMode="numeric"
-                label="شماره همراه"
+                label={isGuard ? "شماره موبایل" : "شماره همراه"}
                 ltr
                 maxLength={13}
                 name="phone"
                 pattern="[0-9]*"
-                placeholder="شماره همراه"
+                placeholder={isGuard ? "شماره موبایل" : "شماره همراه"}
                 value={phoneField.value}
                 onBlur={() => setTouched((prev) => ({ ...prev, phone: true }))}
                 onChange={phoneField.onChange}
               />
 
-              <div className="mt-3 flex flex-col gap-3 ">
-                <span className="text-sm font-bold text-foreground">دسترسی ها</span>
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-center gap-3 pb-2">
-                    <span className="text-xs text-(--dash-muted)">بخش ها</span>
-                    <span aria-hidden className="h-px flex-1 bg-(--dash-checkbox-idle)" />
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    {DEPARTMENTS.map((department) => (
-                      <Checkbox
-                        key={department.id}
-                        aria-label={department.label}
-                        className="group"
-                        isSelected={form.departments.includes(department.id)}
-                        onChange={(selected) => toggleDepartment(department.id, selected)}
-                      >
-                        <Checkbox.Content>
-                          <Checkbox.Control className="size-4 rounded-[4px] bg-(--dash-checkbox-idle)">
-                            <Checkbox.Indicator />
-                          </Checkbox.Control>
-                          <span className="text-sm text-(--dash-ink)">{department.label}</span>
-                        </Checkbox.Content>
-                      </Checkbox>
-                    ))}
+              {!isGuard && (
+                <div className="mt-3 flex flex-col gap-3 ">
+                  <span className="text-sm font-bold text-foreground">دسترسی ها</span>
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center gap-3 pb-2">
+                      <span className="text-xs text-(--dash-muted)">بخش ها</span>
+                      <span aria-hidden className="h-px flex-1 bg-(--dash-checkbox-idle)" />
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      {DEPARTMENTS.map((department) => (
+                        <Checkbox
+                          key={department.id}
+                          aria-label={department.label}
+                          className="group"
+                          isSelected={form.departments.includes(department.id)}
+                          onChange={(selected) => toggleDepartment(department.id, selected)}
+                        >
+                          <Checkbox.Content>
+                            <Checkbox.Control className="size-4 rounded-[4px] bg-(--dash-checkbox-idle)">
+                              <Checkbox.Indicator />
+                            </Checkbox.Control>
+                            <span className="text-sm text-(--dash-ink)">{department.label}</span>
+                          </Checkbox.Content>
+                        </Checkbox>
+                      ))}
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
             </Modal.Body>
 
-            <Modal.Footer className="mt-10 justify-end gap-2">
-              <Button className="px-5" isDisabled={isSubmitting} type="button" onPress={submit}>
-                {isSubmitting ? "در حال ثبت..." : "تأیید"}
-              </Button>
-              <Button className="px-5" type="button" variant="secondary" onPress={close}>
-                لغو
-              </Button>
+            <Modal.Footer className="mt-6 justify-end gap-2">
+              {isGuard ? (
+                <>
+                  <Button
+                    className="rounded-full px-5"
+                    isDisabled={isSubmitting}
+                    type="button"
+                    variant="secondary"
+                    onPress={close}
+                  >
+                    لغو
+                  </Button>
+                  <Button className="rounded-full px-5" isDisabled={isSubmitting} type="button" onPress={submit}>
+                    {isSubmitting ? "در حال ثبت..." : "تأیید"}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button className="px-5" isDisabled={isSubmitting} type="button" onPress={submit}>
+                    {isSubmitting ? "در حال ثبت..." : "تأیید"}
+                  </Button>
+                  <Button className="px-5" type="button" variant="secondary" onPress={close}>
+                    لغو
+                  </Button>
+                </>
+              )}
             </Modal.Footer>
           </div>
         </Modal.Dialog>

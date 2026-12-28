@@ -3,13 +3,15 @@ import { cn } from "@/lib/cn";
 
 type DashboardCardProps = {
   title?: string;
+  titleClassName?: string;
+  bulletClassName?: string;
   action?: ReactNode;
   className?: string;
   children: ReactNode;
 };
 
 /** The white rounded panel every dashboard block sits in. */
-export function DashboardCard({ title, action, className, children }: DashboardCardProps) {
+export function DashboardCard({ title, titleClassName, bulletClassName, action, className, children }: DashboardCardProps) {
   return (
     <section
       className={cn(
@@ -20,8 +22,8 @@ export function DashboardCard({ title, action, className, children }: DashboardC
       {(title || action) && (
         <div className="mb-4 flex items-center justify-between gap-2">
           {title ? (
-            <h2 className="flex items-center gap-1.5 text-[13px] font-bold text-foreground">
-              <span className="size-1.5 rounded-full bg-(--dash-bullet)" />
+            <h2 className={cn("flex items-center gap-1.5 text-[13px] font-bold text-foreground", titleClassName)}>
+              <span className={cn("size-1.5 rounded-full bg-(--dash-bullet)", bulletClassName)} />
               {title}
             </h2>
           ) : (

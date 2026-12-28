@@ -302,7 +302,7 @@ export function homePathFor(role: AppRole) {
       return "/financial";
     case "guard":
     case "guard-agent":
-      return "/exit-bill";
+      return "/guard-dashboard";
     case "town-deputy":
       // The deputy starts on its own «مکاتبات اداری» page.
       return "/deputy-correspondence";

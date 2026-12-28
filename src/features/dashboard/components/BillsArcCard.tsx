@@ -2,6 +2,8 @@ import arrowLeftUrl from "@/assets/images/icons/arrow-left.svg";
 import confirmationReceiptUrl from "@/assets/images/icons/confirmation-receipt.svg";
 import invoiceExitUrl from "@/assets/images/icons/Invoice-exit.svg";
 import { cargoLabels, carModelLabels } from "@/features/exit-bill/data";
+import { useActiveRole } from "@/features/office-automation/hooks/useOfficeLetters";
+import { appRoleOf } from "@/shared/profile/roles";
 import { Cell, Pie, PieChart } from "recharts";
 import { useBillsSummary } from "../hooks/useDashboardOverview";
 import { DashboardCard } from "./DashboardCard";
@@ -33,6 +35,9 @@ function BillValue({ icon, label, value }: { icon: React.ReactNode; label: strin
 }
 
 export function BillsArcCard() {
+  const { role } = useActiveRole();
+  const appRole = appRoleOf(role);
+  const isGuard = appRole === "guard" || appRole === "guard-agent";
   const { summary } = useBillsSummary();
   const format = (value: number | undefined) => (value ?? 0).toLocaleString("en-US");
   // The yellow part of the arc is the share of the exit bills the guard has not accepted yet.
@@ -49,7 +54,12 @@ export function BillsArcCard() {
   };
 
   return (
-    <DashboardCard className="h-full" title="ماهانه">
+    <DashboardCard
+      bulletClassName={isGuard ? "bg-[#454545]" : undefined}
+      className="h-full"
+      title="ماهانه"
+      titleClassName={isGuard ? "text-[16px] text-[#454545]" : undefined}
+    >
       <div
         className="relative flex h-[180px] justify-center sm:h-[230px]"
         style={{

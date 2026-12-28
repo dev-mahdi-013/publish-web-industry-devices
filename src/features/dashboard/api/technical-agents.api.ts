@@ -23,7 +23,11 @@ export type TechnicalAgentRecord = {
   accessDepartments: number[];
 };
 
+export type AgentsScope = "technical" | "guard";
+
 const EMPTY = "——";
+
+const agentsBase = (scope: AgentsScope) => `/${scope}/agents`;
 
 function toAgent(agent: ApiTechnicalAgent): TechnicalAgentRecord {
   const start = formatJalali(fromEpoch(agent.startDate));
@@ -39,32 +43,43 @@ function toAgent(agent: ApiTechnicalAgent): TechnicalAgentRecord {
   };
 }
 
-export async function fetchTechnicalAgents(): Promise<TechnicalAgentRecord[]> {
-  const rows = await industryHttp<ApiTechnicalAgent[]>("/technical/agents/history");
+export async function fetchTechnicalAgents(
+  scope: AgentsScope = "technical",
+): Promise<TechnicalAgentRecord[]> {
+  const rows = await industryHttp<ApiTechnicalAgent[]>(`${agentsBase(scope)}/history`);
   return (Array.isArray(rows) ? rows : []).map(toAgent);
 }
 
-export async function addTechnicalAgent(agent: {
-  name: string;
-  phone: string;
-  accessDepartments: number[];
-}) {
-  const created = await industryHttp<ApiTechnicalAgent>("/technical/agents/add", {
+export async function addTechnicalAgent(
+  agent: {
+    name: string;
+    phone: string;
+    accessDepartments: number[];
+  },
+  scope: AgentsScope = "technical",
+) {
+  const created = await industryHttp<ApiTechnicalAgent>(`${agentsBase(scope)}/add`, {
     method: "POST",
     body: agent,
   });
   return created ? toAgent(created) : null;
 }
 
-export function editTechnicalAgent(agent: { userId: string; accessDepartments: number[] }) {
-  return industryHttp(`/technical/agents/${agent.userId}/edit`, {
+export function editTechnicalAgent(
+  agent: { userId: string; accessDepartments: number[] },
+  scope: AgentsScope = "technical",
+) {
+  return industryHttp(`${agentsBase(scope)}/${agent.userId}/edit`, {
     method: "POST",
     body: { accessDepartments: agent.accessDepartments },
   });
 }
 
-export function removeTechnicalAgent(agent: Pick<TechnicalAgentRecord, "userId" | "roleId">) {
-  return industryHttp("/technical/agents/remove", {
+export function removeTechnicalAgent(
+  agent: Pick<TechnicalAgentRecord, "userId" | "roleId">,
+  scope: AgentsScope = "technical",
+) {
+  return industryHttp(`${agentsBase(scope)}/remove`, {
     method: "POST",
     body: { userId: agent.userId, roleId: agent.roleId },
   });

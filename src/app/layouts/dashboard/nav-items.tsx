@@ -147,6 +147,15 @@ export const technicalNavItems: NavItem[] = [
   { to: "/deputy-correspondence", label: "مکاتبات اداری", icon: <OfficeCorrespondenceIcon /> },
 ];
 
+/** The menu of the guard supervisor and guard, in the order and labels of the guard design. */
+export const guardNavItems: NavItem[] = [
+  { to: "/guard-dashboard", label: "پیشخوان", icon: <HomeIcon /> },
+  { to: "/industrial-units", label: "واحدهای صدور شده", icon: <FactoryIcon /> },
+  { to: "/exit-bill", label: "قبض خروج", icon: <ReceiptIcon /> },
+  { to: "/emergency-exit", label: "خروج اضطراری", icon: <ReceiptIcon /> },
+  { to: "/deputy-correspondence", label: "مکاتبات اداری", icon: <OfficeCorrespondenceIcon /> },
+];
+
 const technicalDepartmentItems: { departmentId: number; item: NavItem }[] = [
   {
     departmentId: 16,

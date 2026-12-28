@@ -181,6 +181,8 @@ export function RoleSwitcher() {
                       ? "/contract-registration"
                       : next === "technical-manager"
                         ? "/technical-dashboard"
+                        : next === "guard" || next === "guard-agent"
+                          ? "/guard-dashboard"
                         : next === "technical-agent"
                           ? technicalAgentHomePath(
                               held?.accessTechnicalDepartments ??

@@ -1,7 +1,9 @@
 import { AddCircleIcon } from "@solar-icons/react/linear/add-circle";
 import { Button, Spinner } from "@heroui/react";
 import { useEffect, useRef, useState } from "react";
+import { useActiveRole } from "@/features/office-automation/hooks/useOfficeLetters";
 import { getErrorMessage } from "@/lib/http";
+import { appRoleOf } from "@/shared/profile/roles";
 import { SimplePagination } from "@/shared/components/SimplePagination";
 import { useUrlPage } from "@/shared/hooks/useUrlState";
 import type { TechnicalAgentRecord } from "../api/technical-agents.api";
@@ -27,6 +29,9 @@ function AgentField({ label, value }: { label: string; value: string }) {
 }
 
 export function TechnicalAgentsPanel() {
+  const { role } = useActiveRole();
+  const appRole = appRoleOf(role);
+  const isGuard = appRole === "guard" || appRole === "guard-agent";
   const { agents, isLoading, isError, error } = useTechnicalAgents();
   const addAgentMutation = useAddTechnicalAgent();
   const editAgentMutation = useEditTechnicalAgent();
@@ -78,9 +83,11 @@ export function TechnicalAgentsPanel() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-base text-foreground">
+        <h2
+          className={`flex items-center gap-2 text-base ${isGuard ? "text-[#000000]" : "text-foreground"}`}
+        >
           <span className="size-2 rounded-full bg-(--dash-bullet)" />
-          لیست مأمورین
+          {isGuard ? "مدیریت نگهبانان" : "لیست مأمورین"}
         </h2>
 
         <Button
@@ -89,7 +96,7 @@ export function TechnicalAgentsPanel() {
           size="sm"
           onPress={() => setAddOpen(true)}
         >
-          افزودن مامور
+          {isGuard ? "افزودن نگهبان" : "افزودن مامور"}
           <AddCircleIcon className="size-5" />
         </Button>
       </div>
@@ -97,20 +104,25 @@ export function TechnicalAgentsPanel() {
       {isLoading ? (
         <div className="flex items-center justify-center gap-2 rounded-2xl bg-(--dash-track) px-4 py-6 text-label text-(--dash-muted)">
           <Spinner size="sm" />
-          در حال دریافت مأمورین...
+          {isGuard ? "در حال دریافت نگهبانان..." : "در حال دریافت مأمورین..."}
         </div>
       ) : isError ? (
         <p className="rounded-2xl bg-(--dash-track) px-4 py-6 text-center text-label text-(--dash-muted)">
-          {getErrorMessage(error, "دریافت مأمورین این نقش انجام نشد")}
+          {getErrorMessage(error, `دریافت ${isGuard ? "نگهبانان" : "مأمورین"} این نقش انجام نشد`)}
         </p>
       ) : agents.length === 0 ? (
         <p className="rounded-2xl bg-(--dash-track) px-4 py-6 text-center text-label text-(--dash-muted)">
-          ماموری در این نقش ثبت نشده است.
+          {isGuard ? "نگهبانی در این نقش ثبت نشده است." : "ماموری در این نقش ثبت نشده است."}
         </p>
       ) : (
         <>
           <div className="hidden lg:block">
-            <TechnicalAgentsTable agents={pageItems} onView={setViewingAgent} />
+            <TechnicalAgentsTable
+              agents={pageItems}
+              isGuard={isGuard}
+              onRemove={(agent) => void removeAgentMutation.mutateAsync(agent).catch(() => undefined)}
+              onView={setViewingAgent}
+            />
           </div>
 
           <div className="flex flex-col gap-3 lg:hidden">
@@ -122,18 +134,34 @@ export function TechnicalAgentsPanel() {
                 <div className="flex flex-col gap-2.5">
                   <AgentField label="نام و نام خانوادگی" value={agent.name} />
                   <AgentField label="شماره تماس" value={agent.phone} />
-                  <AgentField label="تاریخ عزل و نصب" value={agent.period} />
+                  <AgentField
+                    label={isGuard ? "تاریخ نصب و عزل" : "تاریخ عزل و نصب"}
+                    value={agent.period}
+                  />
                 </div>
                 <div className="mt-1 flex items-center gap-3">
-                  <Button
-                    aria-label={`مشاهده ${agent.name}`}
-                    className={`h-8 w-full text-sm ${agent.isActive ? "" : "opacity-50"}`}
-                    isDisabled={!agent.isActive}
-                    size="sm"
-                    onPress={() => setViewingAgent(agent)}
-                  >
-                    مشاهده
-                  </Button>
+                  {isGuard ? (
+                    <Button
+                      aria-label={`عزل ${agent.name}`}
+                      className="h-8 w-full gap-1.5 text-sm"
+                      isDisabled={!agent.isActive}
+                      size="sm"
+                      variant="danger"
+                      onPress={() => void removeAgentMutation.mutateAsync(agent).catch(() => undefined)}
+                    >
+                      عزل
+                    </Button>
+                  ) : (
+                    <Button
+                      aria-label={`مشاهده ${agent.name}`}
+                      className={`h-8 w-full text-sm ${agent.isActive ? "" : "opacity-50"}`}
+                      isDisabled={!agent.isActive}
+                      size="sm"
+                      onPress={() => setViewingAgent(agent)}
+                    >
+                      مشاهده
+                    </Button>
+                  )}
                 </div>
               </article>
             ))}
@@ -157,6 +185,7 @@ export function TechnicalAgentsPanel() {
       </div>
 
       <TechnicalAddAgentDialog
+        isGuard={isGuard}
         isOpen={isAddOpen}
         onAdd={(agent) => addAgentMutation.mutateAsync(agent)}
         onOpenChange={setAddOpen}

@@ -37,6 +37,14 @@ const TechnicalDashboardPageLazy = lazy(async () => {
   return { default: mod.TechnicalDashboardPage };
 });
 
+function GuardDashboardRoute() {
+  return (
+    <Suspense fallback={<FullScreenLoader />}>
+      <TechnicalDashboardPageLazy />
+    </Suspense>
+  );
+}
+
 function TechnicalDashboardRoute() {
   const session = useSessionStore((state) => state.session);
   const activeRoleId = useSessionStore((state) => state.activeRoleId);
@@ -65,6 +73,9 @@ function IndexRoute() {
   }
   if (appRole === "technical-manager") {
     return <Navigate replace to="/technical-dashboard" />;
+  }
+  if (appRole === "guard" || appRole === "guard-agent") {
+    return <Navigate replace to="/guard-dashboard" />;
   }
   if (appRole === "technical-agent") {
     const accessDepartments =
@@ -112,6 +123,14 @@ export const router = createBrowserRouter([
               {
                 path: "/technical-dashboard",
                 element: <TechnicalDashboardRoute />,
+              },
+              {
+                path: "/guard-dashboard",
+                element: <GuardDashboardRoute />,
+              },
+              {
+                path: "/emergency-exit",
+                Component: ComingSoonPage,
               },
               {
                 path: "/contract-registration",
