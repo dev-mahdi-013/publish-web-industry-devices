@@ -146,13 +146,25 @@ export function useWastewaterAlerts(landId: string | null, enabled = true, contr
 }
 
 /** The invoices issued for one land, read one page at a time. */
-export function useInvoices(landId: string | null, enabled = true, control?: PageControl) {
+export function useInvoices(
+  landId: string | null,
+  enabled = true,
+  control?: PageControl,
+  options: { hasAdjustment?: boolean; sort?: number } = {},
+) {
   const roleId = useSessionStore((state) => state.activeRoleId);
   const isFinancial = useIsFinancialAgent();
 
   const list = useServerList(
-    ["industry", "invoices", landId, roleId],
-    (page) => fetchInvoices(landId as string, page, isFinancial),
+    [
+      "industry",
+      "invoices",
+      landId,
+      roleId,
+      options.hasAdjustment === undefined ? "all" : String(options.hasAdjustment),
+      options.sort ?? 0,
+    ],
+    (page) => fetchInvoices(landId as string, page, isFinancial, isFinancial ? options : {}),
     Boolean(landId) && enabled,
   );
 
@@ -160,13 +172,34 @@ export function useInvoices(landId: string | null, enabled = true, control?: Pag
 }
 
 /** The water meter readings of one land, read one page at a time. */
-export function useWater(landId: string | null, enabled = true, control?: PageControl) {
+export function useWater(
+  landId: string | null,
+  enabled = true,
+  control?: PageControl,
+  options: {
+    state?: number;
+    hasExcessWaterUsage?: boolean;
+    meterIsBroken?: boolean;
+    meterIsReset?: boolean;
+    sort?: number;
+  } = {},
+) {
   const roleId = useSessionStore((state) => state.activeRoleId);
   const isFinancial = useIsFinancialAgent();
 
   const list = useServerList(
-    ["industry", "water", landId, roleId],
-    (page) => fetchWaterRows(landId as string, page, isFinancial),
+    [
+      "industry",
+      "water",
+      landId,
+      roleId,
+      options.state ?? 0,
+      options.hasExcessWaterUsage ? 1 : 0,
+      options.meterIsBroken ? 1 : 0,
+      options.meterIsReset ? 1 : 0,
+      options.sort ?? 0,
+    ],
+    (page) => fetchWaterRows(landId as string, page, isFinancial, isFinancial ? options : {}),
     Boolean(landId) && enabled,
   );
 
@@ -174,13 +207,18 @@ export function useWater(landId: string | null, enabled = true, control?: PageCo
 }
 
 /** The waste services of one land, read one page at a time. */
-export function useWaste(landId: string | null, enabled = true, control?: PageControl) {
+export function useWaste(
+  landId: string | null,
+  enabled = true,
+  control?: PageControl,
+  options: { state?: number; sort?: number } = {},
+) {
   const roleId = useSessionStore((state) => state.activeRoleId);
   const isFinancial = useIsFinancialAgent();
 
   const list = useServerList(
-    ["industry", "waste", landId, roleId],
-    (page) => fetchWasteRows(landId as string, page, isFinancial),
+    ["industry", "waste", landId, roleId, options.state ?? 0, options.sort ?? 0],
+    (page) => fetchWasteRows(landId as string, page, isFinancial, isFinancial ? options : {}),
     Boolean(landId) && enabled,
   );
 

@@ -29,6 +29,7 @@ import {
   type FeeTabId,
 } from "../data";
 import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
+import { useExportDownload } from "@/shared/hooks/useExportDownload";
 import { useUrlPage, useUrlTab } from "@/shared/hooks/useUrlState";
 import {
   useAlertBills,
@@ -36,6 +37,7 @@ import {
   useApproveWaterBills,
   useWaterBills,
 } from "../hooks/useFeeBills";
+import { exportWaterBills } from "../api/bills.api";
 
 const waterFilterOptions = [
   { id: "all", label: "همه" },
@@ -99,6 +101,7 @@ export function FeePage() {
   );
   const approveMutation = useApproveWarns();
   const approveWaterMutation = useApproveWaterBills();
+  const exportFile = useExportDownload();
 
   const canApproveAlerts = !isFinancial && tab === "wastewater-alerts";
   const activeApprove = canApproveWater ? approveWaterMutation : approveMutation;
@@ -149,10 +152,27 @@ export function FeePage() {
                   filterOptions={waterFilterOptions}
                   sort={waterSort}
                   sortOptions={waterSortOptions}
-                  onClear={() => {
-                    setWaterFilter("all");
-                    setWaterSort("");
-                    setPage(1);
+                  isDownloading={exportFile.isDownloading}
+                  onDownload={() => {
+                    void exportFile.download(
+                      () =>
+                        exportWaterBills({
+                          state:
+                            waterState === "approved"
+                              ? 2
+                              : waterState === "notApproved"
+                                ? 1
+                                : undefined,
+                          searchKeyword: debouncedQuery,
+                          sort: waterSort ? Number(waterSort) : undefined,
+                          filters: {
+                            hasExcessWaterUsage: waterFilter === "excess",
+                            meterIsBroken: waterFilter === "broken",
+                            meterIsReset: waterFilter === "reset",
+                          },
+                        }),
+                      "water_sewage_export.xlsx",
+                    );
                   }}
                   onFilterChange={(next) => {
                     setWaterFilter(next as WaterFilterId);

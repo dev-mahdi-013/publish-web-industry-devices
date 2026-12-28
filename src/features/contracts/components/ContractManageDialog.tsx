@@ -81,6 +81,7 @@ export function ContractManageDialog({
   const [waterVolume, setWaterVolume] = useState("");
   const [endDate, setEndDate] = useState("");
   const [limitDescription, setLimitDescription] = useState("");
+  const [limitTouched, setLimitTouched] = useState(false);
   const [pendingRemove, setPendingRemove] = useState<
     { type: "branch"; id: string } | { type: "limit" } | null
   >(null);
@@ -93,6 +94,7 @@ export function ContractManageDialog({
     setWaterVolume("");
     setEndDate(isoFromTimestamp(land?.limitedAccess?.endDate) || today(getLocalTimeZone()).toString());
     setLimitDescription(land?.limitedAccess?.description ?? "");
+    setLimitTouched(false);
   }, [isOpen, land]);
 
   const refresh = () => {
@@ -134,7 +136,7 @@ export function ContractManageDialog({
     mutationFn: () =>
       addLandLimitedAccess(landId, {
         endDate: new Date(`${endDate}T23:59:59`).getTime(),
-        description: limitDescription.trim() || undefined,
+        description: limitDescription.trim(),
       }),
     onSuccess: () => {
       toast.success("محدودیت دسترسی اعمال شد");
@@ -154,6 +156,19 @@ export function ContractManageDialog({
 
   const minEndDate = today(getLocalTimeZone());
   const isEndDateValid = endDate !== "" && parseDate(endDate).compare(minEndDate) >= 0;
+  const limitDescriptionError =
+    limitTouched &&
+    (limitDescription.trim().length < 1 || limitDescription.trim().length > 300)
+      ? "توضیحات باید بین ۱ تا ۳۰۰ کاراکتر باشد"
+      : null;
+
+  const submitLimit = () => {
+    if (!isEndDateValid || limitDescription.trim().length < 1 || limitDescription.trim().length > 300) {
+      setLimitTouched(true);
+      return;
+    }
+    addLimitMutation.mutate();
+  };
 
   const branches = land?.financialData?.waterBranches ?? [];
   const hasLimit = Boolean(land?.limitedAccess);
@@ -305,10 +320,13 @@ export function ContractManageDialog({
                 <div className="mt-2">
                   <FormTextField
                     className="ml-[2px] !h-9"
+                    error={limitDescriptionError}
                     label="توضیحات"
+                    maxLength={300}
                     name="limitDescription"
                     placeholder="بیان علت محدودیت"
                     value={limitDescription}
+                    onBlur={() => setLimitTouched(true)}
                     onChange={setLimitDescription}
                   />
                 </div>
@@ -325,7 +343,7 @@ export function ContractManageDialog({
                     className="rounded-full bg-(--dash-action) px-4 text-xs font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
                     isDisabled={busy || !isEndDateValid}
                     type="button"
-                    onPress={() => addLimitMutation.mutate()}
+                    onPress={submitLimit}
                   >
                     ثبت محدودیت
                   </Button>

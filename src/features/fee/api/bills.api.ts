@@ -3,6 +3,7 @@ import type {
   WastewaterAlertStatus,
 } from "@/features/contracts/data";
 import { formatJalali } from "@/lib/date";
+import type { DownloadedFile } from "@/lib/download";
 import {
   fromEpoch,
   industryHttp,
@@ -284,6 +285,59 @@ export async function fetchWaterBills(
   );
 
   return withRowIds(result);
+}
+
+/** Excel export of the water bills that match the current filters. */
+export async function exportWaterBills({
+  state,
+  landId,
+  searchKeyword = "",
+  sort,
+  filters = {},
+}: {
+  state?: number;
+  landId?: string;
+  searchKeyword?: string;
+  sort?: number;
+  filters?: WaterBillFilters;
+} = {}): Promise<DownloadedFile> {
+  return industryHttp<DownloadedFile>("/financial/waterSewage/export", {
+    params: {
+      state,
+      landId,
+      searchKeyword: searchKeyword.trim() || undefined,
+      sort,
+      hasExcessWaterUsage: filters.hasExcessWaterUsage ? "true" : undefined,
+      meterIsBroken: filters.meterIsBroken ? "true" : undefined,
+      meterIsReset: filters.meterIsReset ? "true" : undefined,
+    },
+    responseType: "blob",
+    includeContentDisposition: true,
+  });
+}
+
+/** Excel export of the waste bills that match the current filters. */
+export async function exportWasteBills({
+  state,
+  landId,
+  searchKeyword = "",
+  sort,
+}: {
+  state?: number;
+  landId?: string;
+  searchKeyword?: string;
+  sort?: number;
+} = {}): Promise<DownloadedFile> {
+  return industryHttp<DownloadedFile>("/financial/garbageWaste/export", {
+    params: {
+      state,
+      landId,
+      searchKeyword: searchKeyword.trim() || undefined,
+      sort,
+    },
+    responseType: "blob",
+    includeContentDisposition: true,
+  });
 }
 
 /** «زباله و نخاله»: one page of the counts and costs of every land. */

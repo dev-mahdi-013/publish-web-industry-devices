@@ -1,4 +1,5 @@
 import { formatJalali } from "@/lib/date";
+import type { DownloadedFile } from "@/lib/download";
 import { fromEpoch, industryHttp } from "@/lib/industry-http";
 import type { Paginated } from "@/shared/types/api";
 import type { InvoiceAdjustment, InvoiceStatus } from "../data";
@@ -15,7 +16,7 @@ export type InvoiceGroupRow = {
   toDate: string;
   totalAmount: number;
   count: number;
-  state: number;
+  status: number;
 };
 
 const dateOf = (value: unknown) => {
@@ -96,7 +97,7 @@ function toGroup(item: unknown, index: number): InvoiceGroupRow {
         (Array.isArray(raw.invoices) ? raw.invoices.length : raw.invoices) ??
         rawInvoices?.length,
     ),
-    state: num(raw.state ?? raw.status ?? firstInvoice.state ?? firstInvoice.status),
+    status: num(raw.status ?? firstInvoice.status),
   };
 }
 
@@ -255,6 +256,46 @@ export async function fetchGroupInvoices(
     total: num(meta.total_items) || list.length,
     totalPages: Math.max(1, num(meta.total_pages) || 1),
   };
+}
+
+export type InvoicesExportOptions = {
+  groupId?: string;
+  landId?: string;
+  invoiceType?: 1 | 2;
+  searchKeyword?: string;
+  sort?: InvoiceSort;
+  hasAdjustment?: boolean;
+};
+
+/** Excel export of the invoices that match the current filters. */
+export async function exportInvoices({
+  groupId,
+  landId,
+  invoiceType,
+  searchKeyword = "",
+  sort,
+  hasAdjustment,
+}: InvoicesExportOptions = {}): Promise<DownloadedFile> {
+  return industryHttp<DownloadedFile>("/financial/invoices/export", {
+    params: {
+      groupId,
+      landId,
+      invoiceType,
+      searchKeyword: searchKeyword.trim() || undefined,
+      sort,
+      hasAdjustment: hasAdjustment === undefined ? undefined : String(hasAdjustment),
+    },
+    responseType: "blob",
+    includeContentDisposition: true,
+  });
+}
+
+export async function exportGroupInvoices(
+  groupId: string,
+  invoiceType: 1 | 2,
+  options: GroupInvoicesOptions = {},
+): Promise<DownloadedFile> {
+  return exportInvoices({ groupId, invoiceType, ...options });
 }
 
 export async function sendInvoiceOtp(): Promise<void> {

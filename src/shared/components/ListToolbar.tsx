@@ -31,7 +31,8 @@ type ListToolbarProps = {
   filterOptions: readonly Option[];
   filter: string;
   onFilterChange: (filter: string) => void;
-  onClear: () => void;
+  onDownload: () => void;
+  isDownloading?: boolean;
 };
 
 /** List controls: API sort orders and the filter of the shown list. */
@@ -42,7 +43,8 @@ export function ListToolbar({
   filterOptions,
   filter,
   onFilterChange,
-  onClear,
+  onDownload,
+  isDownloading = false,
 }: ListToolbarProps) {
   const [openMenu, setOpenMenu] = useState<"filter" | "sort" | null>(null);
   const sortRef = useRef<HTMLButtonElement>(null);
@@ -163,10 +165,11 @@ export function ListToolbar({
       </Popover>
 
       <Button
-        aria-label="پاک کردن فیلترها"
-        className="flex size-9 min-w-0 shrink-0 items-center justify-center rounded-full bg-(--dash-action) p-0 text-white"
+        aria-label="دانلود خروجی اکسل"
+        className="flex size-9 min-w-0 shrink-0 items-center justify-center rounded-full bg-(--dash-action) p-0 text-white disabled:cursor-not-allowed disabled:opacity-50"
+        isDisabled={isDownloading}
         type="button"
-        onPress={onClear}
+        onPress={onDownload}
       >
         <DownloadIcon className="size-4" />
       </Button>

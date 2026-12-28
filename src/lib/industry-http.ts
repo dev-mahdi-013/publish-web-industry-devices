@@ -36,6 +36,7 @@ const messages: Record<string, string> = {
   "english name is invalid": "نام واحد صنعتی به انگلیسی معتبر نیست",
   "must be between 4 and 50 len": "نام واحد صنعتی به انگلیسی باید بین ۴ تا ۵۰ کاراکتر باشد",
   "must be between 10 and 512 len": "توضیحات باید بین ۱۰ تا ۵۱۲ کاراکتر باشد",
+  "must be between 1 and 300 len": "توضیحات باید بین ۱ تا ۳۰۰ کاراکتر باشد",
   "company already in this land": "این شرکت در این زمین ثبت شده است",
   "the national id already exists": "این شناسه ملی قبلاً ثبت شده است",
   "meter cannot be both broken and reset at the same time":
@@ -78,6 +79,8 @@ function translateIndustryMessage(message: string) {
     return "نام واحد صنعتی به انگلیسی باید بین ۴ تا ۵۰ کاراکتر باشد";
   if (key.includes("must be between 10 and 512 len"))
     return "توضیحات باید بین ۱۰ تا ۵۱۲ کاراکتر باشد";
+  if (key.includes("must be between 1 and 300 len"))
+    return "توضیحات باید بین ۱ تا ۳۰۰ کاراکتر باشد";
   if (key.includes("company already in this land")) return "این شرکت در این زمین ثبت شده است";
   if (key.includes("national id already exists")) return "این شناسه ملی قبلاً ثبت شده است";
   return message;
@@ -112,6 +115,8 @@ export type IndustryListParams = {
   /** `financial/lands/read` filters and sort order, as listed in the town docs. */
   isDebtor?: boolean;
   sort?: number;
+  landId?: string;
+  hasAdjustment?: boolean;
   /** `financial/waterSewage/read` filters. */
   hasExcessWaterUsage?: boolean;
   meterIsBroken?: boolean;
@@ -130,6 +135,8 @@ export async function industryPage<T, R>(
     sortBy,
     isDebtor,
     sort,
+    landId,
+    hasAdjustment,
     hasExcessWaterUsage,
     meterIsBroken,
     meterIsReset,
@@ -146,6 +153,8 @@ export async function industryPage<T, R>(
       sortBy,
       isDebtor: isDebtor ? "true" : undefined,
       sort,
+      landId,
+      hasAdjustment: hasAdjustment === undefined ? undefined : String(hasAdjustment),
       hasExcessWaterUsage: hasExcessWaterUsage ? "true" : undefined,
       meterIsBroken: meterIsBroken ? "true" : undefined,
       meterIsReset: meterIsReset ? "true" : undefined,

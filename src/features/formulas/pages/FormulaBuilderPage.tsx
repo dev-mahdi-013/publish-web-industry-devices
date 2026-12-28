@@ -1,4 +1,4 @@
-import { Switch } from "@heroui/react";
+import { Button, Switch } from "@heroui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
@@ -107,14 +107,14 @@ function VariableRow({
   return (
     <div className="flex items-center gap-2 rounded-[9px] px-1.5 py-1.5 transition-colors hover:bg-[#F7F7FA]">
       <span className="w-[84px] shrink-0 truncate text-[10.5px] text-[#71717A]">{variable.label}</span>
-      <button
-        className="min-w-0 flex-1 cursor-text truncate text-start text-[11px] font-medium text-[#2F80ED] outline-none"
+      <Button
+        className="h-auto min-w-0 flex-1 cursor-text justify-start rounded-md bg-transparent p-0 text-[11px] font-medium text-[#2F80ED] hover:bg-transparent"
         dir="ltr"
-        type="button"
-        onClick={onSelect}
+        variant="ghost"
+        onPress={onSelect}
       >
-        {variable.name}
-      </button>
+        <span className="truncate">{variable.name}</span>
+      </Button>
       <input
         aria-label={variable.label}
         className={cn(
@@ -236,9 +236,9 @@ function Builder({ type, recordId }: { type: FormulaTabId; recordId?: string }) 
   };
 
   const operatorButton =
-    "flex h-8 min-w-[42px] cursor-pointer items-center justify-center rounded-[8px] bg-[#EBEBEC] px-2 pt-[3px] text-[15px] font-medium text-[#18181B] outline-none transition-colors hover:bg-[#E6E6EA]";
+    "h-8 min-w-[42px] rounded-[8px] bg-[#EBEBEC] px-2 pt-[3px] text-[15px] font-medium text-[#18181B] hover:bg-[#E6E6EA]";
   const functionButton =
-    "flex h-8 cursor-pointer items-center justify-center rounded-[8px] border border-[#EFEFF2] bg-[#F8F8F8] px-3 pt-[3px] text-[15px] font-medium text-[#18181B] outline-none transition-colors hover:bg-[#ECECEF]";
+    "h-8 min-w-0 rounded-[8px] border border-[#EFEFF2] bg-[#F8F8F8] px-3 pt-[3px] text-[15px] font-medium text-[#18181B] hover:bg-[#ECECEF]";
 
   return (
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_486px] lg:gap-6">
@@ -251,15 +251,15 @@ function Builder({ type, recordId }: { type: FormulaTabId; recordId?: string }) 
               {operatorRows.map((row, r) => (
                 <div key={r} className="flex justify-center gap-1.5">
                   {row.map((token) => (
-                    <button
+                    <Button
                       key={token}
+                      preventFocusOnPress
                       className={operatorButton}
-                      type="button"
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => insert(token)}
+                      variant="ghost"
+                      onPress={() => insert(token)}
                     >
                       {token}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               ))}
@@ -270,28 +270,28 @@ function Builder({ type, recordId }: { type: FormulaTabId; recordId?: string }) 
             <div className="flex flex-col gap-1.5" dir="ltr">
               <div className="flex justify-center gap-1.5">
                 {functionNames.slice(0, 5).map((name) => (
-                  <button
+                  <Button
                     key={name}
+                    preventFocusOnPress
                     className={functionButton}
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => insert(name)}
+                    variant="ghost"
+                    onPress={() => insert(name)}
                   >
                     {name}
-                  </button>
+                  </Button>
                 ))}
               </div>
               <div className="flex justify-center gap-1.5">
                 {functionNames.slice(5).map((name) => (
-                  <button
+                  <Button
                     key={name}
+                    preventFocusOnPress
                     className={functionButton}
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => insert(name)}
+                    variant="ghost"
+                    onPress={() => insert(name)}
                   >
                     {name}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>
@@ -334,20 +334,20 @@ function Builder({ type, recordId }: { type: FormulaTabId; recordId?: string }) 
             <header className="flex items-center justify-between gap-3 border-b border-[#F4F2F7] pb-3">
               <h2 className="text-[13px] font-bold text-[#292638]">{title}</h2>
               <div className="flex shrink-0 gap-1.5 text-[10px]">
-                <button
-                  className="cursor-pointer rounded-full bg-[#EAF4FF] px-3 py-1.5 font-medium text-[#2F80ED] outline-none transition-colors hover:bg-[#DDEBFF]"
-                  type="button"
-                  onClick={() => setExpanded((p) => ({ ...p, [key]: !p[key] }))}
+                <Button
+                  className="h-auto min-w-0 rounded-full text-[10px] bg-[#EAF4FF] px-3 py-1.5 font-medium text-[#2F80ED] hover:bg-[#DDEBFF]"
+                  variant="ghost"
+                  onPress={() => setExpanded((p) => ({ ...p, [key]: !p[key] }))}
                 >
                   {expanded[key] ? "نمای فشرده" : "نمای گسترده"}
-                </button>
-                <button
-                  className="cursor-pointer rounded-full bg-[#FFF1F0] px-3 py-1.5 font-medium text-[#EF4444] outline-none transition-colors hover:bg-[#FFE4E2]"
-                  type="button"
-                  onClick={() => setFormula(key, "")}
+                </Button>
+                <Button
+                  className="h-auto min-w-0 rounded-full text-[10px] bg-[#FFF1F0] px-3 py-1.5 font-medium text-[#EF4444] hover:bg-[#FFE4E2]"
+                  variant="ghost"
+                  onPress={() => setFormula(key, "")}
                 >
                   پاک کردن
-                </button>
+                </Button>
               </div>
             </header>
             <div
@@ -400,14 +400,13 @@ function Builder({ type, recordId }: { type: FormulaTabId; recordId?: string }) 
           <span role="status" className="text-(--dash-muted)">
             {message || saved.error?.message}
           </span>
-          <button
-            className="cursor-pointer rounded-[10px] bg-[#1688E8] px-5 py-2.5 font-medium text-white outline-none shadow-sm transition-colors hover:bg-[#0877D4] disabled:opacity-40"
-            disabled={!ready || saving}
-            type="button"
-            onClick={save}
+          <Button
+            className="h-auto rounded-[10px] bg-[#1688E8] px-5 py-2.5 text-xs font-medium text-white shadow-sm hover:bg-[#0877D4]"
+            isDisabled={!ready || saving}
+            onPress={save}
           >
             {saving ? "در حال ذخیره…" : "ذخیره فرمول‌ها"}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

@@ -29,10 +29,14 @@ type TableToolbarProps = {
   filterOptions: readonly TableToolbarOption[];
   filter: string;
   onFilterChange: (filter: string) => void;
+  sortOptions?: readonly TableToolbarOption[];
+  sort?: string;
+  onSortChange?: (sort: string) => void;
   columnOptions: readonly TableToolbarColumn[];
   hiddenColumns: Set<number>;
   onToggleColumn: (index: number) => void;
-  onClear: () => void;
+  onDownload?: () => void;
+  isDownloading?: boolean;
 };
 
 /** Table controls: change the column grouping and filter the current rows. */
@@ -40,10 +44,14 @@ export function TableToolbar({
   filterOptions,
   filter,
   onFilterChange,
+  sortOptions,
+  sort = "",
+  onSortChange,
   columnOptions,
   hiddenColumns,
   onToggleColumn,
-  onClear,
+  onDownload,
+  isDownloading = false,
 }: TableToolbarProps) {
   const [openMenu, setOpenMenu] = useState<"filter" | "columns" | null>(null);
   const filterRef = useRef<HTMLButtonElement>(null);
@@ -81,27 +89,50 @@ export function TableToolbar({
           shouldFlip
           triggerRef={columnsRef}
         >
-          <Popover.Dialog className="flex flex-col gap-1 px-2 py-3 outline-none">
-            {columnOptions.map((column) => (
-              <Checkbox
-                key={column.index}
-                aria-label={column.label}
-                className="w-full rounded-xl px-3 py-1.5 hover:bg-(--dash-track)"
-                isDisabled={
-                  !hiddenColumns.has(column.index) &&
-                  hiddenColumns.size >= columnOptions.length - 1
-                }
-                isSelected={!hiddenColumns.has(column.index)}
-                onChange={() => onToggleColumn(column.index)}
+          <Popover.Dialog className="flex max-h-[min(560px,calc(100dvh-8rem))] flex-col gap-1 overflow-y-auto px-2 py-3 outline-none">
+            {sortOptions && sortOptions.length > 0 && onSortChange ? (
+              <RadioGroup
+                aria-label="ترتیب بندی"
+                className="flex flex-col gap-0 [&_[data-slot=radio]]:mt-0!"
+                value={sort}
+                onChange={(id) => {
+                  onSortChange(id as string);
+                  setOpenMenu(null);
+                }}
               >
-                <Checkbox.Content>
-                  <Checkbox.Control className="size-4 rounded-[4px] bg-(--dash-checkbox-idle)">
-                    <Checkbox.Indicator />
-                  </Checkbox.Control>
-                  <span className="text-[13px] text-[#18181B]">{column.label}</span>
-                </Checkbox.Content>
-              </Checkbox>
-            ))}
+                {sortOptions.map((option) => (
+                  <Radio key={option.id} value={option.id}>
+                    <Radio.Content className="flex w-full flex-row-reverse justify-between gap-3 rounded-xl px-4 py-2 text-[#18181B] hover:bg-(--dash-track)">
+                      <Radio.Control>
+                        <Radio.Indicator />
+                      </Radio.Control>
+                      {option.label}
+                    </Radio.Content>
+                  </Radio>
+                ))}
+              </RadioGroup>
+            ) : (
+              columnOptions.map((column) => (
+                <Checkbox
+                  key={column.index}
+                  aria-label={column.label}
+                  className="w-full rounded-xl px-3 py-1.5 hover:bg-(--dash-track)"
+                  isDisabled={
+                    !hiddenColumns.has(column.index) &&
+                    hiddenColumns.size >= columnOptions.length - 1
+                  }
+                  isSelected={!hiddenColumns.has(column.index)}
+                  onChange={() => onToggleColumn(column.index)}
+                >
+                  <Checkbox.Content>
+                    <Checkbox.Control className="size-4 rounded-[4px] bg-(--dash-checkbox-idle)">
+                      <Checkbox.Indicator />
+                    </Checkbox.Control>
+                    <span className="text-[13px] text-[#18181B]">{column.label}</span>
+                  </Checkbox.Content>
+                </Checkbox>
+              ))
+            )}
           </Popover.Dialog>
         </Popover.Content>
       </Popover>
@@ -158,14 +189,17 @@ export function TableToolbar({
         </Popover.Content>
       </Popover>
 
-      <Button
-        aria-label="پاک کردن فیلترها"
-        className="flex size-9 min-w-0 shrink-0 items-center justify-center rounded-full bg-(--dash-action) p-0 text-white"
-        type="button"
-        onPress={onClear}
-      >
-        <DownloadIcon className="size-4" />
-      </Button>
+      {onDownload && (
+        <Button
+          aria-label="دانلود خروجی اکسل"
+          className="flex size-9 min-w-0 shrink-0 items-center justify-center rounded-full bg-(--dash-action) p-0 text-white disabled:cursor-not-allowed disabled:opacity-50"
+          isDisabled={isDownloading}
+          type="button"
+          onPress={onDownload}
+        >
+          <DownloadIcon className="size-4" />
+        </Button>
+      )}
     </>
   );
 }

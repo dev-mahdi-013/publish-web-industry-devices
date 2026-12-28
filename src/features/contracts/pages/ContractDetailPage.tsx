@@ -17,6 +17,7 @@ import { WasteTable } from "../components/WasteTable";
 import { WastewaterAlertsTable } from "../components/WastewaterAlertsTable";
 import { WaterTable } from "../components/WaterTable";
 import { useUrlPage, useUrlTab } from "@/shared/hooks/useUrlState";
+import { useExportDownload } from "@/shared/hooks/useExportDownload";
 import {
   useContractDetail,
   useInvoices,
@@ -27,6 +28,8 @@ import {
   useWastewaterAlerts,
 } from "../hooks/useContractDetail";
 import { contractTabs, type ContractTabId, type PayReceiptRow } from "../data";
+import { exportWasteBills, exportWaterBills } from "@/features/fee/api/bills.api";
+import { exportInvoices, type InvoiceSort } from "../api/invoice-groups.api";
 
 const statusFilterOptions = [
   { id: "all", label: "همه" },
@@ -35,12 +38,84 @@ const statusFilterOptions = [
   { id: "notApplied", label: "اعمال شده" },
 ];
 
+const waterFilterOptions = [
+  { id: "all", label: "همه" },
+  { id: "registered", label: "ثبت شده" },
+  { id: "approved", label: "تایید شده" },
+  { id: "notApplied", label: "اعمال شده" },
+  { id: "excess", label: "دارای مصرف مازاد" },
+  { id: "broken", label: "کنتور خراب" },
+  { id: "reset", label: "کنتور ریست شده" },
+];
+
 const invoiceFilterOptions = [
   { id: "all", label: "همه" },
-  { id: "settling", label: "در حال تکمیل" },
-  { id: "settled", label: "تسویه" },
-  { id: "unpaid", label: "عدم پرداخت" },
+  { id: "with", label: "دارای اصلاحیه" },
+  { id: "without", label: "بدون اصلاحیه" },
 ];
+
+const waterSortOptions = [
+  { id: "1", label: "مصرف آب: زیاد به کم" },
+  { id: "2", label: "مصرف آب: کم به زیاد" },
+  { id: "3", label: "مصرف مازاد: زیاد به کم" },
+  { id: "4", label: "مصرف مازاد: کم به زیاد" },
+  { id: "7", label: "جدیدترین" },
+  { id: "8", label: "قدیمی‌ترین" },
+];
+
+const wasteSortOptions = [
+  { id: "1", label: "تعداد زباله: زیاد به کم" },
+  { id: "2", label: "تعداد زباله: کم به زیاد" },
+  { id: "3", label: "تعداد نخاله: زیاد به کم" },
+  { id: "4", label: "تعداد نخاله: کم به زیاد" },
+  { id: "7", label: "جدیدترین" },
+  { id: "8", label: "قدیمی‌ترین" },
+];
+
+const invoiceSortOptions = [
+  { id: "1", label: "مبلغ پرداخت شده: زیاد به کم" },
+  { id: "2", label: "مبلغ پرداخت شده: کم به زیاد" },
+  { id: "3", label: "مبلغ فاکتور: زیاد به کم" },
+  { id: "4", label: "مبلغ فاکتور: کم به زیاد" },
+  { id: "7", label: "جدیدترین" },
+  { id: "8", label: "قدیمی‌ترین" },
+];
+
+const companiesSortOptions = [
+  { id: "1", label: "تعداد پرسنل: زیاد به کم" },
+  { id: "2", label: "تعداد پرسنل: کم به زیاد" },
+];
+
+const ledgerSortOptions = [
+  { id: "1", label: "مبلغ: زیاد به کم" },
+  { id: "2", label: "مبلغ: کم به زیاد" },
+  { id: "3", label: "مبلغ تخصیصی: زیاد به کم" },
+  { id: "4", label: "مبلغ تخصیصی: کم به زیاد" },
+  { id: "5", label: "موجودی: زیاد به کم" },
+  { id: "6", label: "موجودی: کم به زیاد" },
+  { id: "7", label: "جدیدترین" },
+  { id: "8", label: "قدیمی‌ترین" },
+];
+
+const paymentsSortOptions = [
+  { id: "1", label: "مبلغ رسید: زیاد به کم" },
+  { id: "2", label: "مبلغ رسید: کم به زیاد" },
+  { id: "7", label: "جدیدترین" },
+  { id: "8", label: "قدیمی‌ترین" },
+];
+
+const alertsSortOptions = [
+  { id: "7", label: "جدیدترین" },
+  { id: "8", label: "قدیمی‌ترین" },
+];
+
+function orderNumber(a: number | null | undefined, b: number | null | undefined, desc: boolean) {
+  return ((a ?? 0) - (b ?? 0)) * (desc ? -1 : 1);
+}
+
+function orderText(a: string, b: string, desc: boolean, locale?: string) {
+  return a.localeCompare(b, locale) * (desc ? -1 : 1);
+}
 
 const ledgerFilterOptions = [
   { id: "all", label: "همه" },
@@ -65,11 +140,13 @@ const tabToolbarConfig: Record<
   ContractTabId,
   {
     filterOptions: { id: string; label: string }[];
+    sortOptions?: { id: string; label: string }[];
     columnOptions: { index: number; label: string }[];
   }
 > = {
   companies: {
     filterOptions: companiesFilterOptions,
+    sortOptions: companiesSortOptions,
     columnOptions: [
       { index: 0, label: "نام شرکت" },
       { index: 1, label: "مدیرعامل" },
@@ -82,6 +159,7 @@ const tabToolbarConfig: Record<
   },
   ledger: {
     filterOptions: ledgerFilterOptions,
+    sortOptions: ledgerSortOptions,
     columnOptions: [
       { index: 0, label: "مبلغ" },
       { index: 1, label: "منشأ" },
@@ -93,6 +171,7 @@ const tabToolbarConfig: Record<
   },
   payments: {
     filterOptions: paymentsFilterOptions,
+    sortOptions: paymentsSortOptions,
     columnOptions: [
       { index: 0, label: "شماره تراکنش" },
       { index: 1, label: "وضعیت" },
@@ -103,6 +182,7 @@ const tabToolbarConfig: Record<
   },
   invoices: {
     filterOptions: invoiceFilterOptions,
+    sortOptions: invoiceSortOptions,
     columnOptions: [
       { index: 0, label: "بابت" },
       { index: 1, label: "مبلغ فاکتور" },
@@ -115,7 +195,8 @@ const tabToolbarConfig: Record<
     ],
   },
   water: {
-    filterOptions: statusFilterOptions,
+    filterOptions: waterFilterOptions,
+    sortOptions: waterSortOptions,
     columnOptions: [
       { index: 0, label: "کارکرد قبلی" },
       { index: 1, label: "کارکرد فعلی" },
@@ -129,6 +210,7 @@ const tabToolbarConfig: Record<
   },
   waste: {
     filterOptions: statusFilterOptions,
+    sortOptions: wasteSortOptions,
     columnOptions: [
       { index: 0, label: "تعداد زباله" },
       { index: 1, label: "تعداد نخاله" },
@@ -140,6 +222,7 @@ const tabToolbarConfig: Record<
   },
   "wastewater-alerts": {
     filterOptions: statusFilterOptions,
+    sortOptions: alertsSortOptions,
     columnOptions: [
       { index: 0, label: "نام مأمور ثبت کننده" },
       { index: 1, label: "توضیحات" },
@@ -161,22 +244,40 @@ export function ContractDetailPage() {
   const [page, setPage] = useUrlPage();
   const pagerControl = { page, setPage };
   const [filter, setFilter] = useState("all");
+  const [sort, setSort] = useState("");
   const [hiddenColumns, setHiddenColumns] = useState<Set<number>>(new Set());
+  const exportFile = useExportDownload();
 
   const { contract, companies, land, landId, isLoading, isError, error } = useContractDetail(code);
   const [receiptRow, setReceiptRow] = useState<PayReceiptRow | null>(null);
   const [manageOpen, setManageOpen] = useState(false);
   const [transactionOpen, setTransactionOpen] = useState(false);
+  const filterState =
+    filter === "registered" ? 1 : filter === "approved" ? 2 : filter === "notApplied" ? 3 : undefined;
+  const sortValue = sort ? Number(sort) : undefined;
+  const waterOptions = {
+    state: filterState,
+    hasExcessWaterUsage: filter === "excess",
+    meterIsBroken: filter === "broken",
+    meterIsReset: filter === "reset",
+    sort: sortValue,
+  };
+  const wasteOptions = { state: filterState, sort: sortValue };
+  const invoiceOptions = {
+    hasAdjustment: filter === "with" ? true : filter === "without" ? false : undefined,
+    sort: sortValue,
+  };
   const ledger = useLedger(landId, tab === "ledger");
   const payments = usePayReceipts(landId, isFinancial && tab === "payments");
-  const waste = useWaste(landId, tab === "waste", pagerControl);
-  const water = useWater(landId, tab === "water", pagerControl);
+  const waste = useWaste(landId, tab === "waste", pagerControl, wasteOptions);
+  const water = useWater(landId, tab === "water", pagerControl, waterOptions);
   const wastewaterAlerts = useWastewaterAlerts(landId, tab === "wastewater-alerts", pagerControl);
-  const invoices = useInvoices(landId, tab === "invoices", pagerControl);
+  const invoices = useInvoices(landId, tab === "invoices", pagerControl, invoiceOptions);
 
   const changeTab = (next: ContractTabId) => {
     setTab(next);
     setFilter("all");
+    setSort("");
     setHiddenColumns(new Set());
     setReceiptRow(null);
   };
@@ -205,27 +306,87 @@ export function ContractDetailPage() {
   const filteredPayments = payments.rows.filter(
     (row) => activeFilter === "all" || row.status === activeFilter,
   );
-  const filteredInvoices = invoices.rows.filter(
-    (row) => activeFilter === "all" || row.status === activeFilter,
-  );
-  const filteredInvoiceFeed = invoices.allRows.filter(
-    (row) => activeFilter === "all" || row.status === activeFilter,
-  );
-  const filteredWater = water.rows.filter((row) => activeFilter === "all" || row.status === activeFilter);
-  const filteredWaterFeed = water.allRows.filter(
-    (row) => activeFilter === "all" || row.status === activeFilter,
-  );
-  const filteredWaste = waste.rows.filter((row) => activeFilter === "all" || row.status === activeFilter);
-  const filteredWasteFeed = waste.allRows.filter(
-    (row) => activeFilter === "all" || row.status === activeFilter,
-  );
+  const filteredInvoices = invoices.rows;
+  const filteredInvoiceFeed = invoices.allRows;
+  const filteredWater = water.rows;
+  const filteredWaterFeed = water.allRows;
+  const filteredWaste = waste.rows;
+  const filteredWasteFeed = waste.allRows;
   const filteredAlerts = wastewaterAlerts.rows.filter(
     (row) => activeFilter === "all" || row.status === activeFilter,
   );
   const filteredAlertFeed = wastewaterAlerts.allRows.filter(
     (row) => activeFilter === "all" || row.status === activeFilter,
   );
+  const sortedCompanies = [...filteredCompanies].sort((a, b) => {
+    if (sort === "1") return orderNumber(parseInt(a.personnel, 10), parseInt(b.personnel, 10), true);
+    if (sort === "2") return orderNumber(parseInt(a.personnel, 10), parseInt(b.personnel, 10), false);
+    return 0;
+  });
+  const sortedLedger = [...filteredLedger].sort((a, b) => {
+    if (sort === "1") return orderNumber(a.amount, b.amount, true);
+    if (sort === "2") return orderNumber(a.amount, b.amount, false);
+    if (sort === "3") return orderNumber(a.allocated, b.allocated, true);
+    if (sort === "4") return orderNumber(a.allocated, b.allocated, false);
+    if (sort === "5") return orderNumber(a.balance, b.balance, true);
+    if (sort === "6") return orderNumber(a.balance, b.balance, false);
+    if (sort === "7") return orderText(a.date, b.date, true);
+    if (sort === "8") return orderText(a.date, b.date, false);
+    return 0;
+  });
+  const sortedPayments = [...filteredPayments].sort((a, b) => {
+    if (sort === "1") return orderNumber(a.amount, b.amount, true);
+    if (sort === "2") return orderNumber(a.amount, b.amount, false);
+    if (sort === "7") return orderText(a.sentAt, b.sentAt, true);
+    if (sort === "8") return orderText(a.sentAt, b.sentAt, false);
+    return 0;
+  });
+  const sortAlerts = <T extends { date: string }>(rows: T[]) => {
+    if (sort === "7") return [...rows].sort((a, b) => orderText(a.date, b.date, true));
+    if (sort === "8") return [...rows].sort((a, b) => orderText(a.date, b.date, false));
+    return rows;
+  };
+  const sortedAlerts = sortAlerts(filteredAlerts);
+  const sortedAlertFeed = sortAlerts(filteredAlertFeed);
   const hidden = isFinancial ? hiddenColumns : undefined;
+  const canDownload = tab === "water" || tab === "waste" || tab === "invoices";
+
+  const downloadContractTable = () => {
+    if (!landId) return;
+    if (tab === "water") {
+      void exportFile.download(
+        () =>
+          exportWaterBills({
+            landId,
+            state: filterState,
+            sort: sortValue,
+            filters: {
+              hasExcessWaterUsage: filter === "excess",
+              meterIsBroken: filter === "broken",
+              meterIsReset: filter === "reset",
+            },
+          }),
+        `water_sewage_${code}.xlsx`,
+      );
+      return;
+    }
+    if (tab === "waste") {
+      void exportFile.download(
+        () => exportWasteBills({ landId, state: filterState, sort: sortValue }),
+        `garbage_waste_${code}.xlsx`,
+      );
+      return;
+    }
+    void exportFile.download(
+      () =>
+        exportInvoices({
+          landId,
+          sort: sortValue as InvoiceSort | undefined,
+          hasAdjustment: filter === "with" ? true : filter === "without" ? false : undefined,
+        }),
+      `invoices_${code}.xlsx`,
+    );
+  };
 
   if (isLoading) {
     return (
@@ -283,19 +444,26 @@ export function ContractDetailPage() {
                 filter={filter}
                 filterOptions={config.filterOptions}
                 hiddenColumns={hiddenColumns}
-                onClear={() => {
-                  setFilter("all");
-                  setHiddenColumns(new Set());
+                isDownloading={exportFile.isDownloading}
+                onDownload={canDownload ? downloadContractTable : undefined}
+                onFilterChange={(next) => {
+                  setFilter(next);
+                  setPage(1);
                 }}
-                onFilterChange={setFilter}
+                onSortChange={(next) => {
+                  setSort(next);
+                  setPage(1);
+                }}
                 onToggleColumn={toggleColumn}
+                sort={sort}
+                sortOptions={config.sortOptions}
               />
             </div>
           )}
         </div>
 
         {tab === "companies" ? (
-          <CompaniesPanel hiddenColumns={hidden} rows={filteredCompanies} />
+          <CompaniesPanel hiddenColumns={hidden} rows={sortedCompanies} />
         ) : tab === "ledger" ? (
           <LedgerTable
             headerAction={
@@ -311,13 +479,13 @@ export function ContractDetailPage() {
             }
             hiddenColumns={hidden}
             isLoading={ledger.isLoading}
-            rows={filteredLedger}
+            rows={sortedLedger}
           />
         ) : tab === "payments" ? (
           <PaymentsTable
             hiddenColumns={hidden}
             isLoading={payments.isLoading}
-            rows={filteredPayments}
+            rows={sortedPayments}
             onViewReceipt={setReceiptRow}
           />
         ) : tab === "invoices" ? (
@@ -360,9 +528,9 @@ export function ContractDetailPage() {
                 sentinelRef={wastewaterAlerts.feed.sentinelRef}
               />
             }
-            mobileRows={filteredAlertFeed}
+            mobileRows={sortedAlertFeed}
             pager={wastewaterAlerts.pager}
-            rows={filteredAlerts}
+            rows={sortedAlerts}
           />
         )}
       </div>

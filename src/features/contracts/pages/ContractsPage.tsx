@@ -6,6 +6,7 @@ import { FeedLoader } from "@/shared/components/MobileFeed";
 import { SearchField } from "@/shared/components/SearchField";
 import { SimplePagination } from "@/shared/components/SimplePagination";
 import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
+import { useExportDownload } from "@/shared/hooks/useExportDownload";
 import { useUrlPage } from "@/shared/hooks/useUrlState";
 import {
   pageRowsOf,
@@ -18,7 +19,7 @@ import { ContractCard } from "../components/ContractCard";
 import { ContractsTable } from "../components/ContractsTable";
 import { type Contract } from "../data";
 import { useContracts } from "../hooks/useContracts";
-import type { LandSort } from "../api/contracts.api";
+import { exportLands, type LandSort } from "../api/contracts.api";
 
 const contractFilterOptions = [
   { id: "all", label: "همه" },
@@ -41,6 +42,7 @@ const contractSortOptions = [
 export function ContractsPage() {
   const navigate = useNavigate();
   const isFinancial = useIsFinancialAgent();
+  const exportFile = useExportDownload();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [sort, setSort] = useState("");
@@ -86,10 +88,17 @@ export function ContractsPage() {
                 filterOptions={contractFilterOptions}
                 sort={sort}
                 sortOptions={contractSortOptions}
-                onClear={() => {
-                  setFilter("all");
-                  setSort("");
-                  setPage(1);
+                isDownloading={exportFile.isDownloading}
+                onDownload={() => {
+                  void exportFile.download(
+                    () =>
+                      exportLands({
+                        searchKeyword: debouncedQuery,
+                        isDebtor: filter === "debtor",
+                        sort: sort ? (Number(sort) as LandSort) : undefined,
+                      }),
+                    "lands_export.xlsx",
+                  );
                 }}
                 onFilterChange={(next) => {
                   setFilter(next);

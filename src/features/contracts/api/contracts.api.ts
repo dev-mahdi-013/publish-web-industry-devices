@@ -1,4 +1,5 @@
 import { formatJalali } from "@/lib/date";
+import type { DownloadedFile } from "@/lib/download";
 import { fromEpoch, industryBlob, industryHttp, industryPage } from "@/lib/industry-http";
 import type { Paginated } from "@/shared/types/api";
 import { waterStatusByState } from "../data";
@@ -345,6 +346,21 @@ export async function fetchContracts(
   );
 }
 
+/** Excel export of the lands that match the current filters. */
+export async function exportLands(
+  options: { searchKeyword?: string; isDebtor?: boolean; sort?: LandSort } = {},
+): Promise<DownloadedFile> {
+  return industryHttp<DownloadedFile>("/financial/lands/export", {
+    params: {
+      searchKeyword: options.searchKeyword?.trim() || undefined,
+      isDebtor: options.isDebtor ? "true" : undefined,
+      sort: options.sort,
+    },
+    responseType: "blob",
+    includeContentDisposition: true,
+  });
+}
+
 /** Creates a manual wallet transaction for one land (1 = deposit, 2 = withdrawal). */
 export async function createLandWalletTransaction(
   landId: string,
@@ -387,7 +403,7 @@ export async function removeLandWaterBranch(landId: string, branchId: string): P
 /** Puts a land under an access limit until `endDate` (or forever with -1). */
 export async function addLandLimitedAccess(
   landId: string,
-  input: { endDate: number; description?: string },
+  input: { endDate: number; description: string },
 ): Promise<void> {
   await industryHttp<unknown>(`/financial/lands/${landId}/limitedAccess/add`, {
     method: "POST",
@@ -474,10 +490,11 @@ export async function fetchWasteRows(
   landId: string,
   page = 1,
   financial = false,
+  options: { state?: number; sort?: number } = {},
 ): Promise<Paginated<WasteRow>> {
   return industryPage<ApiWaste, WasteRow>(
-    financial ? `/financial/lands/${landId}/garbageWaste/read` : `/tb/lands/${landId}/garbageWaste/read`,
-    { page },
+    financial ? "/financial/garbageWaste/read" : `/tb/lands/${landId}/garbageWaste/read`,
+    financial ? { page, landId, ...options } : { page },
     (item) => ({
       wasteCount: item.garbageCount ?? 0,
       debrisCount: item.wasteCount ?? 0,
@@ -494,10 +511,17 @@ export async function fetchWaterRows(
   landId: string,
   page = 1,
   financial = false,
+  options: {
+    state?: number;
+    hasExcessWaterUsage?: boolean;
+    meterIsBroken?: boolean;
+    meterIsReset?: boolean;
+    sort?: number;
+  } = {},
 ): Promise<Paginated<WaterRow>> {
   return industryPage<ApiWater, WaterRow>(
-    financial ? `/financial/lands/${landId}/waterSewage/read` : `/tb/lands/${landId}/waterSewage/read`,
-    { page },
+    financial ? "/financial/waterSewage/read" : `/tb/lands/${landId}/waterSewage/read`,
+    financial ? { page, landId, ...options } : { page },
     (item) => ({
       previous: item.meter?.previousMeterNumber ?? 0,
       current: item.meter?.currentMeterNumber ?? 0,
@@ -605,7 +629,7 @@ export async function operatePayReceipt(
   itemId: string,
   payload:
     | { type: "Accept"; data: { amount: number } }
-    | { type: "Reject"; data: { description?: string } },
+    | { type: "Reject"; data: { description: string } },
 ) {
   return industryHttp(`/financial/payReceipts/${landId}/${itemId}/newOperation`, {
     method: "POST",
@@ -618,12 +642,13 @@ export async function fetchInvoices(
   landId: string,
   page = 1,
   financial = false,
+  options: { hasAdjustment?: boolean; sort?: number } = {},
 ): Promise<Paginated<InvoiceRow>> {
   const transactionDates = await fetchTransactionDates(landId, financial);
 
   return industryPage<ApiInvoice, InvoiceRow>(
-    financial ? `/financial/lands/${landId}/invoices/read` : `/tb/lands/${landId}/invoices/read`,
-    { page },
+    financial ? "/financial/invoices/read" : `/tb/lands/${landId}/invoices/read`,
+    financial ? { page, landId, ...options } : { page },
     (item) => {
       const amount =
         item.totalAmount ??

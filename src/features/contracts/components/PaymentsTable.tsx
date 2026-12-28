@@ -160,7 +160,7 @@ export function PayReceiptDialog({
       }
       return operatePayReceipt(row.landId, row.id, {
         type: "Reject",
-        data: { description: description.trim() || undefined },
+        data: { description: description.trim() },
       });
     },
     onSuccess: (_, type) => {

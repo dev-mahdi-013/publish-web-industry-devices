@@ -15,13 +15,16 @@ import { SegmentedTabs } from "@/shared/components/SegmentedTabs";
 import { SimplePagination } from "@/shared/components/SimplePagination";
 import { StatusChip } from "@/shared/components/StatusChip";
 import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
+import { useExportDownload } from "@/shared/hooks/useExportDownload";
 import { usePagedTab, useServerList } from "@/shared/hooks/useServerPagination";
 import { useIsFinancialAgent } from "@/shared/profile/useIsFinancialAgent";
 import {
+  exportGroupInvoices,
   fetchGroupInvoices,
   fetchInvoiceGroups,
   type GroupInvoiceRow,
   type InvoiceGroupRow,
+  type InvoiceSort,
 } from "../api/invoice-groups.api";
 import { InvoiceDialog } from "../components/InvoiceDialog";
 import { IssueInvoiceDialog } from "../components/IssueInvoiceDialog";
@@ -56,8 +59,14 @@ const invoiceFilterOptions = [
 
 type InvoiceFilterId = (typeof invoiceFilterOptions)[number]["id"];
 
-const stateLabel = (state: number) =>
-  state >= 2 ? "تکمیل شده" : "در حال انجام";
+const groupStatusChip: Record<number, { label: string; tone: "success" | "warning" }> = {
+  1: { label: "در حال انجام", tone: "warning" },
+  2: { label: "در حال انجام", tone: "warning" },
+  3: { label: "تکمیل شده", tone: "success" },
+};
+
+const groupStatus = (status: number) =>
+  groupStatusChip[status] ?? { label: "نامشخص", tone: "warning" as const };
 
 const dateCell = (value: string) =>
   value && value !== "——" ? (
@@ -89,7 +98,7 @@ function GroupCard({ row, onOpen }: { row: InvoiceGroupRow; onOpen: () => void }
       <div className="flex flex-col gap-2.5">
         <MobileField isBold label="دوره" value={row.periodNumber || "——"} />
         <CardField label="وضعیت">
-          <StatusChip tone={row.state >= 2 ? "success" : "warning"}>{stateLabel(row.state)}</StatusChip>
+          <StatusChip tone={groupStatus(row.status).tone}>{groupStatus(row.status).label}</StatusChip>
         </CardField>
         <CardField label="تاریخ صدور">{dateCell(row.invoiceDate)}</CardField>
         <CardField label="صدور از">{dateCell(row.fromDate)}</CardField>
@@ -178,6 +187,7 @@ function GroupInvoicesView({
   const [sort, setSort] = useState("");
   const [filter, setFilter] = useState<InvoiceFilterId>("all");
   const [selectedInvoice, setSelectedInvoice] = useState<GroupInvoiceRow | null>(null);
+  const exportFile = useExportDownload();
   const trimmedQuery = query.trim();
   const delayedQuery = useDebouncedValue(trimmedQuery);
   const search = trimmedQuery === "" ? "" : delayedQuery;
@@ -239,11 +249,18 @@ function GroupInvoicesView({
               filterOptions={invoiceFilterOptions}
               sort={sort}
               sortOptions={invoiceSortOptions}
-              onClear={() => {
-                setFilter("all");
-                setSort("");
-                setQuery("");
-                setPage(1);
+              isDownloading={exportFile.isDownloading}
+              onDownload={() => {
+                void exportFile.download(
+                  () =>
+                    exportGroupInvoices(groupId, Number(invoiceType) as 1 | 2, {
+                      searchKeyword: search,
+                      sort: sort ? (Number(sort) as InvoiceSort) : undefined,
+                      hasAdjustment:
+                        filter === "with" ? true : filter === "without" ? false : undefined,
+                    }),
+                  "invoices_report.xlsx",
+                );
               }}
               onFilterChange={(next) => {
                 setFilter(next as InvoiceFilterId);
@@ -397,7 +414,9 @@ export function FinanceInvoicesPage() {
   const cellsOf = (rows: InvoiceGroupRow[]) =>
     rows.map((row) => [
       <span className="whitespace-nowrap">{row.periodNumber || "——"}</span>,
-      <StatusChip tone={row.state >= 2 ? "success" : "warning"}>{stateLabel(row.state)}</StatusChip>,
+      <StatusChip className="h-5 w-20" tone={groupStatus(row.status).tone}>
+        {groupStatus(row.status).label}
+      </StatusChip>,
       dateCell(row.invoiceDate),
       dateCell(row.fromDate),
       dateCell(row.toDate),
