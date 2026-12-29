@@ -142,7 +142,7 @@ export function SidebarContent({ onNavigate, onRequestLogout, onRequestSessions 
           const active = isLinkActive(to, isActive) || (isTownSecretariat && href === "/office-correspondence");
           return cn(
             itemClassName,
-            isTechnicalRole && "rounded-full px-4",
+            (isTechnicalRole || isGuardRole) && "rounded-full px-4",
             active
               ? "bg-white font-bold text-foreground shadow-[0_2px_10px_rgba(0,0,0,0.07)]"
               : "font-normal text-(--sidebar-muted) hover:bg-white/70",

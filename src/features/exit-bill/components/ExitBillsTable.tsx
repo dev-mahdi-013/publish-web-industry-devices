@@ -12,7 +12,7 @@ import { PlateBadge } from "./PlateBadge";
 const badgeClassName =
   "inline-flex items-center gap-1 rounded-full bg-(--dash-meta-chip) px-2 py-1 text-sm text-(--dash-muted) lg:text-xs";
 
-function DateBadges({ row }: { row: ExitBillRow }) {
+export function DateBadges({ row }: { row: ExitBillRow }) {
   return (
     // The min width keeps the «تاریخ صدور» column wide enough for both chips instead of clipping them.
     <span className="flex min-w-[170px] items-center gap-2 whitespace-nowrap">

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Modal } from "@heroui/react";
+import { Button, Modal } from "@heroui/react";
 import calendarIconUrl from "@/assets/images/icons/calendar.svg";
 import clockIconUrl from "@/assets/images/icons/clock.svg";
 import type { ExitBillRow } from "../data";
@@ -52,12 +52,22 @@ function DateValue({ date, time }: { date: string; time: string }) {
 export function ExitBillDetailDialog({
   row: listRow,
   onOpenChange,
+  guard = false,
+  actionLabel,
+  actionTone = "accept",
+  isActionPending = false,
+  onAction,
 }: {
   row: ExitBillRow | null;
   onOpenChange: (isOpen: boolean) => void;
+  guard?: boolean;
+  actionLabel?: string;
+  actionTone?: "accept" | "undo";
+  isActionPending?: boolean;
+  onAction?: () => void;
 }) {
   // The list row shows at once; the bill's own record fills in whatever the list did not carry.
-  const row = useExitBillInfo(listRow);
+  const row = useExitBillInfo(listRow, guard);
 
   return (
     <Modal.Backdrop
@@ -76,6 +86,17 @@ export function ExitBillDetailDialog({
           <Modal.CloseTrigger className="start-auto end-4 top-4 min-[640px]:end-6 min-[640px]:top-6" />
 
           <Modal.Body className="flex flex-col gap-6 p-0">
+            {onAction && actionLabel ? (
+              <Button
+                className="me-10"
+                isDisabled={isActionPending}
+                variant={actionTone === "undo" ? "danger" : "primary"}
+                onPress={onAction}
+              >
+                {isActionPending ? "در حال انجام..." : actionLabel}
+              </Button>
+            ) : null}
+
             <span className="flex items-center gap-2 pt-1 text-sm leading-none font-medium text-(--dash-eyebrow)">
               <span className="size-1.5 rounded-full bg-(--dash-eyebrow)" />
               جزئیات قبض خروج

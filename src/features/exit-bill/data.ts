@@ -5,6 +5,13 @@ export type { PlateValue };
 
 export const EXIT_BILL_PAGE_SIZE = BILL_PAGE_SIZE;
 
+export const guardExitBillTabs = [
+  { id: "pending", label: "در انتظار تایید" },
+  { id: "accepted", label: "تایید شده‌ها" },
+] as const;
+
+export type GuardExitBillTab = (typeof guardExitBillTabs)[number]["id"];
+
 /** `carModel` codes of an exit bill. */
 export const carModelLabels: Record<number, string> = {
   // سواری و شخصی

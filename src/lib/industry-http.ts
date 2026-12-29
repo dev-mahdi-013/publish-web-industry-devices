@@ -15,6 +15,11 @@ const messages: Record<string, string> = {
   "lands management locked until poll end": "مدیریت اراضی تا پایان انتخابات قفل است",
   "invoice not found": "فاکتور پیدا نشد",
   "no exit bill found with this id": "قبض خروجی با این شناسه پیدا نشد",
+  "exit bill not found or you not access to it":
+    "قبض خروج پیدا نشد یا به آن دسترسی ندارید",
+  "this exit bill not allowed to confirmation": "امکان تایید این قبض خروج وجود ندارد",
+  "this exit bill not allowed to undo confirmation":
+    "امکان لغو تایید این قبض خروج وجود ندارد",
   "no safety data found for this company in land":
     "برای این شرکت در این زمین اطلاعات وضعیت ایمنی ثبت نشده است",
   "letter not found": "نامه پیدا نشد",

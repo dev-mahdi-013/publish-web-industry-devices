@@ -119,15 +119,13 @@ const toRow = (item: ApiExitBill, index: number): ExitBillRow => {
   };
 };
 
-/**
- * One page of the exit bills of the town; the search runs on the server through `searchKeyword`.
- */
-export async function fetchExitBills(
-  page = 1,
-  searchKeyword = "",
+async function fetchExitBillsByPath(
+  path: string,
+  page: number,
+  searchKeyword: string,
 ): Promise<Paginated<ExitBillRow>> {
   const result = await industryPage<ApiExitBill, Omit<ExitBillRow, "id">>(
-    "/tb/exitBills/read",
+    path,
     { page, searchKeyword: searchKeyword.trim() || undefined },
     (item) => {
       const { id: _id, ...row } = toRow(item, 0);
@@ -135,7 +133,6 @@ export async function fetchExitBills(
     },
   );
 
-  // The row id stays unique across the pages the pager and the mobile feed read.
   const offset = (result.page - 1) * (result.pageSize || result.items.length);
 
   return {
@@ -144,12 +141,33 @@ export async function fetchExitBills(
   };
 }
 
-/** `GET /tb/exitBills/:id/readInfo`: the full record of one bill, for the details dialog. */
-export async function fetchExitBillInfo(row: ExitBillRow): Promise<ExitBillRow> {
-  const item = await industryHttp<ApiExitBill>(`/tb/exitBills/${row.apiId}/readInfo`);
+/**
+ * One page of the exit bills of the town; the search runs on the server through `searchKeyword`.
+ */
+export async function fetchExitBills(
+  page = 1,
+  searchKeyword = "",
+): Promise<Paginated<ExitBillRow>> {
+  return fetchExitBillsByPath("/tb/exitBills/read", page, searchKeyword);
+}
+
+export async function fetchGuardExitBills(
+  page = 1,
+  searchKeyword = "",
+): Promise<Paginated<ExitBillRow>> {
+  return fetchExitBillsByPath("/guard/exitBills/read", page, searchKeyword);
+}
+
+export async function fetchGuardAcceptedExitBills(
+  page = 1,
+  searchKeyword = "",
+): Promise<Paginated<ExitBillRow>> {
+  return fetchExitBillsByPath("/guard/exitBills/readRecentAccepted", page, searchKeyword);
+}
+
+function applyExitBillInfo(row: ExitBillRow, item: ApiExitBill): ExitBillRow {
   const info = toRow({ ...item, _id: item?._id ?? row.apiId }, row.id);
 
-  // The info may leave out what the list already showed, so an empty value keeps the row's.
   const pick = <K extends keyof ExitBillRow>(key: K): ExitBillRow[K] => {
     const value = info[key];
     return value === EMPTY || value === "" ? row[key] : value;
@@ -172,4 +190,23 @@ export async function fetchExitBillInfo(row: ExitBillRow): Promise<ExitBillRow> 
     status: info.status.label === EMPTY ? row.status : info.status,
     plate: info.plate.first ? info.plate : row.plate,
   };
+}
+
+/** `GET /tb/exitBills/:id/readInfo`: the full record of one bill, for the details dialog. */
+export async function fetchExitBillInfo(row: ExitBillRow): Promise<ExitBillRow> {
+  const item = await industryHttp<ApiExitBill>(`/tb/exitBills/${row.apiId}/readInfo`);
+  return applyExitBillInfo(row, item);
+}
+
+export async function fetchGuardExitBillInfo(row: ExitBillRow): Promise<ExitBillRow> {
+  const item = await industryHttp<ApiExitBill>(`/guard/exitBills/${row.apiId}/info`);
+  return applyExitBillInfo(row, item);
+}
+
+export async function acceptGuardExitBill(apiId: string): Promise<void> {
+  await industryHttp<unknown>(`/guard/exitBills/${apiId}/accept`, { method: "POST" });
+}
+
+export async function undoGuardExitBillAccept(apiId: string): Promise<void> {
+  await industryHttp<unknown>(`/guard/exitBills/${apiId}/undoAccept`, { method: "POST" });
 }

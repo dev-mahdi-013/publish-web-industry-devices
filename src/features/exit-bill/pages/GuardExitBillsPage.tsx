@@ -1,0 +1,147 @@
+import { useState } from "react";
+import { Spinner } from "@heroui/react";
+import { getErrorMessage } from "@/lib/http";
+import { FeedLoader } from "@/shared/components/MobileFeed";
+import { SearchField } from "@/shared/components/SearchField";
+import { SegmentedTabs } from "@/shared/components/SegmentedTabs";
+import { SimplePagination } from "@/shared/components/SimplePagination";
+import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
+import { useUrlPage, useUrlTab } from "@/shared/hooks/useUrlState";
+import {
+  pageRowsOf,
+  useServerFeed,
+  useServerPager,
+} from "@/shared/hooks/useServerPagination";
+import { ExitBillDetailDialog } from "../components/ExitBillDetailDialog";
+import { GuardExitBillCard, GuardExitBillsTable } from "../components/GuardExitBillsTable";
+import { guardExitBillTabs, type ExitBillRow } from "../data";
+import { useGuardExitBillAction, useGuardExitBills } from "../hooks/useExitBills";
+
+/** «لیست قبض های خروج» of the guard: pending bills and the recently accepted ones. */
+export function GuardExitBillsPage() {
+  const [tab, setTab] = useUrlTab("tab", guardExitBillTabs, "pending");
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useUrlPage();
+  const [selected, setSelected] = useState<ExitBillRow | null>(null);
+
+  const trimmedQuery = query.trim();
+  const delayedQuery = useDebouncedValue(trimmedQuery);
+  const debouncedQuery = trimmedQuery.length >= 3 ? delayedQuery : "";
+
+  const list = useGuardExitBills(tab, debouncedQuery);
+  const pager = useServerPager(list, page, setPage);
+  const feed = useServerFeed(list);
+  const action = useGuardExitBillAction();
+
+  const pageRows = pageRowsOf(list, page);
+  const isAccepted = tab === "accepted";
+  const actionLabel = isAccepted ? "لغو تایید" : "تایید قبض";
+
+  const handleAction = () => {
+    if (!selected) return;
+    action.mutate(
+      { row: selected, tab },
+      {
+        onSuccess: () => setSelected(null),
+      },
+    );
+  };
+
+  return (
+    <div className="flex flex-col gap-5 pb-6">
+      <section className="rounded-[26px] bg-(--dash-panel-surface) p-4 lg:p-6">
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+            <h1 className="flex items-center gap-2 whitespace-nowrap text-body font-medium text-(--dash-ink)">
+              <span className="size-2 rounded-full bg-(--dash-muted-faint)" />
+              لیست قبض های خروج
+            </h1>
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <SegmentedTabs
+                className="sm:w-[245px]"
+                items={guardExitBillTabs}
+                value={tab}
+                onChange={(next) => {
+                  setTab(next);
+                  setSelected(null);
+                }}
+              />
+              <SearchField
+                className="w-full sm:w-[300px] 2xl:w-[340px]"
+                isCompactText
+                isSoft
+                placeholder="جست و جو"
+                value={query}
+                onChange={(value) => {
+                  setQuery(value);
+                  setPage(1);
+                }}
+              />
+            </div>
+          </div>
+
+          {list.isLoading ? (
+            <div className="flex items-center justify-center gap-2 rounded-2xl bg-(--dash-track) px-4 py-10 text-label text-(--dash-muted)">
+              <Spinner size="sm" />
+              در حال دریافت قبض های خروج...
+            </div>
+          ) : list.isError ? (
+            <p className="rounded-2xl bg-(--dash-track) px-4 py-10 text-center text-label text-(--dash-muted)">
+              {getErrorMessage(list.error, "دریافت قبض های خروج انجام نشد")}
+            </p>
+          ) : list.rows.length === 0 ? (
+            <p className="rounded-2xl bg-(--dash-track) px-4 py-10 text-center text-label text-(--dash-muted)">
+              {isAccepted
+                ? "قبض تایید شده‌ای با این مشخصات پیدا نشد."
+                : "قبضی در انتظار تایید با این مشخصات پیدا نشد."}
+            </p>
+          ) : (
+            <>
+              <div className="hidden lg:block">
+                <GuardExitBillsTable
+                  actionLabel={actionLabel}
+                  rows={pageRows}
+                  onView={setSelected}
+                />
+              </div>
+
+              <div className="flex flex-col gap-3 lg:hidden">
+                {list.rows.map((row) => (
+                  <GuardExitBillCard
+                    key={row.id}
+                    actionLabel={actionLabel}
+                    row={row}
+                    onView={setSelected}
+                  />
+                ))}
+
+                {feed.hasMore && (
+                  <FeedLoader isLoading={feed.isLoadingMore} sentinelRef={feed.sentinelRef} />
+                )}
+              </div>
+            </>
+          )}
+
+          {list.rows.length > 0 && (
+            <div className="hidden px-2 lg:block">
+              <SimplePagination {...pager} />
+            </div>
+          )}
+        </div>
+      </section>
+
+      <ExitBillDetailDialog
+        actionLabel={actionLabel}
+        actionTone={isAccepted ? "undo" : "accept"}
+        guard
+        isActionPending={action.isPending}
+        row={selected}
+        onAction={selected ? handleAction : undefined}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setSelected(null);
+        }}
+      />
+    </div>
+  );
+}

@@ -127,6 +127,15 @@ function ElectionsIcon() {
   );
 }
 
+function RestrictedIcon() {
+  return (
+    <svg {...iconProps}>
+      <circle cx="12" cy="12" r="8.8" />
+      <path d="m6 6 12 12" />
+    </svg>
+  );
+}
+
 function FormulaIcon() {
   return (
     <svg {...iconProps}>
@@ -150,8 +159,8 @@ export const technicalNavItems: NavItem[] = [
 /** The menu of the guard supervisor and guard, in the order and labels of the guard design. */
 export const guardNavItems: NavItem[] = [
   { to: "/guard-dashboard", label: "پیشخوان", icon: <HomeIcon /> },
-  { to: "/industrial-units", label: "واحدهای صدور شده", icon: <FactoryIcon /> },
-  { to: "/exit-bill", label: "قبض خروج", icon: <ReceiptIcon /> },
+  { to: "/limited-units", label: "واحدهای محدودشده", icon: <RestrictedIcon /> },
+  { to: "/guard-exit-bills", label: "قبض خروج", icon: <ReceiptIcon /> },
   { to: "/emergency-exit", label: "خروج اضطراری", icon: <ReceiptIcon /> },
   { to: "/deputy-correspondence", label: "مکاتبات اداری", icon: <OfficeCorrespondenceIcon /> },
 ];

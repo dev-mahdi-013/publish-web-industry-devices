@@ -1,8 +1,17 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "@heroui/react";
 import { useSessionStore } from "@/features/auth/stores/session.store";
 import { useServerList } from "@/shared/hooks/useServerPagination";
-import { fetchExitBillInfo, fetchExitBills } from "../api/exit-bill.api";
-import type { ExitBillRow } from "../data";
+import {
+  acceptGuardExitBill,
+  fetchExitBillInfo,
+  fetchExitBills,
+  fetchGuardAcceptedExitBills,
+  fetchGuardExitBillInfo,
+  fetchGuardExitBills,
+  undoGuardExitBillAccept,
+} from "../api/exit-bill.api";
+import type { ExitBillRow, GuardExitBillTab } from "../data";
 
 /** The exit bills of the town, read one page at a time from the service. */
 export function useExitBills(search = "") {
@@ -14,14 +23,53 @@ export function useExitBills(search = "") {
 }
 
 /** The full record of one exit bill; the list row keeps the dialog filled until it arrives. */
-export function useExitBillInfo(row: ExitBillRow | null): ExitBillRow | null {
+export function useExitBillInfo(
+  row: ExitBillRow | null,
+  guard = false,
+): ExitBillRow | null {
   const roleId = useSessionStore((state) => state.activeRoleId);
 
   const query = useQuery({
-    queryKey: ["industry", "exit-bill-info", row?.apiId, roleId],
-    queryFn: () => fetchExitBillInfo(row as ExitBillRow),
+    queryKey: [
+      "industry",
+      guard ? "guard-exit-bill-info" : "exit-bill-info",
+      row?.apiId,
+      roleId,
+    ],
+    queryFn: () =>
+      guard ? fetchGuardExitBillInfo(row as ExitBillRow) : fetchExitBillInfo(row as ExitBillRow),
     enabled: Boolean(row?.apiId),
   });
 
   return query.data ?? row;
+}
+
+export function useGuardExitBills(tab: GuardExitBillTab, search = "") {
+  const roleId = useSessionStore((state) => state.activeRoleId);
+  const searchTerm = search.trim();
+  const apiSearch = searchTerm.length >= 3 ? searchTerm : "";
+
+  return useServerList(["industry", "guard-exit-bills", roleId, tab, apiSearch], (page) =>
+    tab === "accepted"
+      ? fetchGuardAcceptedExitBills(page, apiSearch)
+      : fetchGuardExitBills(page, apiSearch),
+  );
+}
+
+export function useGuardExitBillAction() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ row, tab }: { row: ExitBillRow; tab: GuardExitBillTab }) =>
+      tab === "accepted"
+        ? undoGuardExitBillAccept(row.apiId)
+        : acceptGuardExitBill(row.apiId),
+    onSuccess: (_, { row, tab }) => {
+      queryClient.invalidateQueries({ queryKey: ["industry", "guard-exit-bills"] });
+      queryClient.invalidateQueries({
+        queryKey: ["industry", "guard-exit-bill-info", row.apiId],
+      });
+      toast.success(tab === "accepted" ? "تایید قبض لغو شد" : "قبض خروج تایید شد");
+    },
+  });
 }

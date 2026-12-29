@@ -11,6 +11,7 @@ export function FormulaVariableRow({
   value,
   onValue,
   readOnly,
+  isDisabled,
 }: {
   variable: BuilderVariable;
   isSelected: boolean;
@@ -20,6 +21,7 @@ export function FormulaVariableRow({
   value: string;
   onValue: (value: string) => void;
   readOnly: boolean;
+  isDisabled: boolean;
 }) {
   if (variable.kind === "toggle") {
     return (
@@ -61,12 +63,18 @@ export function FormulaVariableRow({
   }
 
   return (
-    <div className="flex items-center gap-2 rounded-[9px] px-1.5 py-1.5 transition-colors hover:bg-[#F7F7FA]">
+    <div
+      className={cn(
+        "flex items-center gap-2 rounded-[9px] px-1.5 py-1.5 transition-colors hover:bg-[#F7F7FA]",
+        isDisabled && "opacity-40",
+      )}
+    >
       <span className="w-[128px] shrink-0 text-[10.5px] leading-4 text-[#71717A]">{variable.label}</span>
       <Button
         preventFocusOnPress
         className="h-auto min-w-0 flex-1 cursor-text justify-start rounded-md bg-transparent p-0 text-[11px] font-medium text-[#2F80ED] hover:bg-transparent"
         dir="ltr"
+        isDisabled={isDisabled}
         variant="ghost"
         onPress={onSelect}
       >
@@ -77,6 +85,8 @@ export function FormulaVariableRow({
         className={cn(
           "h-7 w-16 shrink-0 rounded-[41px] border border-[#ECECEF] bg-[#F1F1F4] px-2 text-left text-[10px] font-medium text-[#3F3F46] outline-none focus:bg-white [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
         )}
+        disabled={isDisabled}
+        readOnly={variable.kind === "computed"}
         type="number"
         value={value}
         onChange={(e) => onValue(e.target.value)}

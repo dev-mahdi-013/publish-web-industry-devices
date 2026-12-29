@@ -2,6 +2,8 @@ import type { FormulaTabId } from "./data";
 
 export type BuilderVariable =
   | { kind: "number"; count: number; name: string; label: string }
+  // Read-only: the value comes from the engine. `source` is the formula that must be valid first.
+  | { kind: "computed"; name: string; label: string; source?: string }
   | { kind: "toggle"; name: string; label: string; defaultOn?: boolean };
 
 export type BuilderConfig = {
@@ -31,7 +33,7 @@ export const defaultFormulas: Record<FormulaTabId, Record<string, string>> = {
     waterUsageCost: "IF(water_usage > permitted_water_usage, permitted_water_usage * 180000, water_usage * 180000)",
     excessWaterUsageCost: "excess_water_usage * 1080000",
     netOurSub: "(land_meterage / 3000000) * 240000000",
-    humanWaste: "(person_count * 30 * 10) / 1000",
+    humanWaste: "(person_count * 30 * 10) / 1000.0",
     industrialWaste: "ROUND(water_usage / 2.5, 0)",
     humanWasteCost: "(human_waste * 180000)",
     industrialWasteCost: "(industrial_waste * 180000)",
@@ -53,19 +55,20 @@ export const builderConfigs: Record<FormulaTabId, BuilderConfig> = {
     formulaTitles: ["فرمول امتیاز ریسک", "فرمول آب‌بها"],
     variables: [
       { kind: "number", count: 4, name: "water_usage", label: "مصرف آب" },
-      { kind: "number", count: 3, name: "permitted_water_usage", label: "حداقل مصرف مجاز آب" },
+      { kind: "number", count: 3, name: "permitted_water_usage", label: "حداکثر مصرف مجاز آب" },
       { kind: "number", count: 2, name: "branch_size", label: "سایز انشعاب" },
       { kind: "number", count: 5, name: "person_count", label: "تعداد پرسنل" },
       { kind: "number", count: 3, name: "land_meterage", label: "متراژ زمین" },
       { kind: "number", count: 2, name: "warn_count", label: "تعداد اخطار" },
-      { kind: "number", count: 5, name: "excess_water_usage", label: "مصرف مازاد آب" },
-      { kind: "number", count: 3, name: "net_our_sub", label: "آب‌بهای نگهداری شبکه" },
-      { kind: "number", count: 3, name: "human_waste", label: "تولید پساب انسانی" },
-      { kind: "number", count: 3, name: "industrial_waste", label: "تولید پساب صنعتی" },
-      { kind: "number", count: 3, name: "human_waste_cost", label: "هزینه دفع پساب انسانی" },
-      { kind: "number", count: 3, name: "sewage_sum_month_cost", label: "جمع هزینه فاضلاب" },
-      { kind: "number", count: 3, name: "pollution_fines", label: "جریمه آلودگی" },
-      { kind: "number", count: 3, name: "water_sewage_final_cost", label: "مبلغ نهایی آب و فاضلاب" },
+      { kind: "computed", name: "excess_water_usage", label: "مصرف مازاد آب" },
+      { kind: "computed", name: "net_our_sub", label: "آبونمان نگهداری شبکه", source: "netOurSub" },
+      { kind: "computed", name: "human_waste", label: "تولید پساب انسانی", source: "humanWaste" },
+      { kind: "computed", name: "industrial_waste", label: "تولید پساب صنعتی", source: "industrialWaste" },
+      { kind: "computed", name: "human_waste_cost", label: "هزینه دفع پساب انسانی", source: "humanWasteCost" },
+      { kind: "computed", name: "industrial_waste_cost", label: "هزینه دفع پساب صنعتی", source: "industrialWasteCost" },
+      { kind: "computed", name: "sewage_sum_month_cost", label: "جمع هزینه فاضلاب", source: "industrialWasteCost" },
+      { kind: "computed", name: "pollution_fines", label: "جریمه آلایندگی", source: "pollutionFines" },
+      { kind: "computed", name: "water_sewage_final_cost", label: "مبلغ نهایی آب و فاضلاب", source: "pollutionFines" },
     ],
   },
   waste: {

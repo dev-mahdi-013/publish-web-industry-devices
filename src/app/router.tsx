@@ -151,12 +151,22 @@ export const router = createBrowserRouter([
                 lazy: async () => ({ Component: (await pages.ExitBillPage()).ExitBillPage }),
               },
               {
+                path: "/guard-exit-bills",
+                lazy: async () => ({
+                  Component: (await pages.GuardExitBillsPage()).GuardExitBillsPage,
+                }),
+              },
+              {
                 path: "/safety-status",
                 lazy: async () => ({ Component: (await pages.SafetyStatusPage()).SafetyStatusPage }),
               },
               {
                 path: "/industrial-units",
                 lazy: async () => ({ Component: (await pages.IndustrialUnitsPage()).IndustrialUnitsPage }),
+              },
+              {
+                path: "/limited-units",
+                lazy: async () => ({ Component: (await pages.LimitedUnitsPage()).LimitedUnitsPage }),
               },
               {
                 element: (

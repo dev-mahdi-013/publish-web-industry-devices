@@ -9,20 +9,20 @@ import { tokenize } from "../components/FormulaPreview";
 import { FormulaSaveBar } from "../components/FormulaSaveBar";
 import { FormulaSidebar } from "../components/FormulaSidebar";
 import { type FormulaTabId } from "../data";
-import { checkFormula, loadFormulaEvaluator, type FormulaCheck } from "../evaluate";
+import { checkFormula, evaluateWater, loadFormulaEvaluator, type WaterCheck } from "../evaluate";
 
 const fields: Record<FormulaTabId, [key: string, title: string][]> = {
   water: [
-    ["ourSub", "فرمول امتیاز ریسک"],
-    ["waterUsageCost", "فرمول آب‌بها"],
-    ["excessWaterUsageCost", "فرمول مصرف مازاد"],
-    ["netOurSub", "فرمول هزینه نگهداری شبکه"],
-    ["humanWaste", "فرمول پساب انسانی"],
-    ["industrialWaste", "فرمول پساب صنعتی"],
-    ["humanWasteCost", "فرمول هزینه دفع پساب انسانی"],
-    ["industrialWasteCost", "فرمول هزینه دفع پساب صنعتی"],
-    ["pollutionFines", "فرمول جریمه آلایندگی"],
-    ["tax", "فرمول مالیات"],
+    ["ourSub", "آبونمان"],
+    ["waterUsageCost", "هزینه مصرف آب"],
+    ["excessWaterUsageCost", "هزینه مازاد مصرف آب"],
+    ["netOurSub", "آبونمان نگهداری شبکه"],
+    ["humanWaste", "تولید پساب انسانی"],
+    ["industrialWaste", "تولید پساب صنعتی"],
+    ["humanWasteCost", "هزینه پساب انسانی"],
+    ["industrialWasteCost", "هزینه پساب صنعتی"],
+    ["pollutionFines", "جریمه آلایندگی"],
+    ["tax", "مالیات و عوارض ارزش افزوده"],
   ],
   waste: [
     ["garbageCost", "فرمول هزینه زباله"],
@@ -90,14 +90,25 @@ function Builder({ type, recordId }: { type: FormulaTabId; recordId?: string }) 
     };
   }, []);
 
-  const checks: ({ key: string; title: string } & FormulaCheck)[] =
+  const water = type === "water" && engineReady ? evaluateWater(formulas, values) : null;
+  const checks: ({ key: string; title: string; lockedBy?: string } & WaterCheck)[] =
     fields[type].map(([key, title]) => ({
       key,
       title,
-      ...(engineReady
-        ? checkFormula(type, key, formulas[key] ?? "", formulas, values)
-        : {}),
+      ...(!engineReady
+        ? {}
+        : type === "water"
+          ? water?.checks[key as keyof NonNullable<typeof water>["checks"]]
+          : checkFormula(type, key, formulas[key] ?? "", values)),
     }));
+  if (type === "water") {
+    // A formula stays disabled until every formula before it is valid.
+    checks.forEach((check, index) => {
+      const blocker = checks.slice(0, index).find((previous) => !previous.valid);
+      if (blocker) check.lockedBy = blocker.title;
+    });
+  }
+  const validKeys = new Set(checks.filter((c) => c.valid).map((c) => c.key));
   const ready = engineReady && checks.every((c) => c.valid);
 
   const setFormula = (key: string, text: string) => {
@@ -236,6 +247,8 @@ function Builder({ type, recordId }: { type: FormulaTabId; recordId?: string }) 
           variables={config.variables}
           usedNames={usedNames}
           numbers={numbers}
+          derived={water?.derived ?? {}}
+          validKeys={validKeys}
           readOnly={readOnly}
           onInsert={insert}
           onRemoveVariable={removeVariable}
@@ -243,7 +256,7 @@ function Builder({ type, recordId }: { type: FormulaTabId; recordId?: string }) 
         />
 
         <div className="flex flex-col gap-4 xl:h-full xl:min-h-0 xl:overflow-y-auto xl:pe-1">
-          {checks.map(({ key, title, valid, result, error }) => (
+          {checks.map(({ key, title, valid, result, outputs, error, lockedBy }) => (
             <FormulaCard
               key={key}
               title={title}
@@ -254,6 +267,8 @@ function Builder({ type, recordId }: { type: FormulaTabId; recordId?: string }) 
               isActive={active === key}
               valid={valid}
               result={result}
+              outputs={outputs}
+              lockedBy={lockedBy}
               error={error}
               onFocus={() => focusCard(key)}
               onToggleExpanded={() => setExpanded((previous) => ({ ...previous, [key]: !previous[key] }))}

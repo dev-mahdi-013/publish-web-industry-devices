@@ -21,6 +21,8 @@ export function FormulaSidebar({
   variables,
   usedNames,
   numbers,
+  derived,
+  validKeys,
   readOnly,
   onInsert,
   onRemoveVariable,
@@ -29,6 +31,8 @@ export function FormulaSidebar({
   variables: BuilderVariable[];
   usedNames: Set<string>;
   numbers: Record<string, string>;
+  derived: Record<string, number>;
+  validKeys: Set<string>;
   readOnly: boolean;
   onInsert: (token: string) => void;
   onRemoveVariable: (name: string) => void;
@@ -105,7 +109,16 @@ export function FormulaSidebar({
                 key={variable.name}
                 isOn={usedNames.has(variable.name)}
                 isSelected={variable.kind === "toggle" && usedNames.has(variable.name)}
-                value={numbers[variable.name] ?? ""}
+                value={
+                  variable.kind === "computed"
+                    ? String(derived[variable.name] ?? "")
+                    : (numbers[variable.name] ?? "")
+                }
+                isDisabled={
+                  variable.kind === "computed" &&
+                  variable.source !== undefined &&
+                  !validKeys.has(variable.source)
+                }
                 variable={variable}
                 onSelect={() => onInsert(variable.name)}
                 onRemove={() => onRemoveVariable(variable.name)}
