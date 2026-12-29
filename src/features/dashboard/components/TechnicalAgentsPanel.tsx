@@ -1,5 +1,5 @@
 import { AddCircleIcon } from "@solar-icons/react/linear/add-circle";
-import { Button, Spinner } from "@heroui/react";
+import { Button, Modal, Spinner } from "@heroui/react";
 import { useEffect, useRef, useState } from "react";
 import { useActiveRole } from "@/features/office-automation/hooks/useOfficeLetters";
 import { getErrorMessage } from "@/lib/http";
@@ -38,6 +38,8 @@ export function TechnicalAgentsPanel() {
   const removeAgentMutation = useRemoveTechnicalAgent();
   const [isAddOpen, setAddOpen] = useState(false);
   const [viewingAgent, setViewingAgent] = useState<TechnicalAgentRecord | null>(null);
+  const [confirmingRemove, setConfirmingRemove] = useState<TechnicalAgentRecord | null>(null);
+  const [isRemoving, setRemoving] = useState(false);
   const [page, setPage] = useUrlPage();
   const [mobileCount, setMobileCount] = useState(PAGE_SIZE);
   const [isLoadingMore, setLoadingMore] = useState(false);
@@ -48,6 +50,19 @@ export function TechnicalAgentsPanel() {
   const pageItems = agents.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const mobileItems = agents.slice(0, mobileCount);
   const hasMoreOnMobile = mobileCount < agents.length;
+
+  const removeAgent = async () => {
+    if (!confirmingRemove) return;
+    try {
+      setRemoving(true);
+      await removeAgentMutation.mutateAsync(confirmingRemove);
+      setConfirmingRemove(null);
+    } catch {
+      // The mutation's onError already shows the backend message.
+    } finally {
+      setRemoving(false);
+    }
+  };
 
 
   useEffect(() => {
@@ -120,7 +135,7 @@ export function TechnicalAgentsPanel() {
             <TechnicalAgentsTable
               agents={pageItems}
               isGuard={isGuard}
-              onRemove={(agent) => void removeAgentMutation.mutateAsync(agent).catch(() => undefined)}
+              onRemove={setConfirmingRemove}
               onView={setViewingAgent}
             />
           </div>
@@ -147,7 +162,7 @@ export function TechnicalAgentsPanel() {
                       isDisabled={!agent.isActive}
                       size="sm"
                       variant="danger"
-                      onPress={() => void removeAgentMutation.mutateAsync(agent).catch(() => undefined)}
+                      onPress={() => setConfirmingRemove(agent)}
                     >
                       عزل
                     </Button>
@@ -190,6 +205,47 @@ export function TechnicalAgentsPanel() {
         onAdd={(agent) => addAgentMutation.mutateAsync(agent)}
         onOpenChange={setAddOpen}
       />
+
+      <Modal.Backdrop
+        isOpen={confirmingRemove !== null}
+        variant="blur"
+        onOpenChange={(open) => {
+          if (!open && !isRemoving) setConfirmingRemove(null);
+        }}
+      >
+        <Modal.Container placement="center">
+          <Modal.Dialog
+            aria-label="تایید عزل"
+            className="max-w-[420px] rounded-[24px] bg-white p-5"
+            dir="rtl"
+          >
+            <Modal.Body className="flex flex-col gap-4 p-0">
+              <p className="text-base font-medium text-(--dash-ink)">
+                {isGuard
+                  ? "آیا از عزل این نگهبان مطمئن هستید؟"
+                  : "آیا از عزل این مامور مطمئن هستید؟"}
+              </p>
+              <div className="flex items-center justify-end gap-3">
+                <Button
+                  className="rounded-full px-6"
+                  isDisabled={isRemoving}
+                  variant="secondary"
+                  onPress={() => setConfirmingRemove(null)}
+                >
+                  لغو
+                </Button>
+                <Button
+                  className="rounded-full bg-(--dash-action) px-6 text-white"
+                  isDisabled={isRemoving}
+                  onPress={removeAgent}
+                >
+                  تایید
+                </Button>
+              </div>
+            </Modal.Body>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
 
       <TechnicalViewAgentDialog
         agent={viewingAgent}

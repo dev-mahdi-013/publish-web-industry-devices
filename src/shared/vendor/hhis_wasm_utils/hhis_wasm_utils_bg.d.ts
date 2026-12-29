@@ -6,6 +6,25 @@ export function __wbindgen_generic_0000000000000001(arg0: unknown, arg1: unknown
 export function compress_to_jpeg(raw_data: Uint8Array | number[]): Uint8Array;
 export function compress_to_png(raw_data: Uint8Array | number[]): Uint8Array;
 
+export class GarbageWasteFormula {
+  constructor(garbage_count: number, waste_count: number);
+  run_garbage_cost_formula(formula: string): bigint;
+  run_waste_cost_formula(formula: string): bigint;
+  free(): void;
+}
+
+export class MonthlyServiceFormula {
+  constructor(
+    land_meterage: number,
+    is_factory: boolean,
+    is_warehouse: boolean,
+    is_workshop: boolean,
+    is_service: boolean,
+  );
+  run_monthly_service_cost_formula(formula: string): bigint;
+  free(): void;
+}
+
 export class ExcessWaterUsageCostResult {
   excess_water_usage_cost: bigint;
   water_usage_sum_cost: bigint;

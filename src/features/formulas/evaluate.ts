@@ -1,90 +1,251 @@
-export type Node =
-  | { t: "num"; v: string }
-  | { t: "var"; v: string }
-  | { t: "bin"; op: string; a: Node; b: Node }
-  | { t: "call"; fn: string; args: Node[] };
+import {
+  GarbageWasteFormula,
+  MonthlyServiceFormula,
+  WaterSewageFormula,
+  loadHhisWasm,
+} from "@/shared/vendor/hhis_wasm_utils";
+import type { FormulaTabId } from "./data";
 
-const levels = [["||"], ["&&"], ["==", "!="], ["<", "<=", ">", ">="], ["+", "-"], ["*", "/"]];
-const arity: Record<string, number> = { IF: 3, AND: 0, OR: 0, ROUND: 0, ABS: 1, SUM: 0, AVERAGE: 0 };
+export type FormulaCheck = {
+  valid?: true;
+  result?: number;
+  error?: string;
+};
 
-export function parse(source: string): Node {
-  const re = /\s*(\d+(?:\.\d*)?|[A-Za-z_]\w*|\|\||&&|==|!=|<=|>=|[-+*/<>(),])/y;
-  const tokens: string[] = [];
-  const text = source.trimEnd();
-  while (re.lastIndex < text.length) {
-    const match = re.exec(text);
-    if (!match) throw new Error("نویسه نامعتبر در فرمول");
-    tokens.push(match[1]!);
-  }
-  let i = 0;
-  const expect = (token: string) => {
-    if (tokens[i++] !== token) throw new Error(`جای «${token}» خالی است`);
-  };
-  const binary = (level: number): Node => {
-    if (level === levels.length) return unary();
-    let a = binary(level + 1);
-    while (levels[level]!.includes(tokens[i] ?? "")) {
-      const op = tokens[i++]!;
-      a = { t: "bin", op, a, b: binary(level + 1) };
-    }
-    return a;
-  };
-  const unary = (): Node => {
-    const token = tokens[i++]!;
-    if (token === "-") return { t: "bin", op: "-", a: { t: "num", v: "0" }, b: unary() };
-    if (token === "(") {
-      const inner = binary(0);
-      expect(")");
-      return inner;
-    }
-    if (/^\d/.test(token)) return { t: "num", v: token };
-    if (!/^[A-Za-z_]/.test(token)) throw new Error("فرمول ناقص است");
-    if (tokens[i] !== "(") return { t: "var", v: token };
-    i++;
-    const fn = token.toUpperCase();
-    if (!(fn in arity)) throw new Error(`تابع ناشناخته: ${token}`);
-    const args = [binary(0)];
-    while (tokens[i] === ",") {
-      i++;
-      args.push(binary(0));
-    }
-    expect(")");
-    if (arity[fn] && args.length !== arity[fn]) throw new Error(`تعداد ورودی‌های ${fn} درست نیست`);
-    return { t: "call", fn, args };
-  };
-  const tree = binary(0);
-  if (i < tokens.length) throw new Error(`«${tokens[i]}» اضافه است`);
-  return tree;
+const waterFields = [
+  "ourSub",
+  "waterUsageCost",
+  "excessWaterUsageCost",
+  "netOurSub",
+  "humanWaste",
+  "industrialWaste",
+  "humanWasteCost",
+  "industrialWasteCost",
+  "pollutionFines",
+  "tax",
+] as const;
+
+let engine: Promise<void> | null = null;
+
+export function loadFormulaEvaluator(): Promise<void> {
+  engine ??= loadHhisWasm();
+  return engine;
 }
 
-export function evaluate(node: Node, values: Record<string, number>): number {
-  if (node.t === "num") return Number(node.v);
-  if (node.t === "var") {
-    if (!(node.v in values)) throw new Error(`متغیر ناشناخته: ${node.v}`);
-    return values[node.v] ?? 0;
+const num = (value: number | undefined) =>
+  value !== undefined && Number.isFinite(value) ? value : 0;
+
+const count = (value: number | undefined) =>
+  Math.max(0, Math.round(num(value)));
+
+const bigCount = (value: number | undefined) => BigInt(count(value));
+
+const bigArg = (value: number | undefined, fallback: bigint) =>
+  value !== undefined && Number.isFinite(value)
+    ? BigInt(Math.trunc(value))
+    : fallback;
+
+function safeFree(resource: { free(): void } | null | undefined) {
+  try {
+    resource?.free();
+  } catch {
+    return;
   }
-  if (node.t === "bin") {
-    const a = evaluate(node.a, values);
-    const b = evaluate(node.b, values);
-    const ops: Record<string, number> = {
-      "+": a + b, "-": a - b, "*": a * b, "/": a / b,
-      "<": +(a < b), "<=": +(a <= b), ">": +(a > b), ">=": +(a >= b),
-      "==": +(a === b), "!=": +(a !== b), "||": +!!(a || b), "&&": +!!(a && b),
-    };
-    return ops[node.op] ?? NaN;
+}
+
+function errorMessage(error: unknown) {
+  const text = error instanceof Error ? error.message : String(error);
+  if (text.includes("RuntimeError") || text.includes("recursive use")) {
+    return "فرمول باید یک مقدار عددی برگرداند";
   }
-  const args = node.args.map((arg) => evaluate(arg, values));
-  const sum = args.reduce((total, x) => total + x, 0);
-  switch (node.fn) {
-    case "IF": return args[0] ? args[1]! : args[2]!;
-    case "AND": return +args.every(Boolean);
-    case "OR": return +args.some(Boolean);
-    case "ABS": return Math.abs(args[0]!);
-    case "SUM": return sum;
-    case "AVERAGE": return sum / args.length;
-    default: {
-      const factor = 10 ** (args[1] ?? 0);
-      return Math.round(args[0]! * factor) / factor;
+  if (text.includes("Invalid formula structure")) {
+    return "ساختار فرمول نامعتبر است؛ شاید یک عملگر اشتباه قرار گرفته باشد";
+  }
+  const wrongArgs = text.match(/WrongOperatorArgumentAmount \{ expected: (\d+), actual: (\d+) \}/);
+  if (wrongArgs) {
+    return `تعداد ورودی‌های عملگر درست نیست (${wrongArgs[2]} به جای ${wrongArgs[1]})`;
+  }
+  if (text.includes("ExpectedFixedLengthTuple")) {
+    return "تعداد ورودی‌های تابع درست نیست";
+  }
+  const unknown = text.match(/Unknown variable: (.+)/);
+  if (unknown) return `متغیر ناشناخته: ${unknown[1]}`;
+  if (text.includes("Expected a number")) {
+    return "فرمول باید یک مقدار عددی برگرداند";
+  }
+  return text
+    .replace(/^[a-z_]+_formula\s*-\s*/i, "")
+    .replace(/^Error:\s*/i, "");
+}
+
+function checkWaste(
+  field: string,
+  source: string,
+  values: Record<string, number>,
+): FormulaCheck {
+  const formula = new GarbageWasteFormula(
+    count(values.garbage_count),
+    count(values.waste_count),
+  );
+  try {
+    const result =
+      field === "garbageCost"
+        ? formula.run_garbage_cost_formula(source)
+        : formula.run_waste_cost_formula(source);
+    return { valid: true, result: Number(result) };
+  } finally {
+    safeFree(formula);
+  }
+}
+
+function checkMonthly(
+  source: string,
+  values: Record<string, number>,
+): FormulaCheck {
+  const formula = new MonthlyServiceFormula(
+    num(values.land_meterage),
+    Boolean(values.land_is_factory),
+    Boolean(values.land_is_warehouse),
+    Boolean(values.land_is_workshop),
+    Boolean(values.land_is_service),
+  );
+  try {
+    const result = formula.run_monthly_service_cost_formula(source);
+    return { valid: true, result: Number(result) };
+  } finally {
+    safeFree(formula);
+  }
+}
+
+function checkWater(
+  field: string,
+  source: string,
+  formulas: Record<string, string>,
+  values: Record<string, number>,
+): FormulaCheck {
+  const formula = new WaterSewageFormula(
+    bigCount(values.water_usage),
+    bigCount(values.permitted_water_usage),
+    num(values.branch_size),
+    num(values.person_count),
+    num(values.land_meterage),
+    num(values.warn_count),
+  );
+  const sourceFor = (key: string) =>
+    key === field ? source : formulas[key]?.trim() || "0";
+  let ourSub = 0n;
+  let waterUsageCost = 0n;
+  let excessWaterUsageCost = 0n;
+  let netOurSub = 0n;
+  let humanWaste = 0;
+  let industrialWaste = 0n;
+  let humanWasteCost = 0n;
+  let industrialWasteCost = 0n;
+  let pollutionFines = 0n;
+  let waterSewageFinalCost = 0n;
+  let result = 0;
+
+  try {
+    for (const key of waterFields) {
+      const text = sourceFor(key);
+      switch (key) {
+        case "ourSub":
+          ourSub = formula.run_our_sub_formula(text);
+          result = Number(ourSub);
+          break;
+        case "waterUsageCost":
+          waterUsageCost = formula.run_water_usage_cost_formula(text, ourSub);
+          result = Number(waterUsageCost);
+          break;
+        case "excessWaterUsageCost": {
+          const output = formula.run_excess_water_usage_cost_formula(
+            text,
+            waterUsageCost,
+          );
+          excessWaterUsageCost = output.excess_water_usage_cost;
+          result = Number(excessWaterUsageCost);
+          safeFree(output);
+          break;
+        }
+        case "netOurSub":
+          netOurSub = formula.run_net_our_sub_formula(
+            text,
+            excessWaterUsageCost,
+          );
+          result = Number(netOurSub);
+          break;
+        case "humanWaste":
+          humanWaste = formula.run_human_waste_formula(
+            text,
+            bigArg(values.net_our_sub, netOurSub),
+          );
+          result = humanWaste;
+          break;
+        case "industrialWaste":
+          industrialWaste = formula.run_industrial_waste_formula(
+            text,
+            num(values.human_waste),
+          );
+          result = Number(industrialWaste);
+          break;
+        case "humanWasteCost":
+          humanWasteCost = formula.run_human_waste_cost_formula(
+            text,
+            bigArg(values.industrial_waste, industrialWaste),
+          );
+          result = Number(humanWasteCost);
+          break;
+        case "industrialWasteCost": {
+          const output = formula.run_industrial_waste_cost_formula(
+            text,
+            bigArg(values.human_waste_cost, humanWasteCost),
+          );
+          industrialWasteCost = output.industrial_waste_cost;
+          result = Number(industrialWasteCost);
+          safeFree(output);
+          break;
+        }
+        case "pollutionFines": {
+          const output = formula.run_pollution_fines_formula(
+            text,
+            industrialWasteCost,
+          );
+          pollutionFines = output.pollution_fines;
+          waterSewageFinalCost = output.water_sewage_final_cost;
+          result = Number(pollutionFines);
+          safeFree(output);
+          break;
+        }
+        case "tax":
+          result = Number(
+            formula.run_tax_formula(
+              text,
+              bigArg(values.water_sewage_final_cost, waterSewageFinalCost),
+            ),
+          );
+          break;
+      }
+      if (key === field) break;
     }
+    return { valid: true, result };
+  } finally {
+    safeFree(formula);
+  }
+}
+
+export function checkFormula(
+  type: FormulaTabId,
+  field: string,
+  source: string,
+  formulas: Record<string, string>,
+  values: Record<string, number>,
+): FormulaCheck {
+  if (!source.trim()) return {};
+  try {
+    if (type === "waste") return checkWaste(field, source, values);
+    if (type === "monthly") return checkMonthly(source, values);
+    return checkWater(field, source, formulas, values);
+  } catch (error) {
+    return { error: errorMessage(error) };
   }
 }

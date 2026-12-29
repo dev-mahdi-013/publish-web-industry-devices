@@ -34,7 +34,9 @@ import { useUrlPage, useUrlTab } from "@/shared/hooks/useUrlState";
 import {
   useAlertBills,
   useApproveWarns,
+  useApproveWasteBills,
   useApproveWaterBills,
+  useWasteBills,
   useWaterBills,
 } from "../hooks/useFeeBills";
 import { exportWaterBills } from "../api/bills.api";
@@ -72,6 +74,7 @@ export function FeePage() {
   // let the new tab read the old text first and then read again without it: two requests.
   const debouncedQuery = trimmedQuery === "" ? "" : delayedQuery;
   const canApproveWater = isFinancial && tab === "water";
+  const canApproveWaste = isFinancial && tab === "waste";
   const waterState: BillStatusFilter | "all" =
     waterFilter === "notApproved" || waterFilter === "approved" ? waterFilter : "all";
   const waterList = useWaterBills(
@@ -99,12 +102,18 @@ export function FeePage() {
     debouncedQuery,
     !isFinancial && tab === "wastewater-alerts",
   );
+  const wasteList = useWasteBills(status, debouncedQuery, canApproveWaste);
   const approveMutation = useApproveWarns();
+  const approveWasteMutation = useApproveWasteBills();
   const approveWaterMutation = useApproveWaterBills();
   const exportFile = useExportDownload();
 
   const canApproveAlerts = !isFinancial && tab === "wastewater-alerts";
-  const activeApprove = canApproveWater ? approveWaterMutation : approveMutation;
+  const activeApprove = canApproveWater
+    ? approveWaterMutation
+    : canApproveWaste
+      ? approveWasteMutation
+      : approveMutation;
 
   const approve = () => {
     if (selected.size === 0) return;
@@ -112,7 +121,11 @@ export function FeePage() {
   };
 
   const confirmApprove = () => {
-    const rows = canApproveWater ? waterList.rows : alertsQuery.rows;
+    const rows = canApproveWater
+      ? waterList.rows
+      : canApproveWaste
+        ? wasteList.rows
+        : alertsQuery.rows;
     const ids = rows
       .filter((row) => selected.has(row.id) && row.apiId)
       .map((row) => row.apiId as string);
@@ -240,7 +253,7 @@ export function FeePage() {
                   </div>
                 )}
 
-                {canApproveAlerts && (
+                {(canApproveAlerts || canApproveWaste) && (
                   <div className="order-first w-full sm:order-none sm:w-auto sm:shrink-0">
                     <Button
                       className="h-10 w-full max-w-full rounded-full bg-(--dash-action) px-6 text-base font-medium whitespace-nowrap text-white disabled:cursor-not-allowed disabled:opacity-50 sm:w-[200px] 2xl:w-[240px]"
@@ -313,7 +326,9 @@ export function FeePage() {
               key={`${debouncedQuery}-${status}`}
               pageControl={{ page, setPage }}
               query={debouncedQuery}
+              selected={canApproveWaste ? selected : undefined}
               status={status}
+              onSelectedChange={canApproveWaste ? setSelected : undefined}
             />
           )}
         </div>
@@ -370,7 +385,13 @@ export function FeePage() {
       >
         <Modal.Container placement="center">
           <Modal.Dialog
-            aria-label={canApproveWater ? "تایید قبوض آب" : "تایید اخطارها"}
+            aria-label={
+              canApproveWater
+                ? "تایید قبوض آب"
+                : canApproveWaste
+                  ? "تایید زباله و نخاله"
+                  : "تایید اخطارها"
+            }
             className="max-w-[420px] rounded-[24px] bg-white p-5"
             dir="rtl"
           >
@@ -378,7 +399,9 @@ export function FeePage() {
               <p className="text-base font-medium text-(--dash-ink)">
                 {canApproveWater
                   ? "آیا از تایید قبوض آب انتخاب‌شده مطمئن هستید؟"
-                  : "آیا از تایید اخطارهای انتخاب‌شده مطمئن هستید؟"}
+                  : canApproveWaste
+                    ? "آیا از تایید زباله و نخاله انتخاب‌شده مطمئن هستید؟"
+                    : "آیا از تایید اخطارهای انتخاب‌شده مطمئن هستید؟"}
               </p>
               <div className="flex items-center justify-end gap-3">
                 <Button

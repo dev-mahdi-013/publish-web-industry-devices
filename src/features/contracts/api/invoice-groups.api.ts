@@ -217,7 +217,7 @@ export async function fetchGroupInvoices(
         groupId,
         invoiceType,
         page,
-        searchKeword: searchKeyword.trim() || undefined,
+        searchKeyword: searchKeyword.trim() || undefined,
         sort,
         hasAdjustment: hasAdjustment === undefined ? undefined : String(hasAdjustment),
       },

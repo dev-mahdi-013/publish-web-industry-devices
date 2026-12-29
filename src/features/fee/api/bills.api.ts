@@ -351,6 +351,7 @@ export async function fetchWasteBills(
     financial ? "/financial/garbageWaste/read" : "/tb/garbageWaste/read",
     { page, state: STATES_BY_STATUS[status][0], searchKeyword: searchKeyword.trim() || undefined },
     (item) => ({
+      apiId: item._id,
       company: landMetaOf(item).ownerName ?? landMetaOf(item).companyName ?? EMPTY,
       code: landMetaOf(item).subCodeId ?? landMetaOf(item).codeId ?? EMPTY,
       wasteCount: item.garbageCount ?? 0,
@@ -386,6 +387,16 @@ export async function fetchAlertBills(
   );
 
   return withRowIds(result);
+}
+
+/**
+ * `POST /financial/garbageWaste/updateState` approves the selected financial waste bills.
+ */
+export async function approveWasteBills(ids: string[]) {
+  return industryHttp<unknown>("/financial/garbageWaste/updateState", {
+    method: "POST",
+    body: { toState: 2, itemIds: ids },
+  });
 }
 
 /**

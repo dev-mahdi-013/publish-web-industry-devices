@@ -20,6 +20,16 @@ function loadWasm() {
   return ready;
 }
 
+export {
+  GarbageWasteFormula,
+  MonthlyServiceFormula,
+  WaterSewageFormula,
+} from "./hhis_wasm_utils_bg.js";
+
+export async function loadHhisWasm(): Promise<void> {
+  await loadWasm();
+}
+
 export async function compressToJpeg(raw: Uint8Array): Promise<Uint8Array> {
   await loadWasm();
   return bg.compress_to_jpeg(raw);

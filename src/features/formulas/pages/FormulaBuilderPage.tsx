@@ -1,20 +1,15 @@
-import { Button, Switch } from "@heroui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router";
-import { cn } from "@/lib/cn";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useParams, useSearchParams } from "react-router";
 import { readFormulas, saveFormulas } from "../api";
-import {
-  builderConfigs,
-  defaultFormulas,
-  functionNames,
-  operatorRows,
-  type BuilderVariable,
-} from "../builder-data";
-import { FormulaCanvas, tokenize } from "../components/FormulaPreview";
-import { SegmentedTabs } from "@/shared/components/SegmentedTabs";
-import { formulaTabs, type FormulaTabId } from "../data";
-import { evaluate, parse } from "../evaluate";
+import { builderConfigs, defaultFormulas } from "../builder-data";
+import { FormulaBuilderHeader } from "../components/FormulaBuilderHeader";
+import { FormulaCard } from "../components/FormulaCard";
+import { tokenize } from "../components/FormulaPreview";
+import { FormulaSaveBar } from "../components/FormulaSaveBar";
+import { FormulaSidebar } from "../components/FormulaSidebar";
+import { type FormulaTabId } from "../data";
+import { checkFormula, loadFormulaEvaluator, type FormulaCheck } from "../evaluate";
 
 const fields: Record<FormulaTabId, [key: string, title: string][]> = {
   water: [
@@ -43,112 +38,20 @@ function resolveType(id: string | undefined, query: string | null): FormulaTabId
   return raw === "waste" || raw === "monthly" ? raw : "water";
 }
 
-function PanelTitle({ children }: { children: ReactNode }) {
-  return (
-    <h2 className="flex items-center gap-1.5 text-[15px] font-bold text-[#18181B]">
-      <span className="size-1.5 shrink-0 rounded-full bg-[#636363]" />
-      {children}
-    </h2>
-  );
-}
-
-function VariableRow({
-  variable,
-  isSelected,
-  isOn,
-  onSelect,
-  onRemove,
-  onToggle,
-  value,
-  onValue,
-}: {
-  variable: BuilderVariable;
-  isSelected: boolean;
-  isOn: boolean;
-  onSelect: () => void;
-  onRemove: () => void;
-  onToggle: (isOn: boolean) => void;
-  value: string;
-  onValue: (value: string) => void;
-}) {
-  if (variable.kind === "toggle") {
-    return (
-      <div
-        className={cn(
-          "flex items-center gap-2 rounded-[9px] px-1.5 py-1.5 transition-colors",
-          isSelected ? "bg-[#F5F5F7]" : "hover:bg-[#F7F7FA]",
-        )}
-      >
-        <span className="w-[84px] shrink-0 truncate text-[10.5px] text-[#71717A]">{variable.label}</span>
-        <span className="min-w-0 flex-1 truncate text-start text-[11px] font-medium text-[#2F80ED]" dir="ltr">
-          {variable.name}
-        </span>
-        <Switch
-          aria-label={variable.label}
-          className="group shrink-0"
-          isSelected={isOn}
-          size="sm"
-          onChange={(next) => {
-            if (next) onSelect();
-            else onRemove();
-            onToggle(next);
-          }}
-        >
-          <Switch.Content>
-            <Switch.Control className="h-5 w-14 rounded-full bg-[#E4E4E7] group-data-[selected=true]:bg-[#1688E8]">
-              <Switch.Thumb className="h-4 w-4 rounded-full" />
-            </Switch.Control>
-          </Switch.Content>
-        </Switch>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex items-center gap-2 rounded-[9px] px-1.5 py-1.5 transition-colors hover:bg-[#F7F7FA]">
-      <span className="w-[84px] shrink-0 truncate text-[10.5px] text-[#71717A]">{variable.label}</span>
-      <Button
-        className="h-auto min-w-0 flex-1 cursor-text justify-start rounded-md bg-transparent p-0 text-[11px] font-medium text-[#2F80ED] hover:bg-transparent"
-        dir="ltr"
-        variant="ghost"
-        onPress={onSelect}
-      >
-        <span className="truncate">{variable.name}</span>
-      </Button>
-      <input
-        aria-label={variable.label}
-        className={cn(
-          "h-7 w-16 shrink-0 rounded-[41px] border border-[#ECECEF] bg-[#F1F1F4] text-[10px] font-medium text-[#3F3F46] outline-none focus:bg-white",
-          "text-left",
-        )}
-        type="number"
-        value={value}
-        onChange={(e) => onValue(e.target.value)}
-      />
-    </div>
-  );
-}
-
-function check(source: string, values: Record<string, number>) {
-  if (!source.trim()) return {};
-  try {
-    return { valid: true, result: evaluate(parse(source), values) };
-  } catch (error) {
-    return { error: (error as Error).message };
-  }
-}
-
 function Builder({ type, recordId }: { type: FormulaTabId; recordId?: string }) {
   const config = builderConfigs[type];
+  const isNewFormula = !recordId || recordId === "new";
   const [edits, setFormulas] = useState<Record<string, string>>({});
+  const [engineReady, setEngineReady] = useState(false);
   const queryClient = useQueryClient();
+  const readOnly = !recordId || recordId === "new" ? false : true;
   const saved = useQuery({
     queryKey: ["financial-formulas", type, recordId],
     queryFn: () => readFormulas(type, recordId),
     staleTime: 60_000,
     refetchOnWindowFocus: false,
   });
-  const isNew = !recordId || recordId === "new";
+  const isNew = isNewFormula;
   const formulas: Record<string, string> = {
     ...(isNew ? {} : defaultFormulas[type]),
     ...saved.data,
@@ -159,18 +62,43 @@ function Builder({ type, recordId }: { type: FormulaTabId; recordId?: string }) 
   const [numbers, setNumbers] = useState<Record<string, string>>(() =>
     Object.fromEntries(config.variables.map((v) => [v.name, v.kind === "number" ? String(v.count) : ""])),
   );
-  const [toggles, setToggles] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(config.variables.map((v) => [v.name, v.kind === "toggle" && !!v.defaultOn])),
-  );
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [cursor, setCursor] = useState(0);
+  const activeInputRef = useRef<HTMLDivElement>(null);
 
+  const focusActiveInput = () => {
+    activeInputRef.current?.focus();
+    requestAnimationFrame(() => activeInputRef.current?.focus());
+  };
+
+  const usedNames = new Set(fields[type].flatMap(([key]) => tokenize(formulas[key] ?? "") as string[]));
   const values = Object.fromEntries(
-    config.variables.map((v) => [v.name, v.kind === "toggle" ? Number(toggles[v.name] ?? false) : Number(numbers[v.name] ?? "")]),
+    config.variables.map((v) => [v.name, v.kind === "toggle" ? Number(usedNames.has(v.name)) : Number(numbers[v.name] ?? "")]),
   );
-  const checks = fields[type].map(([key, title]) => ({ key, title, ...check(formulas[key] ?? "", values) }));
-  const ready = checks.every((c) => c.valid);
+  useEffect(() => {
+    let active = true;
+    loadFormulaEvaluator()
+      .then(() => {
+        if (active) setEngineReady(true);
+      })
+      .catch(() => {
+        if (active) setMessage("موتور فرمول بارگذاری نشد");
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const checks: ({ key: string; title: string } & FormulaCheck)[] =
+    fields[type].map(([key, title]) => ({
+      key,
+      title,
+      ...(engineReady
+        ? checkFormula(type, key, formulas[key] ?? "", formulas, values)
+        : {}),
+    }));
+  const ready = engineReady && checks.every((c) => c.valid);
 
   const setFormula = (key: string, text: string) => {
     setFormulas((previous) => ({ ...previous, [key]: text }));
@@ -188,21 +116,22 @@ function Builder({ type, recordId }: { type: FormulaTabId; recordId?: string }) 
   };
 
   const insert = (token: string) => {
-    if (token === "()") return splice(0, ["(", ")"], at + 1);
-    if (token.endsWith("()")) {
+    if (token === "()") splice(0, ["(", ")"], at + 1);
+    else if (token.endsWith("()")) {
       const name = token.slice(0, -2);
-      return splice(0, [name, "(", ...(name === "IF" ? [",", ","] : []), ")"], at + 2);
+      splice(0, [name, "(", ...(name === "IF" ? [",", ","] : []), ")"], at + 2);
+    } else {
+      splice(0, [insertions[token] ?? token], at + 1);
     }
-    splice(0, [insertions[token] ?? token], at + 1);
+    focusActiveInput();
   };
 
-  const removeToken = (token: string) => {
-    const index = tokens.indexOf(token);
-    if (index === -1) return;
-    const next = [...tokens];
-    next.splice(index, 1);
+  const removeVariable = (name: string) => {
+    const removedBefore = tokens.slice(0, at).filter((token) => token === name).length;
+    const next = tokens.filter((token) => token !== name);
     setFormula(active, next.join(" ").replace(/(\w) \(/g, "$1(").replace(/\( /g, "(").replace(/ ([,)])/g, "$1"));
-    setCursor(index);
+    setCursor(Math.max(0, at - removedBefore));
+    focusActiveInput();
   };
 
   const focusCard = (key: string) => {
@@ -211,18 +140,71 @@ function Builder({ type, recordId }: { type: FormulaTabId; recordId?: string }) 
     setCursor(Number.MAX_SAFE_INTEGER);
   };
 
-  const onKeyDown = (event: React.KeyboardEvent) => {
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (readOnly) return;
     const { key } = event;
     const previous = tokens[at - 1] ?? "";
     const isNumber = /^\d/.test(previous);
-    if (/^[\d.]$/.test(key)) splice(isNumber ? 1 : 0, [isNumber ? previous + key : key], isNumber ? at : at + 1);
-    else if (key === "Backspace" && at > 0) {
-      if (isNumber && previous.length > 1) splice(1, [previous.slice(0, -1)], at);
-      else splice(1, [], at - 1);
-    } else if (key === "ArrowLeft") setCursor(Math.max(0, at - 1));
-    else if (key === "ArrowRight") setCursor(at + 1);
-    else return;
-    event.preventDefault();
+    if (/^[\d.]$/.test(key)) {
+      splice(isNumber ? 1 : 0, [isNumber ? previous + key : key], isNumber ? at : at + 1);
+      event.preventDefault();
+      return;
+    }
+    if (key === "Backspace" && at > 0) {
+      let nextTokens = [...tokens];
+      let newCursor = at - 1;
+      if (isNumber && previous.length > 1) {
+        nextTokens.splice(at - 1, 1, previous.slice(0, -1));
+        newCursor = at;
+      } else {
+        nextTokens.splice(at - 1, 1);
+        newCursor = at - 1;
+      }
+      setFormula(active, nextTokens.join(" ").replace(/(\w) \(/g, "$1(").replace(/\( /g, "(").replace(/ ([,)])/g, "$1"));
+      setCursor(newCursor);
+      event.preventDefault();
+      return;
+    }
+    if (key === "ArrowLeft") {
+      setCursor(Math.max(0, at - 1));
+      event.preventDefault();
+      return;
+    }
+    if (key === "ArrowRight") {
+      setCursor(at + 1);
+      event.preventDefault();
+      return;
+    }
+    const opKeys = new Set(["+", "-", "*", "/", "(", ")", ",", "<", ">", "=", "!", "&", "|"]);
+    if (opKeys.has(key)) {
+      let token = key;
+      let remove = 0;
+      if (previous === "<" && key === "=") {
+        token = "<=";
+        remove = 1;
+      } else if (previous === ">" && key === "=") {
+        token = ">=";
+        remove = 1;
+      } else if (previous === "=" && key === "=") {
+        token = "==";
+        remove = 1;
+      } else if (previous === "!" && key === "=") {
+        token = "!=";
+        remove = 1;
+      } else if (previous === "&" && key === "&") {
+        token = "&&";
+        remove = 1;
+      } else if (previous === "|" && key === "|") {
+        token = "||";
+        remove = 1;
+      } else if (key === "=") {
+        token = "==";
+      }
+      if (remove > 0) splice(remove, [token], at);
+      else splice(0, [token], at + 1);
+      event.preventDefault();
+      return;
+    }
   };
 
   const save = async () => {
@@ -240,178 +222,51 @@ function Builder({ type, recordId }: { type: FormulaTabId; recordId?: string }) 
     }
   };
 
-  const operatorButton =
-    "h-8 min-w-[42px] rounded-[8px] bg-[#EBEBEC] px-2 pt-[3px] text-[15px] font-medium text-[#18181B] hover:bg-[#E6E6EA]";
-  const functionButton =
-    "h-8 min-w-0 rounded-[8px] border border-[#EFEFF2] bg-[#F8F8F8] px-3 pt-[3px] text-[15px] font-medium text-[#18181B] hover:bg-[#ECECEF]";
-
   return (
-    <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_486px] lg:gap-6">
-      <aside className="flex flex-col gap-2.5 lg:sticky lg:top-[116px] lg:order-2 lg:max-h-[calc(100dvh-132px)]">
-        <p className="text-left text-xs text-[#62626B] lg:hidden">برای افزودن به فرمول، یک مورد را انتخاب کنید.</p>
-        <div className="flex flex-col gap-4 rounded-[16px] border border-[#F0EFF4] bg-white px-6 py-4 shadow-[0_2px_12px_rgba(30,25,60,0.035)] lg:min-h-0 lg:overflow-y-auto">
-          <section className="flex flex-col gap-2">
-            <PanelTitle>عملگرها</PanelTitle>
-            <div className="flex flex-col gap-1.5" dir="ltr">
-              {operatorRows.map((row, r) => (
-                <div key={r} className="flex justify-center gap-1.5">
-                  {row.map((token) => (
-                    <Button
-                      key={token}
-                      preventFocusOnPress
-                      className={operatorButton}
-                      variant="ghost"
-                      onPress={() => insert(token)}
-                    >
-                      {token}
-                    </Button>
-                  ))}
-                </div>
-              ))}
-            </div>
-          </section>
-          <section className="mt-2 flex flex-col gap-2">
-            <PanelTitle>توابع</PanelTitle>
-            <div className="flex flex-col gap-1.5" dir="ltr">
-              <div className="flex justify-center gap-1.5">
-                {functionNames.slice(0, 5).map((name) => (
-                  <Button
-                    key={name}
-                    preventFocusOnPress
-                    className={functionButton}
-                    variant="ghost"
-                    onPress={() => insert(name)}
-                  >
-                    {name}
-                  </Button>
-                ))}
-              </div>
-              <div className="flex justify-center gap-1.5">
-                {functionNames.slice(5).map((name) => (
-                  <Button
-                    key={name}
-                    preventFocusOnPress
-                    className={functionButton}
-                    variant="ghost"
-                    onPress={() => insert(name)}
-                  >
-                    {name}
-                  </Button>
-                ))}
-              </div>
-            </div>
-          </section>
-          <section className="mt-2 mb-2 flex flex-col gap-2 lg:min-h-52">
-            <div className="flex items-center justify-between gap-2">
-              <PanelTitle>مقادیر عوامل</PanelTitle>
-              <span className="text-[9px] text-(--dash-muted)">برای آزمایش فرمول، مقادیر را تغییر دهید.</span>
-            </div>
-            <div className="flex flex-col gap-0.5 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain">
-              {config.variables.map((variable) => (
-                <VariableRow
-                  key={variable.name}
-                  isOn={!!toggles[variable.name]}
-                  isSelected={variable.kind === "toggle" && !!toggles[variable.name]}
-                  value={numbers[variable.name] ?? ""}
-                  variable={variable}
-                  onSelect={() => insert(variable.name)}
-                  onRemove={() => removeToken(variable.name)}
-                  onToggle={(next) => setToggles((p) => ({ ...p, [variable.name]: next }))}
-                  onValue={(next) => setNumbers((p) => ({ ...p, [variable.name]: next }))}
-                />
-              ))}
-            </div>
-          </section>
-        </div>
-      </aside>
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
+      <FormulaSaveBar
+        readOnly={readOnly}
+        status={message || saved.error?.message || ""}
+        ready={ready}
+        saving={saving}
+        onSave={save}
+      />
+      <div className="grid grid-cols-1 items-start gap-5 xl:min-h-0 xl:flex-1 xl:grid-cols-[minmax(0,1fr)_486px] xl:items-stretch xl:gap-6">
+        <FormulaSidebar
+          variables={config.variables}
+          usedNames={usedNames}
+          numbers={numbers}
+          readOnly={readOnly}
+          onInsert={insert}
+          onRemoveVariable={removeVariable}
+          onNumberChange={(name, value) => setNumbers((previous) => ({ ...previous, [name]: value }))}
+        />
 
-      <div className="flex  flex-col gap-4">
-        {checks.map(({ key, title, valid, result, error }) => (
-          <article
-            key={key}
-            className={cn(
-              "flex flex-col gap-3 rounded-[16px] border bg-white p-4 shadow-[0_2px_14px_rgba(30,25,60,0.035)] transition-colors",
-              active === key ? "border-[#E5DDFB]" : "border-[#F1F0F5]",
-            )}
-            onFocus={() => focusCard(key)}
-            onClick={() => focusCard(key)}
-          >
-            <header className="flex items-center justify-between gap-3 border-b border-[#F4F2F7] pb-3">
-              <h2 className="text-[13px] font-bold text-[#292638]">{title}</h2>
-              <div className="flex shrink-0 gap-1.5 text-[10px]">
-                <Button
-                  className="h-auto min-w-0 rounded-full text-[10px] bg-[#EAF4FF] px-3 py-1.5 font-medium text-[#2F80ED] hover:bg-[#DDEBFF]"
-                  variant="ghost"
-                  onPress={() => setExpanded((p) => ({ ...p, [key]: !p[key] }))}
-                >
-                  {expanded[key] ? "نمای فشرده" : "نمای گسترده"}
-                </Button>
-                <Button
-                  className="h-auto min-w-0 rounded-full text-[10px] bg-[#FFF1F0] px-3 py-1.5 font-medium text-[#EF4444] hover:bg-[#FFE4E2]"
-                  variant="ghost"
-                  onPress={() => setFormula(key, "")}
-                >
-                  پاک کردن
-                </Button>
-              </div>
-            </header>
-            <div
-              className="flex min-w-0 items-start gap-2.5 rounded-[12px] border border-[#ECECEF] bg-white p-2.5 transition-colors focus-within:border-[#C0B8FF]"
-              dir="ltr"
-            >
-              <span className="pt-1 text-[15px] font-semibold text-[#6155E8]">fx</span>
-              <div
-                aria-label={title}
-                className="min-h-[74px] min-w-0 flex-1 outline-none"
-                role="textbox"
-                tabIndex={0}
-                onKeyDown={onKeyDown}
-              >
-                  <FormulaCanvas
-                    cursor={active === key ? at : null}
-                    expanded={!!expanded[key]}
-                    tokens={tokenize(formulas[key] ?? "")}
-                    onCursor={(index) => {
-                      setActive(key);
-                      setCursor(index);
-                    }}
-                  />
-              </div>
-            </div>
-            <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-[#F4F2F7] pt-3 text-[10px]">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {valid && (
-                  <span className="rounded-full bg-[#F8F8F8] px-3 py-1 font-medium text-[#2D7A42]">
-                    ✓ فرمول معتبر است
-                  </span>
-                )}
-                {error && (
-                  <span className="rounded-full bg-[#F8F8F8] px-3 py-1 font-medium text-[#A43532]">
-                    × فرمول نامعتبر است
-                  </span>
-                )}
-                {error && <span className="text-[10px] text-[#A1A1AA]">{error}</span>}
-              </div>
-              <span className="text-[#71717A]">
-                نتیجه محاسبه:{" "}
-                <b className="text-[12px] text-[#292638]">
-                  {result !== undefined && Number.isFinite(result) ? result.toLocaleString("fa-IR") : "—"}
-                </b>
-              </span>
-            </footer>
-          </article>
-        ))}
-        <div className="flex items-center justify-end gap-3 rounded-[14px] border border-[#F0EFF4] bg-white px-4 py-3 text-xs shadow-[0_2px_10px_rgba(30,25,60,0.025)]">
-          <span role="status" className="text-(--dash-muted)">
-            {message || saved.error?.message}
-          </span>
-          <Button
-            className="h-auto rounded-[10px] bg-[#1688E8] px-5 py-2.5 text-xs font-medium text-white shadow-sm hover:bg-[#0877D4]"
-            isDisabled={!ready || saving}
-            onPress={save}
-          >
-            {saving ? "در حال ذخیره…" : "ذخیره فرمول‌ها"}
-          </Button>
+        <div className="flex flex-col gap-4 xl:h-full xl:min-h-0 xl:overflow-y-auto xl:pe-1">
+          {checks.map(({ key, title, valid, result, error }) => (
+            <FormulaCard
+              key={key}
+              title={title}
+              source={formulas[key] ?? ""}
+              cursor={active === key ? at : null}
+              expanded={!!expanded[key]}
+              readOnly={readOnly}
+              isActive={active === key}
+              valid={valid}
+              result={result}
+              error={error}
+              onFocus={() => focusCard(key)}
+              onToggleExpanded={() => setExpanded((previous) => ({ ...previous, [key]: !previous[key] }))}
+              onClear={() => setFormula(key, "")}
+              onKeyDown={onKeyDown}
+              inputRef={active === key ? activeInputRef : undefined}
+              onCursor={(index) => {
+                if (readOnly) return;
+                setActive(key);
+                setCursor(index);
+              }}
+            />
+          ))}
         </div>
       </div>
     </div>
@@ -421,30 +276,12 @@ function Builder({ type, recordId }: { type: FormulaTabId; recordId?: string }) 
 export function FormulaBuilderPage() {
   const { id } = useParams();
   const [params] = useSearchParams();
-  const navigate = useNavigate();
   const type = resolveType(id, params.get("type"));
   const config = builderConfigs[type];
 
   return (
-    <div className="flex flex-col gap-5 pb-6 text-(--dash-ink)">
-      <header className="flex flex-col gap-3">
-        <p className="mb-2 text-[10px] text-(--dash-muted)">امور مالی / {config.title}</p>
-        <SegmentedTabs
-          className="w-full max-w-[420px] self-start"
-          items={formulaTabs}
-          value={type}
-          onChange={(next) => navigate(`/formulas/${next}`)}
-        />
-        <div className="flex flex-col gap-1">
-          <h1 className="mt-4 text-lg font-bold text-[#292638]">فرمول‌ساز</h1>
-          <div className="grid grid-cols-1 items-center lg:grid-cols-[minmax(0,1fr)_486px] lg:gap-6">
-            <p className="text-[11px] text-(--dash-muted)">
-              با انتخاب عوامل، عملگرها و توابع، فرمول خود را بسازید؛ برای ورود عدد از صفحه‌کلید استفاده کنید.
-            </p>
-            <p className="hidden text-left text-xs text-[#62626B] lg:block">برای افزودن به فرمول، یک مورد را انتخاب کنید.</p>
-          </div>
-        </div>
-      </header>
+    <div className="flex flex-col gap-5 pb-6 text-(--dash-ink) xl:h-[calc(100dvh-156px)] xl:pb-0">
+      <FormulaBuilderHeader title={config.title} />
       <Builder key={`${type}-${id ?? ""}`} recordId={id} type={type} />
     </div>
   );

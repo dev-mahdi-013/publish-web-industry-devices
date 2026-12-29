@@ -110,6 +110,7 @@ export const billRows: BillRow[] = Array.from(
 
 export type WasteBillRow = {
   id: number;
+  apiId?: string;
   company: string;
   code: string;
   wasteCount: number;

@@ -1,5 +1,13 @@
 import type { ReactNode } from "react";
 
+function formatNumberToken(token: string) {
+  const parts = token.split(".");
+  const int = parts[0] ?? "";
+  const dec = parts[1];
+  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return dec !== undefined ? `${grouped}.${dec}` : grouped;
+}
+
 const symbols: Record<string, string> = {
   "*": "×", "/": "÷", "-": "−", "==": "=", "!=": "≠", "<=": "≤", ">=": "≥", "||": "OR", "&&": "AND",
 };
@@ -79,7 +87,7 @@ export function FormulaCanvas({ tokens, cursor, expanded, onCursor }: Props) {
         continue;
       }
       i++;
-      if (/^\d/.test(token)) out.push(chip(at, "bg-[#FFF2D9] font-medium text-[#A34C00]", token));
+      if (/^\d/.test(token)) out.push(chip(at, "bg-[#FFF2D9] font-medium text-[#A34C00]", formatNumberToken(token)));
       else if (/^[A-Za-z_]/.test(token)) out.push(chip(at, "bg-[#E8EDFF] font-medium text-[#324DDE]", token));
       else out.push(chip(at, "!px-0.5 text-[15px] font-medium text-[#71717A]", symbols[token] ?? token));
     }

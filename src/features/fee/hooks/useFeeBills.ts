@@ -6,6 +6,7 @@ import { useIsFinancialAgent } from "@/shared/profile/useIsFinancialAgent";
 import { useServerList } from "@/shared/hooks/useServerPagination";
 import {
   approveWarns,
+  approveWasteBills,
   approveWaterBills,
   fetchAlertBills,
   fetchWasteBills,
@@ -47,12 +48,18 @@ export function useWaterBills(
 }
 
 /** «زباله و نخاله» rows of the bills page, read one page at a time. */
-export function useWasteBills(status: BillStatusFilter = "approved", search = "") {
+export function useWasteBills(
+  status: BillStatusFilter = "approved",
+  search = "",
+  enabled = true,
+) {
   const roleId = useSessionStore((state) => state.activeRoleId);
   const isFinancial = useIsFinancialAgent();
 
-  return useServerList(["industry", "bills", "waste", roleId, status, search], (page) =>
-    fetchWasteBills(status, search, page, isFinancial),
+  return useServerList(
+    ["industry", "bills", "waste", roleId, status, search],
+    (page) => fetchWasteBills(status, search, page, isFinancial),
+    enabled,
   );
 }
 
@@ -69,6 +76,19 @@ export function useAlertBills(
     (page) => fetchAlertBills(status, search, page),
     enabled,
   );
+}
+
+/** Approves the selected waste bills on the server, then reads the waste list again. */
+export function useApproveWasteBills() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: approveWasteBills,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["industry", "bills", "waste"] });
+      toast.success("زباله و نخاله تایید شدند");
+    },
+    onError: (error) => toast.danger(getErrorMessage(error, "تایید زباله و نخاله انجام نشد")),
+  });
 }
 
 /** Approves the selected water bills on the server, then reads the water list again. */
