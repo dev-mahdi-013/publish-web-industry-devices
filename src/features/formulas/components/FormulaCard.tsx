@@ -61,7 +61,7 @@ export function FormulaCard({
         <h2 className="text-[13px] font-bold text-[#292638]">{title}</h2>
         <div className="flex shrink-0 gap-1.5 text-[10px]">
           <Button
-            className="h-auto  rounded-full text-[10px] bg-[#EAF4FF] px-3 py-1.5 font-medium text-[#2F80ED] hover:bg-[#DDEBFF]"
+            className="h-auto min-w-0 rounded-full text-[10px] bg-[#EAF4FF] px-3 py-1.5 font-medium text-[#2F80ED] hover:bg-[#DDEBFF]"
             isDisabled={locked}
             variant="ghost"
             onPress={onToggleExpanded}
@@ -69,7 +69,7 @@ export function FormulaCard({
             {expanded ? "نمای فشرده" : "نمای گسترده"}
           </Button>
           <Button
-            className="h-auto  rounded-full text-[10px] bg-[#FFF1F0] px-3 py-1.5 font-medium text-[#EF4444] hover:bg-[#FFE4E2]"
+            className="h-auto min-w-0 rounded-full text-[10px] bg-[#FFF1F0] px-3 py-1.5 font-medium text-[#EF4444] hover:bg-[#FFE4E2]"
             isDisabled={readOnly || locked}
             variant="ghost"
             onPress={onClear}

@@ -52,11 +52,14 @@ function Builder({ type, recordId }: { type: FormulaTabId; recordId?: string }) 
     refetchOnWindowFocus: false,
   });
   const isNew = isNewFormula;
-  const formulas: Record<string, string> = {
-    ...(isNew ? {} : defaultFormulas[type]),
-    ...saved.data,
-    ...edits,
-  };
+  // Repeated "==" counts as one, for the engine, the preview and saving alike.
+  const formulas: Record<string, string> = Object.fromEntries(
+    Object.entries({
+      ...(isNew ? {} : defaultFormulas[type]),
+      ...saved.data,
+      ...edits,
+    }).map(([key, value]) => [key, value.replace(/(?<![<>!])=(?:\s*=)+/g, "==")]),
+  );
   const [active, setActive] = useState(fields[type][0]![0]);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [numbers, setNumbers] = useState<Record<string, string>>(() =>
@@ -132,7 +135,9 @@ function Builder({ type, recordId }: { type: FormulaTabId; recordId?: string }) 
       const name = token.slice(0, -2);
       splice(0, [name, "(", ...(name === "IF" ? [",", ","] : []), ")"], at + 2);
     } else {
-      splice(0, [insertions[token] ?? token], at + 1);
+      const next = insertions[token] ?? token;
+      // "=" already inserts "==", so a second press must not add another one.
+      if (next !== "==" || tokens[at - 1] !== "==") splice(0, [next], at + 1);
     }
     focusActiveInput();
   };
@@ -188,6 +193,11 @@ function Builder({ type, recordId }: { type: FormulaTabId; recordId?: string }) 
     }
     const opKeys = new Set(["+", "-", "*", "/", "(", ")", ",", "<", ">", "=", "!", "&", "|"]);
     if (opKeys.has(key)) {
+      // Typing "==" gives one operator: the first "=" already inserted it.
+      if (previous === "==" && key === "=") {
+        event.preventDefault();
+        return;
+      }
       let token = key;
       let remove = 0;
       if (previous === "<" && key === "=") {
