@@ -6,7 +6,6 @@ import { FeedLoader } from "@/shared/components/MobileFeed";
 import { SearchField } from "@/shared/components/SearchField";
 import { SegmentedTabs } from "@/shared/components/SegmentedTabs";
 import { SimplePagination } from "@/shared/components/SimplePagination";
-import { StatusFilterMenu } from "@/shared/components/StatusFilterMenu";
 import { ListToolbar } from "@/shared/components/ListToolbar";
 import {
   pageRowsOf,
@@ -18,19 +17,23 @@ import { BillCard, BillsTable } from "../components/BillsTable";
 import { WaterMeterDialog } from "@/features/contracts/components/WaterMeterDialog";
 import { WasteBillsTable } from "../components/WasteBillsTable";
 import {
-  billStatusOptions,
+  billTableStatusOptions,
+  branchSizeOptions,
   feeTabs,
   financialFeeTabs,
-  type BillStatusFilter,
   billTabLabels,
   emptyBillsMessage,
+  waterBooleanFilterOptions,
   waterSortOptions,
+  wasteSortOptions,
   type BillRow,
   type FeeTabId,
 } from "../data";
 import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
 import { useExportDownload } from "@/shared/hooks/useExportDownload";
 import { useUrlPage, useUrlTab } from "@/shared/hooks/useUrlState";
+import type { TableFilterField } from "@/shared/components/TableFilterPanel";
+import { isValidJalaliDate, jalaliToDate } from "@/lib/date";
 import {
   useAlertBills,
   useApproveWarns,
@@ -39,18 +42,63 @@ import {
   useWasteBills,
   useWaterBills,
 } from "../hooks/useFeeBills";
-import { exportWaterBills } from "../api/bills.api";
+import {
+  exportWasteBills,
+  exportWaterBills,
+  type AlertBillFilters,
+  type BillTableFilterStatus,
+} from "../api/bills.api";
 
-const waterFilterOptions = [
-  { id: "all", label: "همه" },
-  { id: "notApproved", label: "ثبت شده" },
-  { id: "approved", label: "تایید شده" },
-  { id: "excess", label: "دارای مصرف مازاد" },
-  { id: "broken", label: "کنتور خراب" },
-  { id: "reset", label: "کنتور ریست شده" },
-] as const;
+const waterFilterFields: readonly TableFilterField[] = [
+  { id: "branch", label: "سایز انشعاب", options: branchSizeOptions },
+  { id: "state", label: "وضعیت", options: billTableStatusOptions },
+  { id: "excess", label: "مصرف مازاد", options: waterBooleanFilterOptions.excess },
+  { id: "reset", label: "ریست کنتور", options: waterBooleanFilterOptions.reset },
+  { id: "broken", label: "خرابی کنتور", options: waterBooleanFilterOptions.broken },
+  { id: "date", label: "تاریخ", type: "date" },
+];
 
-type WaterFilterId = (typeof waterFilterOptions)[number]["id"];
+const wasteFilterFields: readonly TableFilterField[] = [
+  { id: "state", label: "وضعیت", options: billTableStatusOptions },
+  { id: "date", label: "تاریخ", type: "date" },
+];
+
+const alertFilterFields: readonly TableFilterField[] = [
+  { id: "state", label: "وضعیت", options: billTableStatusOptions },
+];
+
+function statusOfFilter(value: string | undefined): BillTableFilterStatus {
+  if (value === "registered") return "notApproved";
+  if (value === "approved") return "approved";
+  if (value === "applied") return "notApplied";
+  return "all";
+}
+
+function stateNumberOfFilter(value: string | undefined) {
+  if (value === "registered") return 1;
+  if (value === "approved") return 2;
+  if (value === "applied") return 3;
+  return undefined;
+}
+
+function boolOfFilter(value: string | undefined) {
+  if (value === "true") return true;
+  if (value === "false") return false;
+  return undefined;
+}
+
+function dateRangeOfFilter(value: string | undefined): { from?: number; to?: number } {
+  if (!value) return {};
+  const [fromText = "", toText = ""] = value.split("|");
+  const parse = (text: string) => {
+    if (!isValidJalaliDate(text)) return undefined;
+    const [jy = 0, jm = 0, jd = 0] = text.split("/").map(Number);
+    return jalaliToDate({ jy, jm, jd }).getTime();
+  };
+  const from = parse(fromText);
+  const toDay = parse(toText);
+  return { from, to: toDay === undefined ? undefined : toDay + 24 * 60 * 60 * 1000 - 1 };
+}
 
 /** «شهرداری صنعتی - فنی (مشاهده قبض)»: the bills recorded for every company. */
 export function FeePage() {
@@ -59,14 +107,16 @@ export function FeePage() {
   // The tab and the page live in the URL, so Back returns to the same tab of the same page.
   const [tab, setTab] = useUrlTab<FeeTabId>("tab", tabs);
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<BillStatusFilter>("notApproved");
-  const [waterFilter, setWaterFilter] = useState<WaterFilterId>("all");
+  const [waterFilters, setWaterFilters] = useState<Record<string, string>>({});
+  const [wasteFilters, setWasteFilters] = useState<Record<string, string>>({});
+  const [alertFilters, setAlertFilters] = useState<Record<string, string>>({});
   const [page, setPage] = useUrlPage();
   /** Selected rows, by their row id. */
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [meterRow, setMeterRow] = useState<BillRow | null>(null);
   const [waterSort, setWaterSort] = useState("");
+  const [wasteSort, setWasteSort] = useState("");
   // The search goes to the server after a short pause, so typing does not send a request per key.
   const trimmedQuery = query.trim();
   const delayedQuery = useDebouncedValue(trimmedQuery);
@@ -75,21 +125,25 @@ export function FeePage() {
   const debouncedQuery = trimmedQuery === "" ? "" : delayedQuery;
   const canApproveWater = isFinancial && tab === "water";
   const canApproveWaste = isFinancial && tab === "waste";
-  const waterState: BillStatusFilter | "all" =
-    waterFilter === "notApproved" || waterFilter === "approved" ? waterFilter : "all";
-  const waterList = useWaterBills(
-    canApproveWater ? waterState : status,
-    debouncedQuery,
-    tab === "water",
-    canApproveWater ? waterSort : "",
-    canApproveWater
-      ? {
-          hasExcessWaterUsage: waterFilter === "excess",
-          meterIsBroken: waterFilter === "broken",
-          meterIsReset: waterFilter === "reset",
-        }
-      : {},
-  );
+  const showBillToolbar = tab === "water" || tab === "waste";
+  const waterStatus = statusOfFilter(waterFilters.state);
+  const wasteStatus = statusOfFilter(wasteFilters.state);
+  const alertStatus = statusOfFilter(alertFilters.state);
+  const waterRange = dateRangeOfFilter(waterFilters.date);
+  const wasteRange = dateRangeOfFilter(wasteFilters.date);
+  const alertRange = dateRangeOfFilter(alertFilters.date);
+  const alertApiFilters: AlertBillFilters = {
+    branchSize: alertFilters.branch ? Number(alertFilters.branch) : undefined,
+    ...alertRange,
+    hasExcessWaterUsage: boolOfFilter(alertFilters.excess),
+  };
+  const waterList = useWaterBills(waterStatus, debouncedQuery, tab === "water", waterSort, {
+    branchSize: waterFilters.branch ? Number(waterFilters.branch) : undefined,
+    ...waterRange,
+    hasExcessWaterUsage: boolOfFilter(waterFilters.excess),
+    meterIsBroken: boolOfFilter(waterFilters.broken),
+    meterIsReset: boolOfFilter(waterFilters.reset),
+  });
   const waterPager = useServerPager(waterList, page, setPage);
   const waterFeed = useServerFeed(waterList);
 
@@ -98,17 +152,23 @@ export function FeePage() {
 
   // The alert rows are the same cached query the alerts table reads, so this costs no extra request.
   const alertsQuery = useAlertBills(
-    status,
+    alertStatus,
     debouncedQuery,
     !isFinancial && tab === "wastewater-alerts",
+    alertApiFilters,
   );
-  const wasteList = useWasteBills(status, debouncedQuery, canApproveWaste);
+  const wasteList = useWasteBills(
+    wasteStatus,
+    debouncedQuery,
+    tab === "waste",
+    wasteSort,
+    wasteRange,
+  );
   const approveMutation = useApproveWarns();
   const approveWasteMutation = useApproveWasteBills();
   const approveWaterMutation = useApproveWaterBills();
   const exportFile = useExportDownload();
 
-  const canApproveAlerts = !isFinancial && tab === "wastewater-alerts";
   const activeApprove = canApproveWater
     ? approveWaterMutation
     : canApproveWaste
@@ -118,6 +178,40 @@ export function FeePage() {
   const approve = () => {
     if (selected.size === 0) return;
     setIsConfirmOpen(true);
+  };
+
+  const downloadBills = () => {
+    if (tab === "water") {
+      void exportFile.download(
+        () =>
+          exportWaterBills({
+            financial: isFinancial,
+            state: stateNumberOfFilter(waterFilters.state),
+            searchKeyword: debouncedQuery,
+            sort: waterSort ? Number(waterSort) : undefined,
+            filters: {
+              branchSize: waterFilters.branch ? Number(waterFilters.branch) : undefined,
+              ...waterRange,
+              hasExcessWaterUsage: boolOfFilter(waterFilters.excess),
+              meterIsBroken: boolOfFilter(waterFilters.broken),
+              meterIsReset: boolOfFilter(waterFilters.reset),
+            },
+          }),
+        "water_sewage_export.xlsx",
+      );
+      return;
+    }
+    void exportFile.download(
+      () =>
+        exportWasteBills({
+          financial: isFinancial,
+          state: stateNumberOfFilter(wasteFilters.state),
+          searchKeyword: debouncedQuery,
+          sort: wasteSort ? Number(wasteSort) : undefined,
+          ...wasteRange,
+        }),
+      "garbage_waste_export.xlsx",
+    );
   };
 
   const confirmApprove = () => {
@@ -158,42 +252,30 @@ export function FeePage() {
               }}
             />
 
-            {canApproveWater ? (
+            {showBillToolbar ? (
               <div className="flex flex-wrap items-center gap-2 xl:flex-nowrap xl:shrink-0">
                 <ListToolbar
-                  filter={waterFilter}
-                  filterOptions={waterFilterOptions}
-                  sort={waterSort}
-                  sortOptions={waterSortOptions}
+                  filterFields={tab === "water" ? waterFilterFields : wasteFilterFields}
+                  filterValues={tab === "water" ? waterFilters : wasteFilters}
+                  sort={tab === "water" ? waterSort : wasteSort}
+                  sortOptions={tab === "water" ? waterSortOptions : wasteSortOptions}
                   isDownloading={exportFile.isDownloading}
-                  onDownload={() => {
-                    void exportFile.download(
-                      () =>
-                        exportWaterBills({
-                          state:
-                            waterState === "approved"
-                              ? 2
-                              : waterState === "notApproved"
-                                ? 1
-                                : undefined,
-                          searchKeyword: debouncedQuery,
-                          sort: waterSort ? Number(waterSort) : undefined,
-                          filters: {
-                            hasExcessWaterUsage: waterFilter === "excess",
-                            meterIsBroken: waterFilter === "broken",
-                            meterIsReset: waterFilter === "reset",
-                          },
-                        }),
-                      "water_sewage_export.xlsx",
-                    );
-                  }}
-                  onFilterChange={(next) => {
-                    setWaterFilter(next as WaterFilterId);
+                  onApplyFilters={(next) => {
+                    if (tab === "water") setWaterFilters(next);
+                    else setWasteFilters(next);
                     setPage(1);
                     setSelected(new Set());
                   }}
+                  onClearFilters={() => {
+                    if (tab === "water") setWaterFilters({});
+                    else setWasteFilters({});
+                    setPage(1);
+                    setSelected(new Set());
+                  }}
+                  onDownload={downloadBills}
                   onSortChange={(next) => {
-                    setWaterSort(next);
+                    if (tab === "water") setWaterSort(next);
+                    else setWasteSort(next);
                     setPage(1);
                     setSelected(new Set());
                   }}
@@ -210,60 +292,46 @@ export function FeePage() {
                     setSelected(new Set());
                   }}
                 />
+                {(canApproveWater || canApproveWaste) && (
+                  <Button
+                    className="h-9 w-full rounded-full bg-(--dash-action) px-6 text-sm font-medium whitespace-nowrap text-white disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                    isDisabled={selected.size === 0 || activeApprove.isPending}
+                    onPress={approve}
+                  >
+                    تایید کردن
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-3 2xl:shrink-0">
+                <ListToolbar
+                  filterFields={alertFilterFields}
+                  filterValues={alertFilters}
+                  panelLabel="فیلتر وضعیت"
+                  showDownload={false}
+                  showSort={false}
+                  sort=""
+                  sortOptions={[]}
+                  onApplyFilters={(next) => {
+                    setAlertFilters(next);
+                    setPage(1);
+                    setSelected(new Set());
+                  }}
+                  onClearFilters={() => {
+                    setAlertFilters({});
+                    setPage(1);
+                    setSelected(new Set());
+                  }}
+                  onDownload={() => undefined}
+                  onSortChange={() => undefined}
+                />
                 <Button
-                  className="h-9 w-full rounded-full bg-(--dash-action) px-6 text-sm font-medium whitespace-nowrap text-white disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                  className="h-10 w-full max-w-full rounded-full bg-(--dash-action) px-6 text-base font-medium whitespace-nowrap text-white disabled:cursor-not-allowed disabled:opacity-50 sm:w-[200px] 2xl:w-[240px]"
                   isDisabled={selected.size === 0 || activeApprove.isPending}
                   onPress={approve}
                 >
                   تایید کردن
                 </Button>
-              </div>
-            ) : (
-              /* On mobile the status pill drops below the search field; from sm they share a line. */
-              <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3 2xl:shrink-0">
-                <div className="order-last w-full sm:order-none sm:w-auto sm:shrink-0">
-                  <StatusFilterMenu
-                    className="w-full justify-start gap-2 sm:w-auto"
-                    options={[...billStatusOptions]}
-                    value={status}
-                    onChange={(id) => {
-                      setStatus(id as BillStatusFilter);
-                      setPage(1);
-                      setSelected(new Set());
-                    }}
-                  />
-                </div>
-
-                {/* The alerts tab has no search box: the approve button sits where the search
-                    field is in the other tabs, disabled until a row is checked. */}
-                {tab !== "wastewater-alerts" && (
-                  <div className="order-first w-full sm:order-none sm:w-auto sm:shrink-0">
-                    <SearchField
-                      className="w-full sm:w-[240px] 2xl:w-[260px]"
-                      isCompactText
-                      isSoft
-                      placeholder="جست و جو"
-                      value={query}
-                      onChange={(value) => {
-                        setQuery(value);
-                        setPage(1);
-                        setSelected(new Set());
-                      }}
-                    />
-                  </div>
-                )}
-
-                {(canApproveAlerts || canApproveWaste) && (
-                  <div className="order-first w-full sm:order-none sm:w-auto sm:shrink-0">
-                    <Button
-                      className="h-10 w-full max-w-full rounded-full bg-(--dash-action) px-6 text-base font-medium whitespace-nowrap text-white disabled:cursor-not-allowed disabled:opacity-50 sm:w-[200px] 2xl:w-[240px]"
-                      isDisabled={selected.size === 0 || activeApprove.isPending}
-                      onPress={approve}
-                    >
-                      تایید کردن
-                    </Button>
-                  </div>
-                )}
               </div>
             )}
           </div>
@@ -313,21 +381,24 @@ export function FeePage() {
             )
           ) : tab === "wastewater-alerts" ? (
             <AlertBillsTable
-              key={`${debouncedQuery}-${status}`}
+              key={`${debouncedQuery}-${alertStatus}-${alertFilters.branch ?? ""}-${alertFilters.excess ?? ""}-${alertFilters.date ?? ""}`}
+              filters={alertApiFilters}
               pageControl={{ page, setPage }}
               query={debouncedQuery}
               selected={selected}
-              status={status}
+              status={alertStatus}
               onSelectedChange={setSelected}
             />
           ) : (
             // A new query remounts the table so its own pager starts from page 1 again.
             <WasteBillsTable
-              key={`${debouncedQuery}-${status}`}
+              key={`${debouncedQuery}-${wasteStatus}-${wasteSort}-${wasteFilters.date ?? ""}`}
+              filters={wasteRange}
               pageControl={{ page, setPage }}
               query={debouncedQuery}
               selected={canApproveWaste ? selected : undefined}
-              status={status}
+              sort={wasteSort}
+              status={wasteStatus}
               onSelectedChange={canApproveWaste ? setSelected : undefined}
             />
           )}

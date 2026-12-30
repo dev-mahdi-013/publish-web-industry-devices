@@ -31,6 +31,54 @@ export const waterSortOptions = [
   { id: "8", label: "قدیمی‌ترین" },
 ] as const;
 
+/** `sort` values of `GET /financial/garbageWaste/read` (0x01..0x08). */
+export const wasteSortOptions = [
+  { id: "1", label: "تعداد زباله: زیاد به کم" },
+  { id: "2", label: "تعداد زباله: کم به زیاد" },
+  { id: "3", label: "تعداد نخاله: زیاد به کم" },
+  { id: "4", label: "تعداد نخاله: کم به زیاد" },
+  { id: "5", label: "کد تفصیلی: زیاد به کم" },
+  { id: "6", label: "کد تفصیلی: کم به زیاد" },
+  { id: "7", label: "جدیدترین" },
+  { id: "8", label: "قدیمی‌ترین" },
+] as const;
+
+/** Branch sizes the water list filters by, as the service expects them (0x01..0x09). */
+export const branchSizeOptions = [
+  { id: "1", label: "1/2\"" },
+  { id: "2", label: "3/4\"" },
+  { id: "3", label: "1\"" },
+  { id: "4", label: "1 1/4\"" },
+  { id: "5", label: "1 1/2\"" },
+  { id: "6", label: "2\"" },
+  { id: "7", label: "2 1/2\"" },
+  { id: "8", label: "3\"" },
+  { id: "9", label: "4\"" },
+] as const;
+
+/** Status values the water and waste table filters accept. */
+export const billTableStatusOptions = [
+  { id: "registered", label: "ثبت شده" },
+  { id: "approved", label: "تایید شده" },
+  { id: "applied", label: "اعمال شده" },
+] as const;
+
+/** Yes/no options of the water table filters. */
+export const waterBooleanFilterOptions = {
+  excess: [
+    { id: "true", label: "دارد" },
+    { id: "false", label: "ندارد" },
+  ],
+  reset: [
+    { id: "true", label: "ریست شده" },
+    { id: "false", label: "نشده" },
+  ],
+  broken: [
+    { id: "true", label: "خراب" },
+    { id: "false", label: "سالم" },
+  ],
+} as const;
+
 /** Items of the status dropdown next to the search field. */
 export const billStatusOptions = [
   { id: "notApproved", label: "ثبت شده" },
@@ -38,6 +86,8 @@ export const billStatusOptions = [
 ] as const;
 
 export type BillStatusFilter = (typeof billStatusOptions)[number]["id"];
+
+export type BillTableStatusId = (typeof billTableStatusOptions)[number]["id"];
 
 export type BillRow = {
   id: number;

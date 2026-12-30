@@ -12,7 +12,9 @@ export function useContracts(
   const isFinancial = useIsFinancialAgent();
   const { isDebtor, sort } = options;
 
-  return useServerList(["industry", "lands", roleId, search, isDebtor ? 1 : 0, sort ?? 0], (page) =>
+  return useServerList(
+    ["industry", "lands", roleId, search, isDebtor === undefined ? -1 : isDebtor ? 1 : 0, sort ?? 0],
+    (page) =>
     fetchContracts(page, search, isFinancial, { isDebtor, sort }),
   );
 }

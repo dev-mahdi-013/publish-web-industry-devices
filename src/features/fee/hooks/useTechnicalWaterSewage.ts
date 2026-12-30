@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@heroui/react";
 import { useSessionStore } from "@/features/auth/stores/session.store";
-import type { BillStatusFilter } from "@/features/fee/data";
 import { useServerList } from "@/shared/hooks/useServerPagination";
 import {
   addTechnicalWaterBill,
@@ -12,15 +11,35 @@ import {
   searchTechnicalLandOptions,
   updateTechnicalWaterBill,
   uploadTechnicalMeterImage,
+  type TechnicalBillStatus,
+  type TechnicalWaterFilters,
   type TechnicalWaterMeterPayload,
 } from "../api/technical-water-sewage.api";
 
-export function useTechnicalWaterBills(status: BillStatusFilter, search = "") {
+export function useTechnicalWaterBills(
+  status: TechnicalBillStatus = "approved",
+  search = "",
+  sort = "",
+  filters: TechnicalWaterFilters = {},
+) {
   const roleId = useSessionStore((state) => state.activeRoleId);
 
   return useServerList(
-    ["industry", "technical-water-bills", roleId, status, search],
-    (page) => fetchTechnicalWaterBills(status, search, page),
+    [
+      "industry",
+      "technical-water-bills",
+      roleId,
+      status,
+      search,
+      sort,
+      filters.branchSize,
+      filters.from,
+      filters.to,
+      filters.hasExcessWaterUsage,
+      filters.meterIsBroken,
+      filters.meterIsReset,
+    ],
+    (page) => fetchTechnicalWaterBills(status, search, page, sort, filters),
   );
 }
 

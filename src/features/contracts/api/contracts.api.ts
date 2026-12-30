@@ -349,16 +349,21 @@ export async function fetchContracts(
 /** Excel export of the lands that match the current filters. */
 export async function exportLands(
   options: { searchKeyword?: string; isDebtor?: boolean; sort?: LandSort } = {},
+  financial = true,
 ): Promise<DownloadedFile> {
-  return industryHttp<DownloadedFile>("/financial/lands/export", {
-    params: {
-      searchKeyword: options.searchKeyword?.trim() || undefined,
-      isDebtor: options.isDebtor ? "true" : undefined,
-      sort: options.sort,
+  return industryHttp<DownloadedFile>(
+    financial ? "/financial/lands/export" : "/tb/lands/export",
+    {
+      params: {
+        searchKeyword: options.searchKeyword?.trim() || undefined,
+        isDebtor:
+          options.isDebtor === undefined ? undefined : String(options.isDebtor),
+        sort: options.sort,
+      },
+      responseType: "blob",
+      includeContentDisposition: true,
     },
-    responseType: "blob",
-    includeContentDisposition: true,
-  });
+  );
 }
 
 /** Creates a manual wallet transaction for one land (1 = deposit, 2 = withdrawal). */
@@ -642,7 +647,7 @@ export async function fetchInvoices(
   landId: string,
   page = 1,
   financial = false,
-  options: { hasAdjustment?: boolean; sort?: number } = {},
+  options: { status?: 1 | 2 | 3; sort?: number } = {},
 ): Promise<Paginated<InvoiceRow>> {
   const transactionDates = await fetchTransactionDates(landId, financial);
 

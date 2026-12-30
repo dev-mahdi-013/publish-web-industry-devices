@@ -11,15 +11,17 @@ import {
   fetchAlertBills,
   fetchWasteBills,
   fetchWaterBills,
+  type AlertBillFilters,
+  type BillTableFilterStatus,
+  type WasteBillFilters,
   type WaterBillFilters,
 } from "../api/bills.api";
-import type { BillStatusFilter } from "../data";
 
 // The active role is part of every key, so a role switch reads the bills again.
 
 /** «آب و فاضلاب» rows of the bills page, read one page at a time. */
 export function useWaterBills(
-  status: BillStatusFilter | "all" = "approved",
+  status: BillTableFilterStatus = "approved",
   search = "",
   enabled = true,
   sort = "",
@@ -37,6 +39,9 @@ export function useWaterBills(
       status,
       search,
       sort,
+      filters.branchSize,
+      filters.from,
+      filters.to,
       filters.hasExcessWaterUsage,
       filters.meterIsBroken,
       filters.meterIsReset,
@@ -49,31 +54,45 @@ export function useWaterBills(
 
 /** «زباله و نخاله» rows of the bills page, read one page at a time. */
 export function useWasteBills(
-  status: BillStatusFilter = "approved",
+  status: BillTableFilterStatus = "approved",
   search = "",
   enabled = true,
+  sort = "",
+  filters: WasteBillFilters = {},
 ) {
   const roleId = useSessionStore((state) => state.activeRoleId);
   const isFinancial = useIsFinancialAgent();
 
   return useServerList(
-    ["industry", "bills", "waste", roleId, status, search],
-    (page) => fetchWasteBills(status, search, page, isFinancial),
+    ["industry", "bills", "waste", roleId, status, search, sort, filters.from, filters.to],
+    (page) => fetchWasteBills(status, search, page, isFinancial, sort, filters),
     enabled,
   );
 }
 
 /** «اخطارهای فاضلاب» rows of the bills page, read one page at a time. */
 export function useAlertBills(
-  status: BillStatusFilter = "approved",
+  status: BillTableFilterStatus = "approved",
   search = "",
   enabled = true,
+  filters: AlertBillFilters = {},
 ) {
   const roleId = useSessionStore((state) => state.activeRoleId);
 
   return useServerList(
-    ["industry", "bills", "alerts", roleId, status, search],
-    (page) => fetchAlertBills(status, search, page),
+    [
+      "industry",
+      "bills",
+      "alerts",
+      roleId,
+      status,
+      search,
+      filters.branchSize,
+      filters.from,
+      filters.to,
+      filters.hasExcessWaterUsage,
+    ],
+    (page) => fetchAlertBills(status, search, page, filters),
     enabled,
   );
 }

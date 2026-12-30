@@ -1,28 +1,39 @@
 import { Button, Spinner } from "@heroui/react";
 import { useState } from "react";
 import { getErrorMessage } from "@/lib/http";
+import { ListControls } from "@/shared/components/ListControls";
 import { FeedLoader } from "@/shared/components/MobileFeed";
-import { SearchField } from "@/shared/components/SearchField";
-import { SegmentedTabs } from "@/shared/components/SegmentedTabs";
 import { SimplePagination } from "@/shared/components/SimplePagination";
 import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
+import { useExportDownload } from "@/shared/hooks/useExportDownload";
 import {
   pageRowsOf,
   useServerFeed,
   useServerPager,
 } from "@/shared/hooks/useServerPagination";
 import { useUrlPage } from "@/shared/hooks/useUrlState";
-import { billStatusOptions, type BillStatusFilter } from "../data";
-import type { TechnicalWasteRow } from "../api/technical-waste.api";
+import { wasteSortOptions } from "../data";
+import {
+  exportTechnicalWasteBills,
+  type TechnicalWasteRow,
+} from "../api/technical-waste.api";
+import {
+  dateRangeOfFilter,
+  stateNumberOfFilter,
+  statusOfFilter,
+  technicalWasteFilterFields,
+} from "../table-filters";
 import { TechnicalWasteAddDialog } from "../components/TechnicalWasteAddDialog";
 import { TechnicalWasteEditDialog } from "../components/TechnicalWasteEditDialog";
 import { TechnicalWasteCard, TechnicalWasteTable } from "../components/TechnicalWasteTable";
 import { useTechnicalWasteBills } from "../hooks/useTechnicalWaste";
 
 export function TechnicalWastePage() {
-  const [status, setStatus] = useState<BillStatusFilter>("notApproved");
   const [query, setQuery] = useState("");
+  const [filters, setFilters] = useState<Record<string, string>>({});
+  const [sort, setSort] = useState("");
   const [page, setPage] = useUrlPage();
+  const exportFile = useExportDownload();
   const [viewRow, setViewRow] = useState<TechnicalWasteRow | null>(null);
   const [isNewOpen, setNewOpen] = useState(false);
 
@@ -30,7 +41,9 @@ export function TechnicalWastePage() {
   const delayedQuery = useDebouncedValue(trimmedQuery);
   const debouncedQuery = trimmedQuery === "" ? "" : delayedQuery;
 
-  const list = useTechnicalWasteBills(status, debouncedQuery);
+  const status = statusOfFilter(filters.state);
+  const dateRange = dateRangeOfFilter(filters.date);
+  const list = useTechnicalWasteBills(status, debouncedQuery, sort, dateRange);
   const pager = useServerPager(list, page, setPage);
   const feed = useServerFeed(list);
   const pageItems = pageRowsOf(list, page);
@@ -50,28 +63,43 @@ export function TechnicalWastePage() {
             لیست زباله و نخاله
           </h1>
 
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <SegmentedTabs
-              className="sm:w-[220px]"
-              items={billStatusOptions}
-              value={status}
-              onChange={(next) => {
-                setStatus(next);
-                setPage(1);
-              }}
-            />
-            <SearchField
-              className="w-full sm:w-[240px]"
-              isCompactText
-              isSoft
-              placeholder="جست و جو"
-              value={query}
-              onChange={(value) => {
-                setQuery(value);
-                setPage(1);
-              }}
-            />
-          </div>
+          <ListControls
+            filterFields={technicalWasteFilterFields}
+            filterValues={filters}
+            isDownloading={exportFile.isDownloading}
+            query={query}
+            searchClassName="w-full xl:w-[220px] 2xl:w-[240px]"
+            sort={sort}
+            sortOptions={wasteSortOptions}
+            onApplyFilters={(next) => {
+              setFilters(next);
+              setPage(1);
+            }}
+            onClearFilters={() => {
+              setFilters({});
+              setPage(1);
+            }}
+            onDownload={() => {
+              void exportFile.download(
+                () =>
+                  exportTechnicalWasteBills({
+                    state: stateNumberOfFilter(filters.state),
+                    searchKeyword: debouncedQuery,
+                    sort: sort ? Number(sort) : undefined,
+                    ...dateRange,
+                  }),
+                "technical_garbage_waste_export.xlsx",
+              );
+            }}
+            onQueryChange={(value) => {
+              setQuery(value);
+              setPage(1);
+            }}
+            onSortChange={(next) => {
+              setSort(next);
+              setPage(1);
+            }}
+          />
         </header>
 
         <div className="mt-4">

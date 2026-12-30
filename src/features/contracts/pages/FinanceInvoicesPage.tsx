@@ -8,9 +8,9 @@ import { ActionIconButton } from "@/shared/components/ActionIconButton";
 import { BackToListButton } from "@/shared/components/BackToListButton";
 import { DataTable } from "@/shared/components/DataTable";
 import { DateTimeBadges } from "@/shared/components/DateTimeBadges";
-import { ListToolbar } from "@/shared/components/ListToolbar";
+import { ListControls } from "@/shared/components/ListControls";
 import { FeedLoader, MobileField } from "@/shared/components/MobileFeed";
-import { SearchField } from "@/shared/components/SearchField";
+import type { TableFilterField } from "@/shared/components/TableFilterPanel";
 import { SegmentedTabs } from "@/shared/components/SegmentedTabs";
 import { SimplePagination } from "@/shared/components/SimplePagination";
 import { StatusChip } from "@/shared/components/StatusChip";
@@ -51,13 +51,33 @@ const invoiceSortOptions = [
   { id: "8", label: "تاریخ ایجاد (صعودی)" },
 ] as const;
 
-const invoiceFilterOptions = [
-  { id: "all", label: "همه" },
-  { id: "with", label: "دارای اصلاحیه" },
-  { id: "without", label: "بدون اصلاحیه" },
-] as const;
-
-type InvoiceFilterId = (typeof invoiceFilterOptions)[number]["id"];
+const invoiceFilterFields: readonly TableFilterField[] = [
+  {
+    id: "type",
+    label: "نوع فاکتور",
+    options: [
+      { id: "1", label: "آب و فاضلاب" },
+      { id: "2", label: "شارژ ماهیانه" },
+    ],
+  },
+  {
+    id: "status",
+    label: "وضعیت",
+    options: [
+      { id: "1", label: "پرداخت نشده" },
+      { id: "2", label: "در حال تکمیل" },
+      { id: "3", label: "پرداخت شده" },
+    ],
+  },
+  {
+    id: "adjustment",
+    label: "اصلاحی",
+    options: [
+      { id: "with", label: "دارد" },
+      { id: "without", label: "ندارد" },
+    ],
+  },
+];
 
 const groupStatusChip: Record<number, { label: string; tone: "success" | "warning" }> = {
   1: { label: "در حال انجام", tone: "warning" },
@@ -185,21 +205,36 @@ function GroupInvoicesView({
   const [page, setPage] = useState(1);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("");
-  const [filter, setFilter] = useState<InvoiceFilterId>("all");
+  const [filters, setFilters] = useState<Record<string, string>>({});
   const [selectedInvoice, setSelectedInvoice] = useState<GroupInvoiceRow | null>(null);
   const exportFile = useExportDownload();
   const trimmedQuery = query.trim();
   const delayedQuery = useDebouncedValue(trimmedQuery);
   const search = trimmedQuery === "" ? "" : delayedQuery;
+  const adjustment = filters.adjustment;
+  const hasAdjustment = adjustment === "with" ? true : adjustment === "without" ? false : undefined;
+  const status = filters.status ? (Number(filters.status) as 1 | 2 | 3) : undefined;
+  const selectedType = filters.type ? (Number(filters.type) as 1 | 2) : Number(invoiceType) as 1 | 2;
 
   const list = useServerList(
-    ["industry", "invoice-group-invoices", groupId, invoiceType, search, sort, filter],
+    [
+      "industry",
+      "invoice-group-invoices",
+      groupId,
+      invoiceType,
+      search,
+      sort,
+      adjustment ?? "all",
+      status ?? 0,
+      filters.type ?? "all",
+    ],
     (nextPage) =>
-      fetchGroupInvoices(groupId, Number(invoiceType) as 1 | 2, {
+      fetchGroupInvoices(groupId, selectedType, {
         page: nextPage,
         searchKeyword: search,
         sort: sort ? (Number(sort) as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8) : undefined,
-        hasAdjustment: filter === "with" ? true : filter === "without" ? false : undefined,
+        hasAdjustment,
+        status,
       }),
   );
   const paged = usePagedTab(list, { page, setPage });
@@ -243,42 +278,41 @@ function GroupInvoicesView({
               dateCell(invoiceDate)
             )}
           </div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center xl:flex-nowrap xl:shrink-0">
-            <ListToolbar
-              filter={filter}
-              filterOptions={invoiceFilterOptions}
+          <div className="flex flex-col gap-3 xl:flex-nowrap xl:shrink-0">
+            <ListControls
+              filterFields={invoiceFilterFields}
+              filterValues={filters}
+              isDownloading={exportFile.isDownloading}
+              query={query}
+              searchClassName="w-full xl:w-[240px] 2xl:w-[300px]"
               sort={sort}
               sortOptions={invoiceSortOptions}
-              isDownloading={exportFile.isDownloading}
+              onApplyFilters={(next) => {
+                setFilters(next);
+                setPage(1);
+              }}
+              onClearFilters={() => {
+                setFilters({});
+                setPage(1);
+              }}
               onDownload={() => {
                 void exportFile.download(
                   () =>
-                    exportGroupInvoices(groupId, Number(invoiceType) as 1 | 2, {
+                    exportGroupInvoices(groupId, selectedType, {
                       searchKeyword: search,
                       sort: sort ? (Number(sort) as InvoiceSort) : undefined,
-                      hasAdjustment:
-                        filter === "with" ? true : filter === "without" ? false : undefined,
+                      hasAdjustment,
+                      status,
                     }),
                   "invoices_report.xlsx",
                 );
               }}
-              onFilterChange={(next) => {
-                setFilter(next as InvoiceFilterId);
+              onQueryChange={(value) => {
+                setQuery(value);
                 setPage(1);
               }}
               onSortChange={(next) => {
                 setSort(next);
-                setPage(1);
-              }}
-            />
-            <SearchField
-              className="w-full sm:w-[240px]"
-              isCompactText
-              isSoft
-              placeholder="جست و جو"
-              value={query}
-              onChange={(value) => {
-                setQuery(value);
                 setPage(1);
               }}
             />

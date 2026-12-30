@@ -1,3 +1,4 @@
+import calendarIconUrl from "@/assets/images/icons/calendar.svg";
 import { Button, Popover } from "@heroui/react";
 import { useRef, useState } from "react";
 import { cn } from "@/lib/cn";
@@ -8,12 +9,15 @@ import { JalaliCalendar } from "./JalaliCalendar";
 type JalaliDateFieldProps = {
   /** Accessible name of the control. */
   label: string;
+  placeholder?: string;
   /** A yyyy/mm/dd Jalali date, or an empty string while nothing is picked. */
   value: string;
   onChange: (value: string) => void;
   className?: string;
   /** Paints the field with the error border. */
   isInvalid?: boolean;
+  isDisabled?: boolean;
+  showCalendarIcon?: boolean;
 };
 
 function partsOf(value: string): JalaliParts {
@@ -25,7 +29,16 @@ function partsOf(value: string): JalaliParts {
 }
 
 /** A muted field that opens the Jalali calendar on click. */
-export function JalaliDateField({ label, value, onChange, className, isInvalid }: JalaliDateFieldProps) {
+export function JalaliDateField({
+  label,
+  placeholder = "انتخاب تاریخ",
+  value,
+  onChange,
+  className,
+  isInvalid,
+  isDisabled = false,
+  showCalendarIcon = false,
+}: JalaliDateFieldProps) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const [isOpen, setOpen] = useState(false);
@@ -44,16 +57,30 @@ export function JalaliDateField({ label, value, onChange, className, isInvalid }
           aria-expanded={isOpen}
           aria-label={label}
           className={cn(
-            "h-9 w-full cursor-pointer justify-start rounded-[14px] border bg-(--field-muted) px-3 text-sm shadow-none",
-            isInvalid ? "border-danger" : "border-transparent",
+            "relative h-9 w-full cursor-pointer justify-start rounded-[14px] border bg-(--field-muted) px-3 text-sm shadow-none disabled:cursor-not-allowed disabled:!opacity-100",
+            showCalendarIcon && "pe-9",
+            isDisabled
+              ? "border-[#ECECEF] !bg-[#F8F8F8] text-(--dash-muted)"
+              : isInvalid
+                ? "border-danger"
+                : "border-transparent",
             className,
           )}
+          isDisabled={isDisabled}
           variant="ghost"
           onPress={() => handleOpenChange(!isOpen)}
         >
           <span className={cn("truncate", !value && "text-muted")} dir={value ? "ltr" : undefined}>
-            {value || "انتخاب تاریخ"}
+            {value || placeholder}
           </span>
+          {showCalendarIcon && (
+            <img
+              alt=""
+              aria-hidden
+              className="pointer-events-none absolute end-3 top-1/2 size-3.5 -translate-y-1/2 opacity-70"
+              src={calendarIconUrl}
+            />
+          )}
         </Button>
         <Popover.Content
           ref={contentRef}

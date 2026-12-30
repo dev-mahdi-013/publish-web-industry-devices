@@ -61,6 +61,7 @@ const messages: Record<string, string> = {
   "garbage waste formula not configured for this town/zone":
     "فرمول محاسبه زباله و نخاله برای این شهرک تنظیم نشده است",
   "no items found for issuing invoices": "موردی برای صدور فاکتور پیدا نشد",
+  "no item found to report": "موردی برای خروجی پیدا نشد",
   "otp code not valid": "کد تایید نامعتبر است",
   "invoice date must be greater than last invoice date":
     "تاریخ صدور فاکتور باید بعد از تاریخ آخرین فاکتور باشد",
@@ -122,7 +123,10 @@ export type IndustryListParams = {
   sort?: number;
   landId?: string;
   hasAdjustment?: boolean;
-  /** `financial/waterSewage/read` filters. */
+  /** `financial/waterSewage/read` and `financial/garbageWaste/read` filters. */
+  branchSize?: number;
+  from?: number;
+  to?: number;
   hasExcessWaterUsage?: boolean;
   meterIsBroken?: boolean;
   meterIsReset?: boolean;
@@ -142,6 +146,9 @@ export async function industryPage<T, R>(
     sort,
     landId,
     hasAdjustment,
+    branchSize,
+    from,
+    to,
     hasExcessWaterUsage,
     meterIsBroken,
     meterIsReset,
@@ -156,13 +163,17 @@ export async function industryPage<T, R>(
       readType,
       priority,
       sortBy,
-      isDebtor: isDebtor ? "true" : undefined,
+      isDebtor: isDebtor === undefined ? undefined : String(isDebtor),
       sort,
       landId,
+      branchSize,
+      from,
+      to,
       hasAdjustment: hasAdjustment === undefined ? undefined : String(hasAdjustment),
-      hasExcessWaterUsage: hasExcessWaterUsage ? "true" : undefined,
-      meterIsBroken: meterIsBroken ? "true" : undefined,
-      meterIsReset: meterIsReset ? "true" : undefined,
+      hasExcessWaterUsage:
+        hasExcessWaterUsage === undefined ? undefined : String(hasExcessWaterUsage),
+      meterIsBroken: meterIsBroken === undefined ? undefined : String(meterIsBroken),
+      meterIsReset: meterIsReset === undefined ? undefined : String(meterIsReset),
     },
     envelope: true,
   });

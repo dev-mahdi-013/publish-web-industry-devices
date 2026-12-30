@@ -150,7 +150,7 @@ export function useInvoices(
   landId: string | null,
   enabled = true,
   control?: PageControl,
-  options: { hasAdjustment?: boolean; sort?: number } = {},
+  options: { status?: 1 | 2 | 3; sort?: number } = {},
 ) {
   const roleId = useSessionStore((state) => state.activeRoleId);
   const isFinancial = useIsFinancialAgent();
@@ -161,7 +161,7 @@ export function useInvoices(
       "invoices",
       landId,
       roleId,
-      options.hasAdjustment === undefined ? "all" : String(options.hasAdjustment),
+      options.status ?? 0,
       options.sort ?? 0,
     ],
     (page) => fetchInvoices(landId as string, page, isFinancial, isFinancial ? options : {}),

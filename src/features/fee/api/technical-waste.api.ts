@@ -1,6 +1,7 @@
 import type { WasteStatus } from "@/features/contracts/data";
 import type { BillStatusFilter } from "@/features/fee/data";
 import { formatJalali } from "@/lib/date";
+import type { DownloadedFile } from "@/lib/download";
 import { fromEpoch, industryHttp, industryPage } from "@/lib/industry-http";
 import type { Paginated } from "@/shared/types/api";
 
@@ -67,9 +68,10 @@ const EMPTY = "——";
 
 const dateOf = (value: number | undefined) => formatJalali(fromEpoch(value));
 
-const stateByStatus: Record<BillStatusFilter, number> = {
+const stateByStatus: Record<BillStatusFilter | "notApplied", number> = {
   notApproved: 1,
   approved: 2,
+  notApplied: 3,
 };
 
 const stateByValue: Record<number, WasteStatus> = {
@@ -102,16 +104,71 @@ function toWasteRow(item: ApiGarbageWaste): TechnicalWasteRow {
   };
 }
 
+export type TechnicalWasteFilters = {
+  from?: number;
+  to?: number;
+};
+
+export type TechnicalWasteStatus = BillStatusFilter | "notApplied" | "all";
+
 export async function fetchTechnicalWasteBills(
-  status: BillStatusFilter,
+  status: TechnicalWasteStatus = "approved",
   searchKeyword = "",
   page = 1,
+  sort = "",
+  filters: TechnicalWasteFilters = {},
 ): Promise<Paginated<TechnicalWasteRow>> {
-  return industryPage<ApiGarbageWaste, TechnicalWasteRow>(
-    "/technical/garbageWaste/read",
-    { page, state: stateByStatus[status], searchKeyword: searchKeyword.trim() || undefined },
-    toWasteRow,
+  const states = status === "all" ? [1, 2, 3] : [stateByStatus[status]];
+  const parts = await Promise.all(
+    states.map((state) =>
+      industryPage<ApiGarbageWaste, TechnicalWasteRow>(
+        "/technical/garbageWaste/read",
+        {
+          page,
+          state,
+          searchKeyword: searchKeyword.trim() || undefined,
+          sort: sort ? Number(sort) : undefined,
+          ...filters,
+        },
+        toWasteRow,
+      ),
+    ),
   );
+  if (parts.length === 1) return parts[0]!;
+  return {
+    items: parts.flatMap((part) => part.items),
+    page,
+    pageSize: parts.reduce((sum, part) => sum + part.pageSize, 0),
+    total: parts.reduce((sum, part) => sum + part.total, 0),
+    totalPages: Math.max(1, ...parts.map((part) => part.totalPages)),
+  };
+}
+
+/** Excel export of the technical waste bills that match the current filters. */
+export async function exportTechnicalWasteBills({
+  state,
+  searchKeyword = "",
+  sort,
+  from,
+  to,
+}: {
+  state?: number;
+  searchKeyword?: string;
+  sort?: number;
+  from?: number;
+  to?: number;
+} = {}): Promise<DownloadedFile> {
+  return industryHttp<DownloadedFile>("/technical/garbageWaste/export", {
+    params: {
+      state,
+      searchKeyword: searchKeyword.trim() || undefined,
+      sort,
+      from,
+      to,
+    },
+    responseType: "blob",
+    includeContentDisposition: true,
+  });
 }
 
 export async function addTechnicalWaste(payload: TechnicalWastePayload) {

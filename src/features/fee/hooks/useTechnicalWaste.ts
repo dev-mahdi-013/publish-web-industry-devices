@@ -1,22 +1,37 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@heroui/react";
 import { useSessionStore } from "@/features/auth/stores/session.store";
-import type { BillStatusFilter } from "@/features/fee/data";
 import { useServerList } from "@/shared/hooks/useServerPagination";
 import {
   addTechnicalWaste,
   deleteTechnicalWaste,
   fetchTechnicalWasteBills,
   updateTechnicalWaste,
+  type TechnicalWasteFilters,
   type TechnicalWastePayload,
+  type TechnicalWasteStatus,
 } from "../api/technical-waste.api";
 
-export function useTechnicalWasteBills(status: BillStatusFilter, search = "") {
+export function useTechnicalWasteBills(
+  status: TechnicalWasteStatus = "approved",
+  search = "",
+  sort = "",
+  filters: TechnicalWasteFilters = {},
+) {
   const roleId = useSessionStore((state) => state.activeRoleId);
 
   return useServerList(
-    ["industry", "technical-waste-bills", roleId, status, search],
-    (page) => fetchTechnicalWasteBills(status, search, page),
+    [
+      "industry",
+      "technical-waste-bills",
+      roleId,
+      status,
+      search,
+      sort,
+      filters.from,
+      filters.to,
+    ],
+    (page) => fetchTechnicalWasteBills(status, search, page, sort, filters),
   );
 }
 

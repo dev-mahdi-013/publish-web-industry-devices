@@ -1,10 +1,13 @@
 import { Button } from "@heroui/react";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
+import { useSessionStore } from "@/features/auth/stores/session.store";
 import { BackToListButton } from "@/shared/components/BackToListButton";
 import { FeedLoader } from "@/shared/components/MobileFeed";
 import { TableToolbar } from "@/shared/components/TableToolbar";
+import type { TableFilterField } from "@/shared/components/TableFilterPanel";
 import { useIsFinancialAgent } from "@/shared/profile/useIsFinancialAgent";
+import { appRoleOf } from "@/shared/profile/roles";
 import { CompaniesPanel } from "../components/CompaniesPanel";
 import { ContractManageDialog } from "../components/ContractManageDialog";
 import { CreateTransactionDialog } from "../components/CreateTransactionDialog";
@@ -50,8 +53,9 @@ const waterFilterOptions = [
 
 const invoiceFilterOptions = [
   { id: "all", label: "همه" },
-  { id: "with", label: "دارای اصلاحیه" },
-  { id: "without", label: "بدون اصلاحیه" },
+  { id: "1", label: "پرداخت نشده" },
+  { id: "2", label: "در حال تکمیل" },
+  { id: "3", label: "پرداخت شده" },
 ];
 
 const waterSortOptions = [
@@ -135,6 +139,16 @@ const paymentsFilterOptions = [
   { id: "approved", label: "تایید شده" },
   { id: "rejected", label: "رد شده" },
 ];
+
+const tabFilterLabels: Record<ContractTabId, string> = {
+  companies: "وضعیت",
+  ledger: "نوع تراکنش",
+  payments: "وضعیت",
+  invoices: "وضعیت",
+  water: "وضعیت",
+  waste: "وضعیت",
+  "wastewater-alerts": "وضعیت",
+};
 
 const tabToolbarConfig: Record<
   ContractTabId,
@@ -236,6 +250,10 @@ export function ContractDetailPage() {
   const { code = "" } = useParams();
   const navigate = useNavigate();
   const isFinancial = useIsFinancialAgent();
+  const activeRoleId = useSessionStore((state) => state.activeRoleId);
+  const roles = useSessionStore((state) => state.session?.user.roles);
+  const activeRole = roles?.find((item) => item.id === activeRoleId) ?? roles?.[0];
+  const isTownBoss = appRoleOf(activeRole) === "town-boss";
   const availableTabs = isFinancial
     ? contractTabs
     : contractTabs.filter((item) => item.id !== "payments");
@@ -257,14 +275,16 @@ export function ContractDetailPage() {
   const sortValue = sort ? Number(sort) : undefined;
   const waterOptions = {
     state: filterState,
-    hasExcessWaterUsage: filter === "excess",
-    meterIsBroken: filter === "broken",
-    meterIsReset: filter === "reset",
+    hasExcessWaterUsage: filter === "excess" ? true : undefined,
+    meterIsBroken: filter === "broken" ? true : undefined,
+    meterIsReset: filter === "reset" ? true : undefined,
     sort: sortValue,
   };
   const wasteOptions = { state: filterState, sort: sortValue };
+  const invoiceStatusFilter =
+    tab === "invoices" && filter !== "all" ? (Number(filter) as 1 | 2 | 3) : undefined;
   const invoiceOptions = {
-    hasAdjustment: filter === "with" ? true : filter === "without" ? false : undefined,
+    status: invoiceStatusFilter,
     sort: sortValue,
   };
   const ledger = useLedger(landId, tab === "ledger");
@@ -292,8 +312,15 @@ export function ContractDetailPage() {
   };
 
   const config = tabToolbarConfig[tab];
+  const filterFields: readonly TableFilterField[] = [
+    {
+      id: "value",
+      label: tabFilterLabels[tab],
+      options: config.filterOptions.filter((option) => option.id !== "all"),
+    },
+  ];
 
-  const activeFilter = isFinancial ? filter : "all";
+  const activeFilter = filter;
   const filteredCompanies =
     activeFilter === "all"
       ? companies
@@ -306,12 +333,36 @@ export function ContractDetailPage() {
   const filteredPayments = payments.rows.filter(
     (row) => activeFilter === "all" || row.status === activeFilter,
   );
-  const filteredInvoices = invoices.rows;
-  const filteredInvoiceFeed = invoices.allRows;
-  const filteredWater = water.rows;
-  const filteredWaterFeed = water.allRows;
-  const filteredWaste = waste.rows;
-  const filteredWasteFeed = waste.allRows;
+  const matchWater = <T extends { status: string; excess: number; isBroken?: boolean; isReset?: boolean }>(
+    row: T,
+  ) => {
+    if (activeFilter === "all") return true;
+    if (activeFilter === "registered" || activeFilter === "approved" || activeFilter === "notApplied") {
+      return row.status === activeFilter;
+    }
+    if (activeFilter === "excess") return row.excess > 0;
+    if (activeFilter === "broken") return Boolean(row.isBroken);
+    if (activeFilter === "reset") return Boolean(row.isReset);
+    return true;
+  };
+  const matchWaste = <T extends { status: string }>(row: T) =>
+    activeFilter === "all" ||
+    (activeFilter === "registered" || activeFilter === "approved" || activeFilter === "notApplied"
+      ? row.status === activeFilter
+      : true);
+  const matchInvoice = <T extends { status: string }>(row: T) => {
+    if (activeFilter === "all") return true;
+    return (
+      row.status ===
+      (activeFilter === "1" ? "unpaid" : activeFilter === "2" ? "settling" : "settled")
+    );
+  };
+  const filteredInvoices = invoices.rows.filter(matchInvoice);
+  const filteredInvoiceFeed = invoices.allRows.filter(matchInvoice);
+  const filteredWater = water.rows.filter(matchWater);
+  const filteredWaterFeed = water.allRows.filter(matchWater);
+  const filteredWaste = waste.rows.filter(matchWaste);
+  const filteredWasteFeed = waste.allRows.filter(matchWaste);
   const filteredAlerts = wastewaterAlerts.rows.filter(
     (row) => activeFilter === "all" || row.status === activeFilter,
   );
@@ -346,10 +397,47 @@ export function ContractDetailPage() {
     if (sort === "8") return [...rows].sort((a, b) => orderText(a.date, b.date, false));
     return rows;
   };
+  const sortWater = <T extends { consumption: number; excess: number; date: string; time: string }>(
+    rows: T[],
+  ) => {
+    if (sort === "1") return [...rows].sort((a, b) => orderNumber(a.consumption, b.consumption, true));
+    if (sort === "2") return [...rows].sort((a, b) => orderNumber(a.consumption, b.consumption, false));
+    if (sort === "3") return [...rows].sort((a, b) => orderNumber(a.excess, b.excess, true));
+    if (sort === "4") return [...rows].sort((a, b) => orderNumber(a.excess, b.excess, false));
+    if (sort === "7") return [...rows].sort((a, b) => orderText(`${a.date} ${a.time}`, `${b.date} ${b.time}`, true));
+    if (sort === "8") return [...rows].sort((a, b) => orderText(`${a.date} ${a.time}`, `${b.date} ${b.time}`, false));
+    return rows;
+  };
+  const sortWaste = <T extends { wasteCount: number; debrisCount: number; date: string }>(rows: T[]) => {
+    if (sort === "1") return [...rows].sort((a, b) => orderNumber(a.wasteCount, b.wasteCount, true));
+    if (sort === "2") return [...rows].sort((a, b) => orderNumber(a.wasteCount, b.wasteCount, false));
+    if (sort === "3") return [...rows].sort((a, b) => orderNumber(a.debrisCount, b.debrisCount, true));
+    if (sort === "4") return [...rows].sort((a, b) => orderNumber(a.debrisCount, b.debrisCount, false));
+    if (sort === "7") return [...rows].sort((a, b) => orderText(a.date, b.date, true));
+    if (sort === "8") return [...rows].sort((a, b) => orderText(a.date, b.date, false));
+    return rows;
+  };
+  const sortInvoiceRows = <T extends { paid: number; amount: number; createdAt: string }>(rows: T[]) => {
+    if (sort === "1") return [...rows].sort((a, b) => orderNumber(a.paid, b.paid, true));
+    if (sort === "2") return [...rows].sort((a, b) => orderNumber(a.paid, b.paid, false));
+    if (sort === "3") return [...rows].sort((a, b) => orderNumber(a.amount, b.amount, true));
+    if (sort === "4") return [...rows].sort((a, b) => orderNumber(a.amount, b.amount, false));
+    if (sort === "7") return [...rows].sort((a, b) => orderText(a.createdAt, b.createdAt, true));
+    if (sort === "8") return [...rows].sort((a, b) => orderText(a.createdAt, b.createdAt, false));
+    return rows;
+  };
+  const sortedInvoices = isFinancial ? filteredInvoices : sortInvoiceRows(filteredInvoices);
+  const sortedInvoiceFeed = isFinancial ? filteredInvoiceFeed : sortInvoiceRows(filteredInvoiceFeed);
+  const sortedWater = isFinancial ? filteredWater : sortWater(filteredWater);
+  const sortedWaterFeed = isFinancial ? filteredWaterFeed : sortWater(filteredWaterFeed);
+  const sortedWaste = isFinancial ? filteredWaste : sortWaste(filteredWaste);
+  const sortedWasteFeed = isFinancial ? filteredWasteFeed : sortWaste(filteredWasteFeed);
   const sortedAlerts = sortAlerts(filteredAlerts);
   const sortedAlertFeed = sortAlerts(filteredAlertFeed);
-  const hidden = isFinancial ? hiddenColumns : undefined;
+  const hidden = hiddenColumns;
   const canDownload = tab === "water" || tab === "waste" || tab === "invoices";
+  const invoicesDisabledForTownBoss = isTownBoss && tab === "invoices";
+  const isToolbarDisabled = !canDownload || invoicesDisabledForTownBoss;
 
   const downloadContractTable = () => {
     if (!landId) return;
@@ -360,10 +448,11 @@ export function ContractDetailPage() {
             landId,
             state: filterState,
             sort: sortValue,
+            financial: isFinancial,
             filters: {
-              hasExcessWaterUsage: filter === "excess",
-              meterIsBroken: filter === "broken",
-              meterIsReset: filter === "reset",
+              hasExcessWaterUsage: filter === "excess" ? true : undefined,
+              meterIsBroken: filter === "broken" ? true : undefined,
+              meterIsReset: filter === "reset" ? true : undefined,
             },
           }),
         `water_sewage_${code}.xlsx`,
@@ -372,7 +461,7 @@ export function ContractDetailPage() {
     }
     if (tab === "waste") {
       void exportFile.download(
-        () => exportWasteBills({ landId, state: filterState, sort: sortValue }),
+        () => exportWasteBills({ landId, state: filterState, sort: sortValue, financial: isFinancial }),
         `garbage_waste_${code}.xlsx`,
       );
       return;
@@ -382,7 +471,8 @@ export function ContractDetailPage() {
         exportInvoices({
           landId,
           sort: sortValue as InvoiceSort | undefined,
-          hasAdjustment: filter === "with" ? true : filter === "without" ? false : undefined,
+          financial: isFinancial,
+          status: invoiceStatusFilter,
         }),
       `invoices_${code}.xlsx`,
     );
@@ -435,31 +525,40 @@ export function ContractDetailPage() {
         {/* The tab change already drops `?page` from the URL, so the new tab starts on page 1. */}
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
           <div className="min-w-0 flex-1">
-            <ContractTabs value={tab} onChange={changeTab} />
+            <ContractTabs items={availableTabs} value={tab} onChange={changeTab} />
           </div>
-          {isFinancial && (
-            <div className="flex flex-wrap items-center gap-2 xl:shrink-0">
-              <TableToolbar
-                columnOptions={config.columnOptions}
-                filter={filter}
-                filterOptions={config.filterOptions}
-                hiddenColumns={hiddenColumns}
-                isDownloading={exportFile.isDownloading}
-                onDownload={canDownload ? downloadContractTable : undefined}
-                onFilterChange={(next) => {
-                  setFilter(next);
-                  setPage(1);
-                }}
-                onSortChange={(next) => {
-                  setSort(next);
-                  setPage(1);
-                }}
-                onToggleColumn={toggleColumn}
-                sort={sort}
-                sortOptions={config.sortOptions}
-              />
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-2 xl:shrink-0">
+            <TableToolbar
+              columnOptions={config.columnOptions}
+              filter={filter}
+              filterFields={filterFields}
+              filterOptions={config.filterOptions}
+              filterValues={{ value: filter === "all" ? "" : filter }}
+              hiddenColumns={hiddenColumns}
+              isDisabled={isToolbarDisabled}
+              isDownloading={exportFile.isDownloading}
+              onApplyFilters={(next) => {
+                setFilter(next.value || "all");
+                setPage(1);
+              }}
+              onClearFilters={() => {
+                setFilter("all");
+                setPage(1);
+              }}
+              onDownload={canDownload && !invoicesDisabledForTownBoss ? downloadContractTable : undefined}
+              onFilterChange={(next) => {
+                setFilter(next);
+                setPage(1);
+              }}
+              onSortChange={(next) => {
+                setSort(next);
+                setPage(1);
+              }}
+              onToggleColumn={toggleColumn}
+              sort={sort}
+              sortOptions={config.sortOptions}
+            />
+          </div>
         </div>
 
         {tab === "companies" ? (
@@ -495,9 +594,9 @@ export function ContractDetailPage() {
             mobileFooter={
               <FeedLoader isLoading={invoices.feed.isLoadingMore} sentinelRef={invoices.feed.sentinelRef} />
             }
-            mobileRows={filteredInvoiceFeed}
+            mobileRows={sortedInvoiceFeed}
             pager={invoices.pager}
-            rows={filteredInvoices}
+            rows={sortedInvoices}
           />
         ) : tab === "water" ? (
           <WaterTable
@@ -505,18 +604,18 @@ export function ContractDetailPage() {
             hiddenColumns={hidden}
             isLoading={water.isLoading}
             mobileFooter={<FeedLoader isLoading={water.feed.isLoadingMore} sentinelRef={water.feed.sentinelRef} />}
-            mobileRows={filteredWaterFeed}
+            mobileRows={sortedWaterFeed}
             pager={water.pager}
-            rows={filteredWater}
+            rows={sortedWater}
           />
         ) : tab === "waste" ? (
           <WasteTable
             hiddenColumns={hidden}
             isLoading={waste.isLoading}
             mobileFooter={<FeedLoader isLoading={waste.feed.isLoadingMore} sentinelRef={waste.feed.sentinelRef} />}
-            mobileRows={filteredWasteFeed}
+            mobileRows={sortedWasteFeed}
             pager={waste.pager}
-            rows={filteredWaste}
+            rows={sortedWaste}
           />
         ) : (
           <WastewaterAlertsTable

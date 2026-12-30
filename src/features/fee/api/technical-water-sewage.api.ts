@@ -1,6 +1,7 @@
 import type { WaterRow } from "@/features/contracts/data";
 import type { BillStatusFilter } from "@/features/fee/data";
 import { formatJalali } from "@/lib/date";
+import type { DownloadedFile } from "@/lib/download";
 import { compressImageFile } from "@/shared/lib/compressImageFile";
 import { fromEpoch, industryHttp, industryPage } from "@/lib/industry-http";
 import type { Paginated } from "@/shared/types/api";
@@ -170,9 +171,10 @@ const clockOf = (value: number | undefined) => {
   return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 };
 
-const stateByStatus: Record<BillStatusFilter, number> = {
+const stateByStatus: Record<BillStatusFilter | "notApplied", number> = {
   notApproved: 1,
   approved: 2,
+  notApplied: 3,
 };
 
 const stateByValue: Record<number, "registered" | "approved" | "notApplied"> = {
@@ -281,16 +283,79 @@ function toBillRow(item: ApiWaterBill): TechnicalWaterBillRow {
   };
 }
 
+export type TechnicalWaterFilters = {
+  branchSize?: number;
+  from?: number;
+  to?: number;
+  hasExcessWaterUsage?: boolean;
+  meterIsBroken?: boolean;
+  meterIsReset?: boolean;
+};
+
+export type TechnicalBillStatus = BillStatusFilter | "notApplied" | "all";
+
 export async function fetchTechnicalWaterBills(
-  status: BillStatusFilter,
+  status: TechnicalBillStatus = "approved",
   searchKeyword = "",
   page = 1,
+  sort = "",
+  filters: TechnicalWaterFilters = {},
 ): Promise<Paginated<TechnicalWaterBillRow>> {
-  return industryPage<ApiWaterBill, TechnicalWaterBillRow>(
-    "/technical/waterSewage/read",
-    { page, state: stateByStatus[status], searchKeyword: searchKeyword.trim() || undefined },
-    toBillRow,
+  const states = status === "all" ? [1, 2, 3] : [stateByStatus[status]];
+  const parts = await Promise.all(
+    states.map((state) =>
+      industryPage<ApiWaterBill, TechnicalWaterBillRow>(
+        "/technical/waterSewage/read",
+        {
+          page,
+          state,
+          searchKeyword: searchKeyword.trim() || undefined,
+          sort: sort ? Number(sort) : undefined,
+          ...filters,
+        },
+        toBillRow,
+      ),
+    ),
   );
+  if (parts.length === 1) return parts[0]!;
+  return {
+    items: parts.flatMap((part) => part.items),
+    page,
+    pageSize: parts.reduce((sum, part) => sum + part.pageSize, 0),
+    total: parts.reduce((sum, part) => sum + part.total, 0),
+    totalPages: Math.max(1, ...parts.map((part) => part.totalPages)),
+  };
+}
+
+/** Excel export of the technical water bills that match the current filters. */
+export async function exportTechnicalWaterBills({
+  state,
+  searchKeyword = "",
+  sort,
+  filters = {},
+}: {
+  state?: number;
+  searchKeyword?: string;
+  sort?: number;
+  filters?: TechnicalWaterFilters;
+} = {}): Promise<DownloadedFile> {
+  const booleanParam = (value: boolean | undefined) =>
+    value === undefined ? undefined : String(value);
+  return industryHttp<DownloadedFile>("/technical/waterSewage/export", {
+    params: {
+      state,
+      searchKeyword: searchKeyword.trim() || undefined,
+      sort,
+      branchSize: filters.branchSize,
+      from: filters.from,
+      to: filters.to,
+      hasExcessWaterUsage: booleanParam(filters.hasExcessWaterUsage),
+      meterIsBroken: booleanParam(filters.meterIsBroken),
+      meterIsReset: booleanParam(filters.meterIsReset),
+    },
+    responseType: "blob",
+    includeContentDisposition: true,
+  });
 }
 
 export async function searchTechnicalLandOptions(

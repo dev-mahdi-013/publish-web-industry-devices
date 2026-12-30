@@ -10,15 +10,28 @@ import {
   fetchGuardExitBillInfo,
   fetchGuardExitBills,
   undoGuardExitBillAccept,
+  type ExitBillFilters,
 } from "../api/exit-bill.api";
 import type { ExitBillRow, GuardExitBillTab } from "../data";
 
 /** The exit bills of the town, read one page at a time from the service. */
-export function useExitBills(search = "") {
+export function useExitBills(search = "", filters: ExitBillFilters = {}) {
   const roleId = useSessionStore((state) => state.activeRoleId);
 
-  return useServerList(["industry", "exit-bills", roleId, search], (page) =>
-    fetchExitBills(page, search),
+  return useServerList(
+    [
+      "industry",
+      "exit-bills",
+      roleId,
+      search,
+      filters.carType,
+      filters.cargoType,
+      filters.state,
+      filters.from,
+      filters.to,
+      filters.sort,
+    ],
+    (page) => fetchExitBills(page, search, filters),
   );
 }
 

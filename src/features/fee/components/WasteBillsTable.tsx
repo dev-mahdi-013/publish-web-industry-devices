@@ -11,9 +11,9 @@ import {
   useServerFeed,
   useServerPager,
 } from "@/shared/hooks/useServerPagination";
+import type { BillTableFilterStatus, WasteBillFilters } from "../api/bills.api";
 import {
   billTabLabels,
-  type BillStatusFilter,
   emptyBillsMessage,
   type WasteBillRow,
 } from "../data";
@@ -57,8 +57,12 @@ function WasteBillCard({
 type WasteBillsTableProps = {
   /** Free text the rows are filtered by. */
   query?: string;
-  /** Status picked in the toolbar dropdown. */
-  status?: BillStatusFilter;
+  /** Status picked in the table filter panel. */
+  status?: BillTableFilterStatus;
+  /** Sort order picked in the toolbar. */
+  sort?: string;
+  /** Date range picked in the table filter panel. */
+  filters?: WasteBillFilters;
   /** The page kept in the URL by the page around it; the table falls back to its own. */
   pageControl?: PageControl;
   selected?: ReadonlySet<number>;
@@ -69,6 +73,8 @@ type WasteBillsTableProps = {
 export function WasteBillsTable({
   query = "",
   status = "approved",
+  sort = "",
+  filters = {},
   pageControl,
   selected,
   onSelectedChange,
@@ -76,7 +82,7 @@ export function WasteBillsTable({
   const [ownPage, setOwnPage] = useState(1);
   const page = pageControl?.page ?? ownPage;
   const setPage = pageControl?.setPage ?? setOwnPage;
-  const list = useWasteBills(status, query.trim());
+  const list = useWasteBills(status, query.trim(), true, sort, filters);
   const basePager = useServerPager(list, page, setPage);
   const pager = {
     ...basePager,

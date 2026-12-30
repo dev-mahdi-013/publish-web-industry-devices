@@ -1,4 +1,5 @@
 import { formatJalali } from "@/lib/date";
+import type { DownloadedFile } from "@/lib/download";
 import { fromEpoch, industryHttp, industryPage } from "@/lib/industry-http";
 import type { Paginated } from "@/shared/types/api";
 import {
@@ -119,14 +120,24 @@ const toRow = (item: ApiExitBill, index: number): ExitBillRow => {
   };
 };
 
+export type ExitBillFilters = {
+  carType?: number;
+  cargoType?: number;
+  state?: number;
+  from?: number;
+  to?: number;
+  sort?: number;
+};
+
 async function fetchExitBillsByPath(
   path: string,
   page: number,
   searchKeyword: string,
+  filters: ExitBillFilters = {},
 ): Promise<Paginated<ExitBillRow>> {
   const result = await industryPage<ApiExitBill, Omit<ExitBillRow, "id">>(
     path,
-    { page, searchKeyword: searchKeyword.trim() || undefined },
+    { page, searchKeyword: searchKeyword.trim() || undefined, ...filters },
     (item) => {
       const { id: _id, ...row } = toRow(item, 0);
       return row;
@@ -147,8 +158,24 @@ async function fetchExitBillsByPath(
 export async function fetchExitBills(
   page = 1,
   searchKeyword = "",
+  filters: ExitBillFilters = {},
 ): Promise<Paginated<ExitBillRow>> {
-  return fetchExitBillsByPath("/tb/exitBills/read", page, searchKeyword);
+  return fetchExitBillsByPath("/tb/exitBills/read", page, searchKeyword, filters);
+}
+
+/** Excel export of the exit bills that match the current filters. */
+export async function exportExitBills({
+  searchKeyword = "",
+  ...filters
+}: ExitBillFilters & { searchKeyword?: string } = {}): Promise<DownloadedFile> {
+  return industryHttp<DownloadedFile>("/tb/exitBills/export", {
+    params: {
+      searchKeyword: searchKeyword.trim() || undefined,
+      ...filters,
+    },
+    responseType: "blob",
+    includeContentDisposition: true,
+  });
 }
 
 export async function fetchGuardExitBills(

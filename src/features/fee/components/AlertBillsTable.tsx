@@ -13,10 +13,10 @@ import {
   useServerFeed,
   useServerPager,
 } from "@/shared/hooks/useServerPagination";
+import type { AlertBillFilters, BillTableFilterStatus } from "../api/bills.api";
 import {
   billTabLabels,
   type AlertBillRow,
-  type BillStatusFilter,
   emptyBillsMessage,
 } from "../data";
 import { useAlertBills } from "../hooks/useFeeBills";
@@ -27,8 +27,10 @@ type AlertBillsTableProps = {
   query?: string;
   selected: ReadonlySet<number>;
   onSelectedChange: (selected: Set<number>) => void;
-  /** Status picked in the toolbar dropdown. */
-  status?: BillStatusFilter;
+  /** Status picked in the table filter panel. */
+  status?: BillTableFilterStatus;
+  /** Filters picked in the table filter panel. */
+  filters?: AlertBillFilters;
   /** The page kept in the URL by the page around it; the table falls back to its own. */
   pageControl?: PageControl;
 };
@@ -81,12 +83,13 @@ export function AlertBillsTable({
   selected,
   onSelectedChange,
   status = "approved",
+  filters = {},
   pageControl,
 }: AlertBillsTableProps) {
   const [ownPage, setOwnPage] = useState(1);
   const page = pageControl?.page ?? ownPage;
   const setPage = pageControl?.setPage ?? setOwnPage;
-  const list = useAlertBills(status, query.trim());
+  const list = useAlertBills(status, query.trim(), true, filters);
   const feed = useServerFeed(list);
 
   // Moving to another page drops the selection picked on the previous one.

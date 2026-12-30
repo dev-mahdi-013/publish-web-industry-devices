@@ -197,18 +197,21 @@ function toGroupInvoice(item: unknown, index: number): GroupInvoiceRow {
   };
 }
 
+type InvoicePayStatus = 1 | 2 | 3;
+
 type GroupInvoicesOptions = {
   page?: number;
   searchKeyword?: string;
   sort?: InvoiceSort;
   hasAdjustment?: boolean;
+  status?: InvoicePayStatus;
 };
 
 /** `/financial/invoices/read`: the invoices inside one group, with server search, sort and filter. */
 export async function fetchGroupInvoices(
   groupId: string,
   invoiceType: 1 | 2,
-  { page = 1, searchKeyword = "", sort, hasAdjustment }: GroupInvoicesOptions = {},
+  { page = 1, searchKeyword = "", sort, hasAdjustment, status }: GroupInvoicesOptions = {},
 ): Promise<Paginated<GroupInvoiceRow>> {
   const body = await industryHttp<{ data?: unknown[]; meta?: Record<string, number> }>(
     "/financial/invoices/read",
@@ -219,6 +222,7 @@ export async function fetchGroupInvoices(
         page,
         searchKeyword: searchKeyword.trim() || undefined,
         sort,
+        status,
         hasAdjustment: hasAdjustment === undefined ? undefined : String(hasAdjustment),
       },
       envelope: true,
@@ -242,6 +246,7 @@ export type InvoicesExportOptions = {
   searchKeyword?: string;
   sort?: InvoiceSort;
   hasAdjustment?: boolean;
+  status?: InvoicePayStatus;
 };
 
 /** Excel export of the invoices that match the current filters. */
@@ -252,19 +257,25 @@ export async function exportInvoices({
   searchKeyword = "",
   sort,
   hasAdjustment,
-}: InvoicesExportOptions = {}): Promise<DownloadedFile> {
-  return industryHttp<DownloadedFile>("/financial/invoices/export", {
-    params: {
-      groupId,
-      landId,
-      invoiceType,
-      searchKeyword: searchKeyword.trim() || undefined,
-      sort,
-      hasAdjustment: hasAdjustment === undefined ? undefined : String(hasAdjustment),
+  status,
+  financial = true,
+}: InvoicesExportOptions & { financial?: boolean } = {}): Promise<DownloadedFile> {
+  return industryHttp<DownloadedFile>(
+    financial ? "/financial/invoices/export" : "/tb/invoices/export",
+    {
+      params: {
+        groupId,
+        landId,
+        invoiceType,
+        searchKeyword: searchKeyword.trim() || undefined,
+        sort,
+        status,
+        hasAdjustment: hasAdjustment === undefined ? undefined : String(hasAdjustment),
+      },
+      responseType: "blob",
+      includeContentDisposition: true,
     },
-    responseType: "blob",
-    includeContentDisposition: true,
-  });
+  );
 }
 
 export async function exportGroupInvoices(
