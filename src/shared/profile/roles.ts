@@ -301,8 +301,9 @@ export function homePathFor(role: AppRole) {
     case "ceo":
       return "/financial";
     case "guard":
-    case "guard-agent":
       return "/guard-dashboard";
+    case "guard-agent":
+      return "/guard-exit-bills";
     case "town-deputy":
       // The deputy starts on its own «مکاتبات اداری» page.
       return "/deputy-correspondence";

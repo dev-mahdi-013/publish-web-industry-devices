@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/cn";
 import { ApiError, getErrorMessage } from "@/lib/http";
 import { toast } from "@heroui/react";
+import { ConfirmModal } from "@/shared/components/ConfirmModal";
 import { FormTextField } from "@/shared/components/FormTextField";
 import { SearchableComboboxField } from "@/shared/components/SearchableComboboxField";
 import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
@@ -825,29 +826,14 @@ export function CorrespondenceComposeLetterForm({
         )}
       </div>
 
-      {confirmDelete && (
-        <Modal.Backdrop
-          isOpen
-          variant="blur"
-          onOpenChange={(open) => !open && !isDeleting && setConfirmDelete(false)}
-        >
-          <Modal.Container placement="center">
-            <Modal.Dialog aria-label="تایید حذف" className="max-w-[420px] rounded-[24px] bg-white p-5" dir="rtl">
-              <Modal.Body className="flex flex-col gap-4 p-0">
-                <p className="text-base font-medium text-(--dash-ink)">آیا از حذف این نامه مطمئن هستید؟</p>
-                <div className="flex items-center justify-end gap-3">
-                  <Button className="rounded-full px-6" variant="secondary" isDisabled={isDeleting} onPress={() => setConfirmDelete(false)}>
-                    لغو
-                  </Button>
-                  <Button className="rounded-full bg-(--dash-action) px-6 text-white" isDisabled={isDeleting} onPress={() => void confirmDeleteDraft()}>
-                    تایید
-                  </Button>
-                </div>
-              </Modal.Body>
-            </Modal.Dialog>
-          </Modal.Container>
-        </Modal.Backdrop>
-      )}
+      <ConfirmModal
+        confirmLabel="تایید"
+        isDisabled={isDeleting}
+        isOpen={confirmDelete}
+        message="آیا از حذف این نامه مطمئن هستید؟"
+        onConfirm={() => void confirmDeleteDraft()}
+        onOpenChange={(open) => !open && !isDeleting && setConfirmDelete(false)}
+      />
     </>
   );
 }

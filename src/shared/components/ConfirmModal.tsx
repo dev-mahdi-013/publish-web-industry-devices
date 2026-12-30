@@ -37,32 +37,33 @@ export function ConfirmModal({
       onOpenChange={handleOpenChange}
     >
       <Modal.Container placement="center">
-        <Modal.Dialog className="relative w-[256px] max-w-[calc(100vw-2rem)] rounded-2xl py-4 ps-4 pe-2 shadow-(--box-shadow)">
-          <Modal.CloseTrigger className="start-auto end-3 top-3" isDisabled={isPending} />
-          <Modal.Body className="p-0">
-            <p className="text-sm">{message}</p>
+        <Modal.Dialog aria-label={message} className="max-w-[420px] rounded-[24px] bg-white p-5" dir="rtl">
+          <Modal.Body className="flex flex-col gap-4 p-0">
+            <p className="text-base font-medium text-(--dash-ink)">{message}</p>
+            <div className="flex items-center justify-end gap-3">
+              <Button
+                className="rounded-full px-6"
+                isDisabled={isPending}
+                variant="secondary"
+                onPress={() => handleOpenChange(false)}
+              >
+                {cancelLabel}
+              </Button>
+              <Button
+                className={
+                  confirmVariant === "primary"
+                    ? "rounded-full bg-(--dash-action) px-6 text-white"
+                    : "rounded-full px-6"
+                }
+                isDisabled={isDisabled}
+                isPending={isPending}
+                variant={confirmVariant}
+                onPress={onConfirm}
+              >
+                {confirmLabel}
+              </Button>
+            </div>
           </Modal.Body>
-          <Modal.Footer className="justify-end gap-2 p-0 pt-4">
-            <Button
-              className="rounded-full px-4"
-              isDisabled={isDisabled}
-              isPending={isPending}
-              size="sm"
-              variant={confirmVariant}
-              onPress={onConfirm}
-            >
-              {confirmLabel}
-            </Button>
-            <Button
-              className="rounded-full px-4"
-              isDisabled={isPending}
-              size="sm"
-              variant="secondary"
-              onPress={() => handleOpenChange(false)}
-            >
-              {cancelLabel}
-            </Button>
-          </Modal.Footer>
         </Modal.Dialog>
       </Modal.Container>
     </Modal.Backdrop>

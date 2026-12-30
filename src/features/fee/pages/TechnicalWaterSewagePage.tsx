@@ -34,7 +34,7 @@ import { useTechnicalWaterBills } from "../hooks/useTechnicalWaterSewage";
 
 export function TechnicalWaterSewagePage() {
   const [query, setQuery] = useState("");
-  const [filters, setFilters] = useState<Record<string, string>>({});
+  const [filters, setFilters] = useState<Record<string, string>>({ state: "registered" });
   const [sort, setSort] = useState("");
   const [page, setPage] = useUrlPage();
   const exportFile = useExportDownload();
@@ -84,7 +84,7 @@ export function TechnicalWaterSewagePage() {
                 setPage(1);
               }}
               onClearFilters={() => {
-                setFilters({});
+                setFilters({ state: "registered" });
                 setPage(1);
               }}
               onDownload={() => {

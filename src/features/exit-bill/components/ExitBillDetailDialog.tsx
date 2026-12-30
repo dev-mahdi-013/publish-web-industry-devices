@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+import { useState } from "react";
 import { Button, Modal } from "@heroui/react";
+import { ConfirmModal } from "@/shared/components/ConfirmModal";
 import calendarIconUrl from "@/assets/images/icons/calendar.svg";
 import clockIconUrl from "@/assets/images/icons/clock.svg";
 import type { ExitBillRow } from "../data";
@@ -66,21 +68,26 @@ export function ExitBillDetailDialog({
   isActionPending?: boolean;
   onAction?: () => void;
 }) {
+  const [isConfirmOpen, setConfirmOpen] = useState(false);
   // The list row shows at once; the bill's own record fills in whatever the list did not carry.
   const row = useExitBillInfo(listRow, guard);
 
   return (
+    <>
     <Modal.Backdrop
       isOpen={row !== null}
       variant="blur"
       onOpenChange={(isOpen) => {
-        if (!isOpen) onOpenChange(false);
+        if (!isOpen) {
+          setConfirmOpen(false);
+          onOpenChange(false);
+        }
       }}
     >
       <Modal.Container placement="center">
         <Modal.Dialog
           aria-label="جزئیات قبض خروج"
-          className="max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-[900px] overflow-y-auto rounded-[26px] bg-(--dash-track) p-5 min-[640px]:p-7 lg:p-8"
+          className="max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-[900px] overflow-y-auto rounded-[26px] bg-(--dash-track) py-5 px-8 min-[640px]:py-7 min-[640px]:px-14 lg:py-8 lg:px-20"
           dir="rtl"
         >
           <Modal.CloseTrigger className="start-auto end-4 top-4 min-[640px]:end-6 min-[640px]:top-6" />
@@ -88,10 +95,10 @@ export function ExitBillDetailDialog({
           <Modal.Body className="flex flex-col gap-6 p-0">
             {onAction && actionLabel ? (
               <Button
-                className="me-10"
+                className="!h-9 mt-6 w-full"
                 isDisabled={isActionPending}
                 variant={actionTone === "undo" ? "danger" : "primary"}
-                onPress={onAction}
+                onPress={() => setConfirmOpen(true)}
               >
                 {isActionPending ? "در حال انجام..." : actionLabel}
               </Button>
@@ -165,5 +172,25 @@ export function ExitBillDetailDialog({
         </Modal.Dialog>
       </Modal.Container>
     </Modal.Backdrop>
+
+      {onAction && actionLabel ? (
+        <ConfirmModal
+          confirmLabel="تایید"
+          confirmVariant={actionTone === "undo" ? "danger" : "primary"}
+          isOpen={isConfirmOpen}
+          isPending={isActionPending}
+          message={
+            actionTone === "undo"
+              ? "آیا از لغو تایید این قبض خروج مطمئن هستید؟"
+              : "آیا از تایید این قبض خروج مطمئن هستید؟"
+          }
+          onConfirm={() => {
+            setConfirmOpen(false);
+            onAction();
+          }}
+          onOpenChange={setConfirmOpen}
+        />
+      ) : null}
+    </>
   );
 }

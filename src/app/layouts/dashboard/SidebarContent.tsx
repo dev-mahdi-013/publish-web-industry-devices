@@ -9,6 +9,7 @@ import { usePickedRoleStore } from "@/shared/stores/picked-role.store";
 import {
   FactoryIcon,
   financialNavItems,
+  guardAgentNavItems,
   guardNavItems,
   landsAgentNavItems,
   navItems,
@@ -78,7 +79,9 @@ export function SidebarContent({ onNavigate, onRequestLogout, onRequestSessions 
           : isFinancialAgent
             ? financialNavItems
             : isGuardRole
-              ? guardNavItems
+              ? appRole === "guard-agent"
+                ? guardAgentNavItems
+                : guardNavItems
               : isTechnicalManager
             ? technicalNavItems
             : isTechnicalAgent

@@ -164,6 +164,21 @@ export async function fetchExitBills(
 }
 
 /** Excel export of the exit bills that match the current filters. */
+/** Excel export of the guard's exit bills that match the current filters (`GET /guard/exitBills/export`). */
+export async function exportGuardExitBills({
+  searchKeyword = "",
+  ...filters
+}: ExitBillFilters & { searchKeyword?: string } = {}): Promise<DownloadedFile> {
+  return industryHttp<DownloadedFile>("/guard/exitBills/export", {
+    params: {
+      searchKeyword: searchKeyword.trim() || undefined,
+      ...filters,
+    },
+    responseType: "blob",
+    includeContentDisposition: true,
+  });
+}
+
 export async function exportExitBills({
   searchKeyword = "",
   ...filters
@@ -178,18 +193,76 @@ export async function exportExitBills({
   });
 }
 
+/** The guard's pending and recent-accepted endpoints take only `searchKeyword`, so paging and the other filters run here. */
+const GUARD_PAGE_SIZE = 20;
+
+type GuardBillsEnvelope = { data?: ApiExitBill[] } | ApiExitBill[];
+
+function filterGuardBills(items: ApiExitBill[], filters: ExitBillFilters): ApiExitBill[] {
+  const filtered = items.filter((item) => {
+    if (filters.carType !== undefined && Number(item.carModel ?? item.carType) !== filters.carType)
+      return false;
+    if (filters.cargoType !== undefined && Number(item.cargo ?? item.cargoType) !== filters.cargoType)
+      return false;
+    if (filters.from !== undefined && (item.createdDate ?? 0) < filters.from) return false;
+    if (filters.to !== undefined && (item.createdDate ?? 0) > filters.to) return false;
+    return true;
+  });
+
+  if (filters.sort === 1 || filters.sort === 2) {
+    const direction = filters.sort === 1 ? -1 : 1;
+    filtered.sort((a, b) => direction * ((a.createdDate ?? 0) - (b.createdDate ?? 0)));
+  }
+  return filtered;
+}
+
+async function fetchGuardBillsUnpaged(
+  path: string,
+  page: number,
+  searchKeyword: string,
+  filters: ExitBillFilters,
+): Promise<Paginated<ExitBillRow>> {
+  const body = await industryHttp<GuardBillsEnvelope>(path, {
+    params: { searchKeyword: searchKeyword.trim() || undefined },
+    envelope: true,
+  });
+
+  const data = Array.isArray(body) ? body : body?.data;
+  const all = filterGuardBills(Array.isArray(data) ? data : [], filters);
+
+  const total = all.length;
+  const totalPages = Math.max(1, Math.ceil(total / GUARD_PAGE_SIZE));
+  const current = Math.min(Math.max(1, page), totalPages);
+  const offset = (current - 1) * GUARD_PAGE_SIZE;
+
+  return {
+    items: all
+      .slice(offset, offset + GUARD_PAGE_SIZE)
+      .map((item, index) => {
+        const { id: _id, ...row } = toRow(item, 0);
+        return { ...row, id: offset + index };
+      }),
+    page: current,
+    pageSize: GUARD_PAGE_SIZE,
+    total,
+    totalPages,
+  };
+}
+
 export async function fetchGuardExitBills(
   page = 1,
   searchKeyword = "",
+  filters: ExitBillFilters = {},
 ): Promise<Paginated<ExitBillRow>> {
-  return fetchExitBillsByPath("/guard/exitBills/read", page, searchKeyword);
+  return fetchGuardBillsUnpaged("/guard/exitBills/pending/read", page, searchKeyword, filters);
 }
 
 export async function fetchGuardAcceptedExitBills(
   page = 1,
   searchKeyword = "",
+  filters: ExitBillFilters = {},
 ): Promise<Paginated<ExitBillRow>> {
-  return fetchExitBillsByPath("/guard/exitBills/readRecentAccepted", page, searchKeyword);
+  return fetchGuardBillsUnpaged("/guard/exitBills/recentAccepted/read", page, searchKeyword, filters);
 }
 
 function applyExitBillInfo(row: ExitBillRow, item: ApiExitBill): ExitBillRow {

@@ -74,8 +74,11 @@ function IndexRoute() {
   if (appRole === "technical-manager") {
     return <Navigate replace to="/technical-dashboard" />;
   }
-  if (appRole === "guard" || appRole === "guard-agent") {
+  if (appRole === "guard") {
     return <Navigate replace to="/guard-dashboard" />;
+  }
+  if (appRole === "guard-agent") {
+    return <Navigate replace to="/guard-exit-bills" />;
   }
   if (appRole === "technical-agent") {
     const accessDepartments =
@@ -149,6 +152,12 @@ export const router = createBrowserRouter([
               {
                 path: "/exit-bill",
                 lazy: async () => ({ Component: (await pages.ExitBillPage()).ExitBillPage }),
+              },
+              {
+                path: "/exit-bill-report",
+                lazy: async () => ({
+                  Component: (await pages.ExitBillReportPage()).ExitBillReportPage,
+                }),
               },
               {
                 path: "/guard-exit-bills",

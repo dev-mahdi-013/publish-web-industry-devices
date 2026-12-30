@@ -6,7 +6,7 @@ export type TechnicalTableStatus = "notApproved" | "approved" | "notApplied" | "
 
 export const technicalWaterFilterFields: readonly TableFilterField[] = [
   { id: "branch", label: "سایز انشعاب", options: branchSizeOptions },
-  { id: "state", label: "وضعیت", options: billTableStatusOptions },
+  { id: "state", label: "وضعیت", options: billTableStatusOptions, required: true },
   { id: "excess", label: "مصرف مازاد", options: waterBooleanFilterOptions.excess },
   { id: "reset", label: "ریست کنتور", options: waterBooleanFilterOptions.reset },
   { id: "broken", label: "خرابی کنتور", options: waterBooleanFilterOptions.broken },
@@ -14,7 +14,7 @@ export const technicalWaterFilterFields: readonly TableFilterField[] = [
 ];
 
 export const technicalWasteFilterFields: readonly TableFilterField[] = [
-  { id: "state", label: "وضعیت", options: billTableStatusOptions },
+  { id: "state", label: "وضعیت", options: billTableStatusOptions, required: true },
   { id: "date", label: "تاریخ", type: "date" },
 ];
 

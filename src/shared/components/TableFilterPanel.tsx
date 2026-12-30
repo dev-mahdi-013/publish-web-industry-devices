@@ -11,6 +11,8 @@ export type TableFilterField = {
   label: string;
   type?: "select" | "date";
   options?: readonly TableFilterOption[];
+  /** Always selected and cannot be unchecked; a value is always present. */
+  required?: boolean;
 };
 
 type TableFilterPanelProps = {
@@ -140,10 +142,21 @@ function FilterDateRange({
 
 /** The table filter panel: each row can be switched on and given a value. */
 export function TableFilterPanel({ fields, values, onApply, onClear }: TableFilterPanelProps) {
-  const [draft, setDraft] = useState<Record<string, string>>(values);
+  const isLocked = (field: TableFilterField) => field.required === true;
+  const seedDraft = (source: Record<string, string>) => {
+    const next = { ...source };
+    for (const field of fields) {
+      if (isLocked(field) && !next[field.id]) {
+        next[field.id] = field.type === "date" ? "" : field.options?.[0]?.id || "";
+      }
+    }
+    return next;
+  };
+  const [draft, setDraft] = useState<Record<string, string>>(seedDraft(values));
   const hasSelection = Object.values(draft).some(Boolean);
 
   const toggleField = (field: TableFilterField, enabled: boolean) => {
+    if (isLocked(field)) return;
     setDraft((current) => {
       const next = { ...current };
       if (!enabled) {
@@ -167,13 +180,15 @@ export function TableFilterPanel({ fields, values, onApply, onClear }: TableFilt
         {fields.map((field) => {
           const isDate = field.type === "date";
           const value = draft[field.id] ?? "";
-          const enabled = isDate ? field.id in draft : Boolean(value);
+          const locked = isLocked(field);
+          const enabled = locked ? true : isDate ? field.id in draft : Boolean(value);
           if (isDate) {
             return (
               <div key={field.id} className="flex flex-col gap-2">
                 <Checkbox
                   aria-label={field.label}
                   className="w-auto shrink-0 self-start"
+                  isDisabled={locked}
                   isSelected={enabled}
                   onChange={(isSelected) => toggleField(field, isSelected)}
                 >
@@ -200,6 +215,7 @@ export function TableFilterPanel({ fields, values, onApply, onClear }: TableFilt
               <Checkbox
                 aria-label={field.label}
                 className="w-auto shrink-0"
+                isDisabled={locked}
                 isSelected={enabled}
                 onChange={(isSelected) => toggleField(field, isSelected)}
               >
@@ -244,7 +260,18 @@ export function TableFilterPanel({ fields, values, onApply, onClear }: TableFilt
             className="flex-1 px-6 !text-[#18181B]"
             variant="secondary"
             onPress={() => {
-              setDraft(Object.fromEntries(fields.map((field) => [field.id, ""])));
+              setDraft(
+                Object.fromEntries(
+                  fields.map((field) => [
+                    field.id,
+                    isLocked(field)
+                      ? field.type === "date"
+                        ? ""
+                        : field.options?.[0]?.id || ""
+                      : "",
+                  ]),
+                ),
+              );
               onClear();
             }}
           >

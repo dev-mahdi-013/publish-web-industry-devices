@@ -482,10 +482,10 @@ export async function fetchAlertBills(
 /**
  * `POST /financial/garbageWaste/updateState` approves the selected financial waste bills.
  */
-export async function approveWasteBills(ids: string[]) {
+export async function approveWasteBills(ids: string[], toState = 2) {
   return industryHttp<unknown>("/financial/garbageWaste/updateState", {
     method: "POST",
-    body: { toState: 2, itemIds: ids },
+    body: { toState, itemIds: ids },
   });
 }
 
@@ -493,10 +493,10 @@ export async function approveWasteBills(ids: string[]) {
  * `POST /financial/waterSewage/updateState` approves the selected financial water bills
  * (`toState: 2` on the financial endpoint).
  */
-export async function approveWaterBills(ids: string[]) {
+export async function approveWaterBills(ids: string[], toState = 2) {
   return industryHttp<unknown>("/financial/waterSewage/updateState", {
     method: "POST",
-    body: { toState: 2, itemIds: ids },
+    body: { toState, itemIds: ids },
   });
 }
 

@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Spinner } from "@heroui/react";
-import { isValidJalaliDate, jalaliToDate } from "@/lib/date";
 import { getErrorMessage } from "@/lib/http";
 import { ListControls } from "@/shared/components/ListControls";
 import { FeedLoader } from "@/shared/components/MobileFeed";
@@ -17,7 +16,13 @@ import {
 import { exportExitBills } from "../api/exit-bill.api";
 import { ExitBillDetailDialog } from "../components/ExitBillDetailDialog";
 import { ExitBillCard, ExitBillsTable } from "../components/ExitBillsTable";
-import { cargoLabels, carModelLabels, type ExitBillRow } from "../data";
+import type { ExitBillRow } from "../data";
+import {
+  carTypeFilterOptions,
+  cargoTypeFilterOptions,
+  exitBillDateRange,
+  exitBillSortOptions,
+} from "../filters";
 import { useExitBills } from "../hooks/useExitBills";
 
 const exitBillStatusFilterOptions = [
@@ -25,33 +30,12 @@ const exitBillStatusFilterOptions = [
   { id: "2", label: "خارج شده" },
 ];
 
-const carTypeFilterOptions = Object.entries(carModelLabels).map(([id, label]) => ({ id, label }));
-const cargoTypeFilterOptions = Object.entries(cargoLabels).map(([id, label]) => ({ id, label }));
-
 const exitBillFilterFields: readonly TableFilterField[] = [
   { id: "car", label: "نوع خودرو", options: carTypeFilterOptions },
   { id: "cargo", label: "نوع بار", options: cargoTypeFilterOptions },
   { id: "state", label: "وضعیت", options: exitBillStatusFilterOptions },
   { id: "date", label: "تاریخ", type: "date" },
 ];
-
-const exitBillSortOptions = [
-  { id: "1", label: "جدیدترین" },
-  { id: "2", label: "قدیمی‌ترین" },
-];
-
-function exitBillDateRange(value: string | undefined): { from?: number; to?: number } {
-  if (!value) return {};
-  const [fromText = "", toText = ""] = value.split("|");
-  const parse = (text: string) => {
-    if (!isValidJalaliDate(text)) return undefined;
-    const [jy = 0, jm = 0, jd = 0] = text.split("/").map(Number);
-    return jalaliToDate({ jy, jm, jd }).getTime();
-  };
-  const from = parse(fromText);
-  const toDay = parse(toText);
-  return { from, to: toDay === undefined ? undefined : toDay + 24 * 60 * 60 * 1000 - 1 };
-}
 
 /** «لیست قبض های خروج»: the exit bills recorded for the companies of the town. */
 export function ExitBillPage() {

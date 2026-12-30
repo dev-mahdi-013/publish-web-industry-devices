@@ -161,8 +161,14 @@ export const guardNavItems: NavItem[] = [
   { to: "/guard-dashboard", label: "پیشخوان", icon: <HomeIcon /> },
   { to: "/limited-units", label: "واحدهای محدودشده", icon: <RestrictedIcon /> },
   { to: "/guard-exit-bills", label: "قبض خروج", icon: <ReceiptIcon /> },
-  { to: "/emergency-exit", label: "خروج اضطراری", icon: <ReceiptIcon /> },
+  { to: "/exit-bill-report", label: "گزارشگیری", icon: <ReceiptIcon /> },
   { to: "/deputy-correspondence", label: "مکاتبات اداری", icon: <OfficeCorrespondenceIcon /> },
+];
+
+/** The menu of the guard (نگهبان شهرک صنعتی): only exit bills and restricted units. */
+export const guardAgentNavItems: NavItem[] = [
+  { to: "/guard-exit-bills", label: "قبض خروج", icon: <ReceiptIcon /> },
+  { to: "/limited-units", label: "واحدهای محدودشده", icon: <RestrictedIcon /> },
 ];
 
 const technicalDepartmentItems: { departmentId: number; item: NavItem }[] = [

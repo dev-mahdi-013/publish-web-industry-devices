@@ -57,15 +57,19 @@ export function useExitBillInfo(
   return query.data ?? row;
 }
 
-export function useGuardExitBills(tab: GuardExitBillTab, search = "") {
+export function useGuardExitBills(
+  tab: GuardExitBillTab,
+  search = "",
+  filters: ExitBillFilters = {},
+) {
   const roleId = useSessionStore((state) => state.activeRoleId);
   const searchTerm = search.trim();
   const apiSearch = searchTerm.length >= 3 ? searchTerm : "";
 
-  return useServerList(["industry", "guard-exit-bills", roleId, tab, apiSearch], (page) =>
+  return useServerList(["industry", "guard-exit-bills", roleId, tab, apiSearch, filters], (page) =>
     tab === "accepted"
-      ? fetchGuardAcceptedExitBills(page, apiSearch)
-      : fetchGuardExitBills(page, apiSearch),
+      ? fetchGuardAcceptedExitBills(page, apiSearch, filters)
+      : fetchGuardExitBills(page, apiSearch, filters),
   );
 }
 

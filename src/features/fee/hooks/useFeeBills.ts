@@ -101,10 +101,15 @@ export function useAlertBills(
 export function useApproveWasteBills() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: approveWasteBills,
-    onSuccess: () => {
+    mutationFn: ({ ids, toState = 2 }: { ids: string[]; toState?: number }) =>
+      approveWasteBills(ids, toState),
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ["industry", "bills", "waste"] });
-      toast.success("زباله و نخاله تایید شدند");
+      toast.success(
+        variables?.toState === 1
+          ? "لغو تایید زباله و نخاله انجام شد"
+          : "زباله و نخاله تایید شدند",
+      );
     },
     onError: (error) => toast.danger(getErrorMessage(error, "تایید زباله و نخاله انجام نشد")),
   });
@@ -114,10 +119,13 @@ export function useApproveWasteBills() {
 export function useApproveWaterBills() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: approveWaterBills,
-    onSuccess: () => {
+    mutationFn: ({ ids, toState = 2 }: { ids: string[]; toState?: number }) =>
+      approveWaterBills(ids, toState),
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ["industry", "bills", "water"] });
-      toast.success("قبوض آب تایید شدند");
+      toast.success(
+        variables?.toState === 1 ? "لغو تایید قبوض آب انجام شد" : "قبوض آب تایید شدند",
+      );
     },
   });
 }

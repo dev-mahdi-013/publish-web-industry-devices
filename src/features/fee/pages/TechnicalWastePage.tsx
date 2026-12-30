@@ -30,7 +30,7 @@ import { useTechnicalWasteBills } from "../hooks/useTechnicalWaste";
 
 export function TechnicalWastePage() {
   const [query, setQuery] = useState("");
-  const [filters, setFilters] = useState<Record<string, string>>({});
+  const [filters, setFilters] = useState<Record<string, string>>({ state: "registered" });
   const [sort, setSort] = useState("");
   const [page, setPage] = useUrlPage();
   const exportFile = useExportDownload();
@@ -76,7 +76,7 @@ export function TechnicalWastePage() {
               setPage(1);
             }}
             onClearFilters={() => {
-              setFilters({});
+              setFilters({ state: "registered" });
               setPage(1);
             }}
             onDownload={() => {

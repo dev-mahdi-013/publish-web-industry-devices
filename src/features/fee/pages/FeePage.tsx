@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Button, Modal, Spinner } from "@heroui/react";
 import { getErrorMessage } from "@/lib/http";
 import { useIsFinancialAgent } from "@/shared/profile/useIsFinancialAgent";
@@ -49,7 +49,7 @@ import {
   type BillTableFilterStatus,
 } from "../api/bills.api";
 
-const waterFilterFields: readonly TableFilterField[] = [
+const baseWaterFilterFields: readonly TableFilterField[] = [
   { id: "branch", label: "سایز انشعاب", options: branchSizeOptions },
   { id: "state", label: "وضعیت", options: billTableStatusOptions },
   { id: "excess", label: "مصرف مازاد", options: waterBooleanFilterOptions.excess },
@@ -58,12 +58,12 @@ const waterFilterFields: readonly TableFilterField[] = [
   { id: "date", label: "تاریخ", type: "date" },
 ];
 
-const wasteFilterFields: readonly TableFilterField[] = [
+const baseWasteFilterFields: readonly TableFilterField[] = [
   { id: "state", label: "وضعیت", options: billTableStatusOptions },
   { id: "date", label: "تاریخ", type: "date" },
 ];
 
-const alertFilterFields: readonly TableFilterField[] = [
+const baseAlertFilterFields: readonly TableFilterField[] = [
   { id: "state", label: "وضعیت", options: billTableStatusOptions },
 ];
 
@@ -104,11 +104,33 @@ function dateRangeOfFilter(value: string | undefined): { from?: number; to?: num
 export function FeePage() {
   const isFinancial = useIsFinancialAgent();
   const tabs = isFinancial ? financialFeeTabs : feeTabs;
+  const waterFilterFields = useMemo(
+    () =>
+      isFinancial
+        ? baseWaterFilterFields.map((field) =>
+            field.id === "state" ? { ...field, required: true } : field,
+          )
+        : baseWaterFilterFields,
+    [isFinancial],
+  );
+  const wasteFilterFields = useMemo(
+    () =>
+      isFinancial
+        ? baseWasteFilterFields.map((field) =>
+            field.id === "state" ? { ...field, required: true } : field,
+          )
+        : baseWasteFilterFields,
+    [isFinancial],
+  );
   // The tab and the page live in the URL, so Back returns to the same tab of the same page.
   const [tab, setTab] = useUrlTab<FeeTabId>("tab", tabs);
   const [query, setQuery] = useState("");
-  const [waterFilters, setWaterFilters] = useState<Record<string, string>>({});
-  const [wasteFilters, setWasteFilters] = useState<Record<string, string>>({});
+  const [waterFilters, setWaterFilters] = useState<Record<string, string>>(() =>
+    isFinancial ? { state: "registered" } : ({} as Record<string, string>),
+  );
+  const [wasteFilters, setWasteFilters] = useState<Record<string, string>>(() =>
+    isFinancial ? { state: "registered" } : ({} as Record<string, string>),
+  );
   const [alertFilters, setAlertFilters] = useState<Record<string, string>>({});
   const [page, setPage] = useUrlPage();
   /** Selected rows, by their row id. */
@@ -123,11 +145,11 @@ export function FeePage() {
   // An emptied search (also the reset on a tab change) applies at once. Waiting for the pause would
   // let the new tab read the old text first and then read again without it: two requests.
   const debouncedQuery = trimmedQuery === "" ? "" : delayedQuery;
-  const canApproveWater = isFinancial && tab === "water";
-  const canApproveWaste = isFinancial && tab === "waste";
   const showBillToolbar = tab === "water" || tab === "waste";
   const waterStatus = statusOfFilter(waterFilters.state);
   const wasteStatus = statusOfFilter(wasteFilters.state);
+  const canApproveWater = isFinancial && tab === "water" && waterFilters.state !== "applied";
+  const canApproveWaste = isFinancial && tab === "waste" && wasteFilters.state !== "applied";
   const alertStatus = statusOfFilter(alertFilters.state);
   const waterRange = dateRangeOfFilter(waterFilters.date);
   const wasteRange = dateRangeOfFilter(wasteFilters.date);
@@ -214,6 +236,11 @@ export function FeePage() {
     );
   };
 
+  const isUndoApprove =
+    (canApproveWater && waterFilters.state === "approved") ||
+    (canApproveWaste && wasteFilters.state === "approved");
+  const approveToState = isUndoApprove ? 1 : 2;
+
   const confirmApprove = () => {
     const rows = canApproveWater
       ? waterList.rows
@@ -224,7 +251,9 @@ export function FeePage() {
       .filter((row) => selected.has(row.id) && row.apiId)
       .map((row) => row.apiId as string);
     if (ids.length === 0) return;
-    activeApprove.mutate(ids, {
+    const variable =
+      canApproveWater || canApproveWaste ? { ids, toState: approveToState } : ids;
+    activeApprove.mutate(variable as never, {
       onSuccess: () => {
         setSelected(new Set());
         setIsConfirmOpen(false);
@@ -267,8 +296,8 @@ export function FeePage() {
                     setSelected(new Set());
                   }}
                   onClearFilters={() => {
-                    if (tab === "water") setWaterFilters({});
-                    else setWasteFilters({});
+                    if (tab === "water") setWaterFilters(isFinancial ? { state: "registered" } : {});
+                    else setWasteFilters(isFinancial ? { state: "registered" } : {});
                     setPage(1);
                     setSelected(new Set());
                   }}
@@ -298,14 +327,14 @@ export function FeePage() {
                     isDisabled={selected.size === 0 || activeApprove.isPending}
                     onPress={approve}
                   >
-                    تایید کردن
+                    {isUndoApprove ? "لغو تایید" : "تایید کردن"}
                   </Button>
                 )}
               </div>
             ) : (
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-3 2xl:shrink-0">
                 <ListToolbar
-                  filterFields={alertFilterFields}
+                  filterFields={baseAlertFilterFields}
                   filterValues={alertFilters}
                   panelLabel="فیلتر وضعیت"
                   showDownload={false}
@@ -458,9 +487,13 @@ export function FeePage() {
           <Modal.Dialog
             aria-label={
               canApproveWater
-                ? "تایید قبوض آب"
+                ? isUndoApprove
+                  ? "لغو تایید قبوض آب"
+                  : "تایید قبوض آب"
                 : canApproveWaste
-                  ? "تایید زباله و نخاله"
+                  ? isUndoApprove
+                    ? "لغو تایید زباله و نخاله"
+                    : "تایید زباله و نخاله"
                   : "تایید اخطارها"
             }
             className="max-w-[420px] rounded-[24px] bg-white p-5"
@@ -469,9 +502,13 @@ export function FeePage() {
             <Modal.Body className="flex flex-col gap-4 p-0">
               <p className="text-base font-medium text-(--dash-ink)">
                 {canApproveWater
-                  ? "آیا از تایید قبوض آب انتخاب‌شده مطمئن هستید؟"
+                  ? isUndoApprove
+                    ? "آیا از لغو تایید قبوض آب انتخاب‌شده مطمئن هستید؟"
+                    : "آیا از تایید قبوض آب انتخاب‌شده مطمئن هستید؟"
                   : canApproveWaste
-                    ? "آیا از تایید زباله و نخاله انتخاب‌شده مطمئن هستید؟"
+                    ? isUndoApprove
+                      ? "آیا از لغو تایید زباله و نخاله انتخاب‌شده مطمئن هستید؟"
+                      : "آیا از تایید زباله و نخاله انتخاب‌شده مطمئن هستید؟"
                     : "آیا از تایید اخطارهای انتخاب‌شده مطمئن هستید؟"}
               </p>
               <div className="flex items-center justify-end gap-3">
@@ -488,7 +525,13 @@ export function FeePage() {
                   isDisabled={activeApprove.isPending}
                   onPress={confirmApprove}
                 >
-                  {activeApprove.isPending ? "در حال تایید..." : "تایید"}
+                  {activeApprove.isPending
+                    ? isUndoApprove
+                      ? "در حال لغو تایید..."
+                      : "در حال تایید..."
+                    : isUndoApprove
+                      ? "لغو تایید"
+                      : "تایید"}
                 </Button>
               </div>
             </Modal.Body>

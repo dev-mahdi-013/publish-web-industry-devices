@@ -17,6 +17,7 @@ export const pages = {
     import("@/features/contract-registration/pages/ContractRegistrationPage"),
   FeePage: () => import("@/features/fee/pages/FeePage"),
   ExitBillPage: () => import("@/features/exit-bill/pages/ExitBillPage"),
+  ExitBillReportPage: () => import("@/features/exit-bill/pages/ExitBillReportPage"),
   GuardExitBillsPage: () => import("@/features/exit-bill/pages/GuardExitBillsPage"),
   SafetyStatusPage: () => import("@/features/safety-status/pages/SafetyStatusPage"),
   IndustrialUnitsPage: () => import("@/features/industrial-units/pages/IndustrialUnitsPage"),

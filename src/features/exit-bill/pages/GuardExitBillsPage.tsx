@@ -17,7 +17,7 @@ import { GuardExitBillCard, GuardExitBillsTable } from "../components/GuardExitB
 import { guardExitBillTabs, type ExitBillRow } from "../data";
 import { useGuardExitBillAction, useGuardExitBills } from "../hooks/useExitBills";
 
-/** «لیست قبض های خروج» of the guard: pending bills and the recently accepted ones. */
+/** «لیست قبض های خروج» of the guard: pending and recently accepted bills. */
 export function GuardExitBillsPage() {
   const [tab, setTab] = useUrlTab("tab", guardExitBillTabs, "pending");
   const [query, setQuery] = useState("");
@@ -35,7 +35,8 @@ export function GuardExitBillsPage() {
 
   const pageRows = pageRowsOf(list, page);
   const isAccepted = tab === "accepted";
-  const actionLabel = isAccepted ? "لغو تایید" : "تایید قبض";
+  const actionLabel = isAccepted ? "لغو تایید" : "تایید خروج";
+  const actionTone = isAccepted ? "undo" : "accept";
 
   const handleAction = () => {
     if (!selected) return;
@@ -133,7 +134,7 @@ export function GuardExitBillsPage() {
 
       <ExitBillDetailDialog
         actionLabel={actionLabel}
-        actionTone={isAccepted ? "undo" : "accept"}
+        actionTone={actionTone}
         guard
         isActionPending={action.isPending}
         row={selected}
