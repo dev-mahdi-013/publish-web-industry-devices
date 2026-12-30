@@ -95,7 +95,8 @@ export function ExitBillDetailDialog({
           <Modal.Body className="flex flex-col gap-6 p-0">
             {onAction && actionLabel ? (
               <Button
-                className="!h-9 mt-6 w-full"
+                className="mt-6 w-full"
+                style={{ height: 36, minHeight: 36 }}
                 isDisabled={isActionPending}
                 variant={actionTone === "undo" ? "danger" : "primary"}
                 onPress={() => setConfirmOpen(true)}
