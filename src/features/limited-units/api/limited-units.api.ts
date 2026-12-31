@@ -7,6 +7,7 @@ type ApiLimitedLand = {
   codeId?: string;
   ownerName?: string;
   walletNegativeSince?: number;
+  limitedAccess?: { endDate?: number; description?: string } | null;
 };
 
 const EMPTY = "——";
@@ -27,5 +28,6 @@ export async function fetchLimitedUnits(searchKeyword = ""): Promise<LimitedUnit
     economicCode: item.codeId?.trim() || EMPTY,
     amount: item.meterage ?? 0,
     debtDays: debtDaysOf(item.walletNegativeSince),
+    limitDescription: item.limitedAccess?.description?.trim() || null,
   }));
 }
